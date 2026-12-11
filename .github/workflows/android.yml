@@ -17,15 +17,12 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
       - run: |
           mkdir -p app/src/main/java/cl/flysea/app
           echo "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }; dependencyResolutionManagement { repositories { google(); mavenCentral() } }; rootProject.name='FLYSEA'; include ':app'" > settings.gradle
           echo "plugins { id 'com.android.application' version '8.5.2' }; android { namespace 'cl.flysea.app'; compileSdk 34; defaultConfig { applicationId 'cl.flysea.app'; minSdk 23; targetSdk 34; versionCode 1; versionName '1.0' } }" > app/build.gradle
           cat > app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.INTERNET"/><application android:label="FLYSEA" android:usesCleartextTraffic="false"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cl.flysea.app" android:versionCode="1" android:versionName="1.0"><uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/><uses-permission android:name="android.permission.INTERNET"/><application android:label="FLYSEA" android:usesCleartextTraffic="false"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
           EOF
           cat > app/src/main/java/cl/flysea/app/MainActivity.java <<'EOF'
           package cl.flysea.app;
@@ -46,7 +43,18 @@ jobs:
           }
           EOF
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
-          gradle assembleDebug
+          SDK="$ANDROID_HOME"
+          BT="$SDK/build-tools/34.0.0"
+          JAR="$SDK/platforms/android-34/android.jar"
+          mkdir -p classes dex app/build/outputs/apk/debug
+          javac --release 8 -classpath "$JAR" -d classes app/src/main/java/cl/flysea/app/MainActivity.java
+          "$BT/d8" --lib "$JAR" --min-api 23 --output dex classes/cl/flysea/app/*.class
+          "$BT/aapt" package -f -M app/src/main/AndroidManifest.xml -I "$JAR" -F unsigned.apk
+          (cd dex && "$BT/aapt" add ../unsigned.apk classes.dex)
+          "$BT/zipalign" -f 4 unsigned.apk aligned.apk
+          keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias flysea -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=FLYSEA Test"
+          "$BT/apksigner" sign --ks test.jks --ks-pass pass:android --key-pass pass:android --out app/build/outputs/apk/debug/app-debug.apk aligned.apk
+          "$BT/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: FLYSEA-Android-test
