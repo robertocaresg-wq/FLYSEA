@@ -1,17 +1,41 @@
-name: Inspect FLYSEA web
+name: Repair FLYSEA web
 on:
   push:
     paths:
       - '.github/workflows/inspect-web.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
-  inspect:
+  repair:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - run: |
+          mkdir -p /tmp/flysea
           unzip -o FLYSEA-web-0.9.zip -d /tmp/flysea
-          find /tmp/flysea -type f
-          find /tmp/flysea -name '*.html' -o -name '*.js' | while read f; do echo "$f"; head -c 100000 "$f"; echo; done
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/flysea')
+          html=(p/'oldex.html').read_text()
+          html=html.replace('GPS · Bitácora | 0.9','GPS · Bitácora | 1.2')
+          html=html.replace('</body>',"""<script>
+          const home=document.querySelector('header'), panel=document.querySelector('section'), mapPanel=document.getElementById('map');
+          const back=document.createElement('button');back.textContent='Volver al inicio';home.append(back);
+          function landing(){panel.hidden=true;mapPanel.hidden=true;back.hidden=true;document.getElementById('modeTitle').textContent='';}
+          function enter(m){panel.hidden=false;mapPanel.hidden=false;back.hidden=false;setMode(m);if(map)setTimeout(()=>map.invalidateSize(),100);}
+          document.getElementById('seaMode').onclick=()=>enter('sea');
+          document.getElementById('flyMode').onclick=()=>enter('fly');
+          back.onclick=()=>{if(watch===null)landing();};
+          landing();
+          </script></body>""")
+          (p/'index.html').write_text(html)
+          (p/'sw.js').write_text("""const CACHE='flysea-1.2';self.addEventListener('install',e=>{self.skipWaiting()});self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('flysea')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===self.location.origin)e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))});""")
+          assert 'function setMode' in html and 'id="flyPanel"' in html and 'id="conditions"' in html
+          PY
+          (cd /tmp/flysea && zip -q -r "$GITHUB_WORKSPACE/FLYSEA-web-0.9.zip" .)
+          git config user.name "FLYSEA"
+          git config user.email "actions@users.noreply.github.com"
+          git add FLYSEA-web-0.9.zip
+          git commit -m "FLYSEA 1.2: restaurar contenido de mar y mosca"
+          git push
