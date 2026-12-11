@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <meta name="robots" content="noindex,nofollow" /><title>
+    Administración · FLYSEA
+  </title>
+  <style>
+    body {
+      margin: auto;
+      padding: 18px;
+      max-width: 1000px;
+      background: #eef5f5;
+      color: #102a36;
+      font: 16px/1.5 system-ui;
+    }
+    header {
+      padding: 22px;
+      background: linear-gradient(120deg, #102a36, #225567);
+      border-radius: 18px;
+      color: white;
+    }
+    a {
+      color: #8af0de;
+      font-weight: bold;
+    }
+    h1 {
+      font-size: 1.5rem;
+      margin: 10px 0;
+    }
+    #summary {
+      font-size: 1.2rem;
+    }
+    main {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+      gap: 14px;
+      margin: 16px 0;
+    }
+    article {
+      border-radius: 14px;
+      background: white;
+      padding: 18px;
+      overflow-wrap: anywhere;
+    }
+    h2 {
+      font-size: 1.1rem;
+      margin: 0;
+    }
+    p {
+      margin: 4px 0;
+    }
+    span {
+      color: #10655d;
+      font-weight: 600;
+    }
+    button {
+      background: #125665;
+      color: white;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px;
+      margin: 4px;
+      font: inherit;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+  </style>
+  <header>
+    <a href="./perfil.html">‹ FLYSEA · Mi perfil</a>
+    <h1>Administración</h1>
+    <div id="summary" role="status">Verificando acceso…</div>
+  </header>
+  <main></main>
+  <nav hidden>
+    <button>Anterior</button><button>Actualizar</button
+    ><button>Siguiente</button>
+  </nav>
+  <script src="./config.js"></script>
+  <script src="./supabase.js"></script>
+  <script src="./cuenta.js"></script>
+  <script src="./admin.js"></script>
+</html>

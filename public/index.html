@@ -157,13 +157,13 @@
         display: block;
       }
     </style>
-    <link rel="stylesheet" href="./mobile.css?v=2.7" />
+    <link rel="stylesheet" href="./mobile.css?v=2.8" />
   </head>
   <body>
     <header>
       <h1>FLYSEA</h1>
-      <small>Pesca · GPS · Bitácora | 2.7</small>
-      <p>Tu próxima aventura comienza aquí</p>
+      <small>Pesca · GPS · Bitácora | 2.8</small>
+      <p id="welcome">Tu próxima aventura comienza aquí</p><button hidden id="google" style="width:auto;background:white;color:#102a36">Continuar con Google</button>
       <p><a href="./perfil.html">Mi perfil</a></p>
       <div class="modes">
         <button onclick="location.href = './mar.html'">Pesca en mar</button
@@ -185,6 +185,7 @@
           .then((r) => r.update())
           .catch(() => {});
     </script>
+    <script src="./config.js"></script><script src="./supabase.js"></script><script src="./cuenta.js"></script><script src="./inicio.js"></script>
     <footer>
       Roberto Cares Guarda<br /><a
         href="https://commons.wikimedia.org/wiki/File:Sandy_Shores_of_Moreton_Bay.jpg"

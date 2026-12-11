@@ -1,0 +1,32 @@
+(async () => {
+  const { client, uid } = Account;
+  if (!client) return;
+  const welcome = document.getElementById("welcome"),
+    google = document.getElementById("google");
+  const {
+    data: { session },
+  } = await client.auth.getSession();
+  if ((session?.user.id || "") !== uid) return location.reload();
+  if (!uid) {
+    google.hidden = false;
+    google.onclick = async () => {
+      try {
+        await Account.login();
+      } catch {
+        welcome.textContent = "No pudimos iniciar sesión. Vuelve a intentarlo.";
+      }
+    };
+    return;
+  }
+  function greet(name) {
+    if (name) welcome.textContent = "¡Hola, " + name + "! ¿Dónde pescamos hoy?";
+  }
+  greet(localStorage.getItem(Account.prefix + "name"));
+  try {
+    const profile = await Account.profile();
+    if (!profile.name) return location.replace("./perfil.html");
+    greet(profile.name);
+  } catch {
+    Account.guard();
+  }
+})();

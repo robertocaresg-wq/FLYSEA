@@ -1,4 +1,4 @@
-const cacheName = "flysea-shell-2.7";
+const cacheName = "flysea-shell-2.8";
 const shell = [
   "./",
   "index.html",
@@ -6,6 +6,7 @@ const shell = [
   "mosca.html",
   "perfil.html",
   "perfil.js",
+  "inicio.js",
   "config.js",
   "cuenta.js",
   "supabase.js",

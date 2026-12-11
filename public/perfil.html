@@ -98,6 +98,16 @@
     <b id="user">En este dispositivo</b>
     <p id="notice" role="status"></p>
     <div id="actions"></div>
+    <form id="naming" hidden>
+      <label
+        >Nombre del pescador<input
+          id="fisher"
+          maxlength="70"
+          required
+          autocomplete="given-name"
+          pattern=".*\S.*" /></label
+      ><button>Guardar nombre</button>
+    </form>
   </header>
   <label
     >Buscar por especie, fecha, lugar o modalidad<input

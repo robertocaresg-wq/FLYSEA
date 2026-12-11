@@ -46,7 +46,8 @@ async function init() {
     if ((session?.user.id || "") !== uid) return location.reload();
     if (uid) {
       const user = session.user.user_metadata;
-      $("user").textContent = user.full_name || session.user.email;
+      $("user").textContent =
+        localStorage.getItem(Account.prefix + "name") || session.user.email;
       if (user.avatar_url?.startsWith("https://")) {
         $("avatar").src = user.avatar_url;
         $("avatar").hidden = false;
@@ -64,11 +65,27 @@ async function init() {
         }
       });
       action(actions, "Cerrar sesión", async () => {
-        await Account.sync();
-        await Account.clearLocal();
-        const { error } = await client.auth.signOut({ scope: "local" });
-        if (error) throw error;
-        location.reload();
+        try {
+          await Account.sync();
+          await Account.clearLocal();
+        } catch {
+          if (
+            !confirm(
+              "No se completó la sincronización o la limpieza. ¿Cerrar sesión conservando los registros pendientes en este dispositivo?",
+            )
+          )
+            return;
+        }
+        Account.guard();
+        try {
+          await client.auth.signOut({ scope: "local" });
+        } finally {
+          // Sin red, descartar la sesión del dispositivo sin borrar cambios pendientes.
+          const key = "flysea-auth";
+          if (JSON.parse(localStorage.getItem(key))?.user?.id === uid)
+            localStorage.removeItem(key);
+          location.replace("./index.html");
+        }
       });
       action(privacy, "Borrar solo esta copia", async () => {
         if (confirm("¿Descartar incluso los cambios no sincronizados?")) {
@@ -77,14 +94,7 @@ async function init() {
         }
       });
       addEventListener("online", () => run(sync));
-    } else
-      action(actions, "Continuar con Google", async () => {
-        const { error } = await client.auth.signInWithOAuth({
-          provider: "google",
-          options: { redirectTo: location.origin + "/perfil.html" },
-        });
-        if (error) throw error;
-      });
+    } else action(actions, "Continuar con Google", Account.login);
   } else
     notice(
       "Modo local · Google y la sincronización están pendientes de configuración.",
@@ -105,10 +115,51 @@ async function init() {
     },
   );
   renderProfile();
-  if (uid) await sync();
+  if (uid) {
+    const form = $("naming"),
+      input = $("fisher");
+    function display(profile) {
+      $("user").textContent = "¡Hola, " + profile.name + "!";
+      input.value = profile.name;
+      form.hidden = true;
+      if (!$("editName")) {
+        const edit = add(actions, "button", "Modificar nombre");
+        edit.id = "editName";
+        edit.onclick = () => {
+          form.hidden = false;
+          input.focus();
+        };
+        if (profile.admin) {
+          const panel = add(actions, "button", "Administración");
+          panel.onclick = () => location.assign("./admin.html");
+        }
+      }
+    }
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      run(async () => {
+        const name = input.value.trim();
+        if (!name) return notice("Escribe tu nombre.");
+        const first = !localStorage.getItem(Account.prefix + "name");
+        display(await Account.profile(name));
+        notice("Nombre guardado.");
+        if (first) await sync();
+      });
+    };
+    const profile = await Account.profile();
+    if (!profile.name) {
+      form.hidden = false;
+      notice("Para empezar, ¿cómo te llamas?");
+      input.focus();
+      return;
+    }
+    display(profile);
+    await sync();
+  }
 }
 async function backup() {
   const data = Account.snapshot();
+  if (uid) data.displayName = localStorage.getItem(Account.prefix + "name");
   data.photos = [];
   function encode(blob) {
     return new Promise((ok, no) => {

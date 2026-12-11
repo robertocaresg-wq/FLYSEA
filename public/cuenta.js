@@ -2,7 +2,12 @@ const Account = (() => {
   const client =
     flyConfig.url && flyConfig.key
       ? supabase.createClient(flyConfig.url, flyConfig.key, {
-          auth: { storageKey: "flysea-auth", flowType: "pkce" },
+          auth: {
+            storageKey: "flysea-auth",
+            flowType: "pkce",
+            persistSession: true,
+            autoRefreshToken: true,
+          },
         })
       : null;
   const active = () =>
@@ -170,21 +175,20 @@ const Account = (() => {
     guard();
     for (const p of read("points"))
       if (p.photoId) await Capture.store(p.photoId, null);
-    for (const n of [...names, "base"]) localStorage.removeItem(prefix + n);
+    for (const n of [...names, "base", "name"])
+      localStorage.removeItem(prefix + n);
     localStorage.setItem(prefix + "reset", crypto.randomUUID());
   }
   async function erase() {
     if (uid) {
       await verify();
       await check(
-        client
-          .from("journals")
-          .upsert({
-            owner: uid,
-            payload: empty(),
-            revision: crypto.randomUUID(),
-            epoch: crypto.randomUUID(),
-          }),
+        client.from("journals").upsert({
+          owner: uid,
+          payload: empty(),
+          revision: crypto.randomUUID(),
+          epoch: crypto.randomUUID(),
+        }),
       );
       while (true) {
         const files = await check(bucket().list(uid, { limit: 100 }));
@@ -202,7 +206,39 @@ const Account = (() => {
     const list = read("queries");
     localStorage.setItem(prefix + "queries", JSON.stringify([entry, ...list]));
   }
+  client?.auth.onAuthStateChange?.((event, session) => {
+    if (
+      (event === "SIGNED_OUT" && uid) ||
+      (event === "SIGNED_IN" && session?.user.id !== uid)
+    )
+      setTimeout(
+        () =>
+          event === "SIGNED_OUT"
+            ? location.replace("./index.html")
+            : location.reload(),
+        0,
+      );
+  });
+  async function login() {
+    await check(
+      client.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: location.origin + "/perfil.html" },
+      }),
+    );
+  }
+  async function profile(name = null) {
+    guard();
+    const result = await check(
+      client.rpc("flysea_profile", { new_name: name }),
+    );
+    guard();
+    if (result.name) localStorage.setItem(prefix + "name", result.name);
+    return result;
+  }
   return {
+    login,
+    profile,
     client,
     uid,
     prefix,

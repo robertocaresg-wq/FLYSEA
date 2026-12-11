@@ -1,4 +1,4 @@
-# FLYSEA 2.7
+# FLYSEA 2.8
 [Activar Google y sincronización en el plan gratuito](CONFIGURACION.md)
 
 
