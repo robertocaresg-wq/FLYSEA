@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>FLYSEA | Pesca en mar</title>
+    <link rel="stylesheet" href="./leaflet/leaflet.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #102a36;
+        color: white;
+        font: 16px system-ui;
+      }
+      header,
+      section {
+        padding: 16px;
+        max-width: 850px;
+        margin: auto;
+      }
+      h1 {
+        letter-spacing: 4px;
+        margin: 0;
+      }
+      small,
+      p {
+        color: #c4e2d5;
+      }
+      #map {
+        height: 48vh;
+        background: #344e58;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        border: 0;
+        border-radius: 8px;
+        padding: 11px;
+      }
+      button {
+        background: #c4e2d5;
+        color: #102a36;
+        font-weight: 600;
+        margin: 4px 2px;
+        cursor: pointer;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        margin: 5px 0;
+      }
+      article {
+        border-bottom: 1px solid #58717a;
+        padding: 12px 0;
+      }
+      a {
+        color: #c4e2d5;
+      }
+      label {
+        display: block;
+        margin-top: 8px;
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .modes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .modes button {
+        padding: 20px 8px;
+        background: #254d60;
+        color: white;
+        border: 2px solid transparent;
+      }
+      .modes button:last-child {
+        background: #31594a;
+      }
+      .modes button[aria-pressed="true"] {
+        border-color: #fff;
+      }
+      body[data-mode="fly"] {
+        background: #203e34;
+      }
+      #conditions a {
+        display: block;
+        margin: 12px 0;
+      }
+    </style>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#102a36" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="./flysea-icon-v8-180.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="./flysea-icon-v8-192.png"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="FLYSEA" />
+    <style>
+      header {
+        background:
+          linear-gradient(#102a3688, #102a36ee),
+          url("./mar.jpg") center/cover;
+        border-radius: 0 0 18px 18px;
+        min-height: 160px;
+      }
+      section {
+        background: inherit;
+      }
+    </style>
+    <link rel="stylesheet" href="./mobile.css" />
+  </head>
+  <body data-page="sea">
+    <header>
+      <h1>FLYSEA</h1>
+      <small>Pesca · GPS · Bitácora | 2.3.1</small
+      ><button id="installApp" type="button">Instalar FLYSEA</button>
+      <p id="installHelp" hidden></p>
+      <p><a href="./index.html">Volver al inicio</a></p>
+      <div class="modes" hidden>
+        <button id="seaMode" aria-pressed="true">Pesca de mar</button
+        ><button id="flyMode" aria-pressed="false">Pesca con mosca</button>
+      </div>
+      <h2 id="modeTitle"></h2>
+    </header>
+    <div id="map"></div>
+    <section>
+      <button id="gps">Mi ubicación GPS</button
+      ><button id="start">Iniciar recorrido</button
+      ><button id="stop" disabled>Finalizar recorrido</button>
+      <p id="status" role="status">Selecciona un punto en el mapa.</p>
+      <p id="distance">Recorrido: 0 m</p>
+      <h2>Guardar lugar o captura</h2>
+      <form id="entry">
+        <label>Nombre<input id="name" required /></label
+        ><label
+          >Tipo<select id="type">
+            <option>Pesca</option>
+            <option>Captura</option>
+            <option>Acceso</option>
+            <option>Estacionamiento</option>
+          </select></label
+        ><label>Fecha<input type="date" id="date" required /></label
+        ><label
+          >Ambiente<select id="water">
+            <option>Río</option>
+            <option>Lago</option>
+            <option>Laguna</option>
+            <option>Mar - costa</option>
+            <option>Mar - embarcación</option>
+            <option>Estuario</option>
+          </select></label
+        ><label
+          >Especie<input id="species" list="speciesList" /><datalist
+            id="speciesList"
+          ></datalist></label
+        ><label>Señuelo o carnada<input id="bait" /></label
+        ><label
+          >Longitud (cm)<input
+            id="length"
+            type="number"
+            min="0"
+            step="0.1" /></label
+        ><label
+          >Resultado<select id="outcome">
+            <option>No especificado</option>
+            <option>Devolución</option>
+            <option>Retención</option>
+            <option>Sin captura</option>
+          </select></label
+        ><label
+          >Técnica<select id="tech">
+            <option>Pesca con mosca</option>
+            <option>Spinning</option>
+            <option>Surfcasting</option>
+            <option>Pesca de fondo</option>
+            <option>Trolling</option>
+            <option>Otra</option>
+          </select></label
+        ><label>Observaciones<textarea id="notes"></textarea></label
+        ><label
+          >Mosca utilizada<select id="flySelect">
+            <option value="">Sin mosca registrada</option>
+          </select></label
+        ><button>Guardar registro</button>
+      </form>
+      <h2>Condiciones de pesca</h2>
+      <div id="conditions"></div>
+      <h2>Identificador de especies</h2>
+      <p>
+        Reconocimiento automático aún no disponible. Puedes preparar una
+        consulta fotográfica y confirmar manualmente la especie.
+      </p>
+      <label
+        >Tomar fotografía<input
+          id="fishCamera"
+          type="file"
+          accept="image/*"
+          capture="environment" /></label
+      ><label
+        >Subir desde galería<input
+          id="fishGallery"
+          type="file"
+          accept="image/*" /></label
+      ><img
+        id="fishPreview"
+        hidden
+        alt="Fotografía del pez"
+        style="max-width: 100%; max-height: 320px"
+      />
+      <p id="fishStatus" role="status"></p>
+      <label
+        >Especie confirmada manualmente<input
+          id="fishManual"
+          list="speciesList" /></label
+      ><button id="fishApply" type="button">
+        Consultar normativa de la especie
+      </button>
+      <p>
+        <a
+          href="https://www.inaturalist.org/observations/upload"
+          target="_blank"
+          rel="noopener"
+          >Identificación externa con iNaturalist (cuenta gratuita; carga
+          voluntaria)</a
+        >
+      </p>
+      <h2>Temporadas y vedas de Chile</h2>
+      <p>
+        Consulta por especie, región y sector. No se presume que una especie
+        esté habilitada por falta de información.
+      </p>
+      <label
+        >Ambiente<select id="regWater">
+          <option>Mar</option>
+          <option>Agua dulce</option>
+          <option>Estuario</option>
+        </select></label
+      ><label>Especie<select id="regSpecies"></select></label
+      ><label>Región<input id="regRegion" value="Los Ríos" /></label
+      ><label
+        >Sector o cuerpo de agua<input
+          id="regSector"
+          placeholder="Ej.: Curiñanco, Lago Maihue" /></label
+      ><label>Fecha de pesca<input id="regDate" type="date" /></label>
+      <article id="regResult" role="status"></article>
+      <p>
+        <a href="https://www.sernapesca.cl/" target="_blank" rel="noopener"
+          >Sernapesca — pesca recreativa y fiscalización</a
+        >
+      </p>
+      <p>
+        <a href="https://www.subpesca.cl/" target="_blank" rel="noopener"
+          >Subpesca — normativa y medidas de administración</a
+        >
+      </p>
+      <p>
+        <a href="https://www.bcn.cl/leychile/" target="_blank" rel="noopener"
+          >LeyChile — normativa oficial</a
+        >
+      </p>
+      <div id="flyPanel">
+        <h2>Mi caja de moscas</h2>
+        <form id="flyForm">
+          <label
+            >Fotografiar mosca<input
+              id="flyCamera"
+              type="file"
+              accept="image/*"
+              capture="environment"
+              required /></label
+          ><img
+            id="flyPreview"
+            hidden
+            alt="Vista previa de la mosca"
+            style="max-width: 100%; max-height: 240px; border-radius: 8px"
+          /><label>Nombre<input id="flyName" required /></label
+          ><label
+            >Tipo<select id="flyType">
+              <option>Streamer</option>
+              <option>Ninfa</option>
+              <option>Seca</option>
+              <option>Emergente</option>
+              <option>Otra</option>
+            </select></label
+          ><label>Anzuelo<input id="flyHook" /></label
+          ><label>Color y materiales<input id="flyMaterials" /></label
+          ><label
+            >Profundidad y recuperación<textarea
+              id="flyNotes"
+            ></textarea></label
+          ><button type="button" id="flyGPS">Añadir ubicación GPS</button>
+          <p id="flyStatus" role="status"></p>
+          <button id="flySave">Guardar mosca</button>
+        </form>
+        <div id="flies"></div>
+      </div>
+      <h2>Mis registros</h2>
+      <div id="places"></div>
+      <h2>Mis recorridos</h2>
+      <div id="routes"></div>
+      <button id="backup">Exportar respaldo JSON</button
+      ><label
+        >Importar respaldo (agrega registros)<input
+          type="file"
+          id="import"
+          accept=".json,application/json"
+      /></label>
+      <p>
+        <a
+          href="https://drive.google.com/drive/folders/1IpEs0B4nBtxzA-ctKAsguqnnUqQyiC9Q"
+          >Revista FLYSEA</a
+        >
+      </p>
+      <small
+        >Datos privados en este navegador. Compartir un punto requiere una
+        acción voluntaria. GPS requiere HTTPS y permiso; seguimiento solo con la
+        aplicación abierta. Mapas requieren internet.</small
+      >
+    </section>
+    <script src="./leaflet/leaflet.js"></script>
+    <script src="./app.js"></script>
+    <footer style="padding: 16px; font-size: 11px">
+      <a
+        href="https://commons.wikimedia.org/wiki/File:Sandy_Shores_of_Moreton_Bay.jpg"
+        >File:Sandy Shores of Moreton Bay.jpg · Public domain</a
+      ><br /><a
+        href="https://commons.wikimedia.org/wiki/File:Fly-Fishing_the_Pinware_River.jpg"
+        >File:Fly-Fishing the Pinware River.jpg · CC BY-SA 3.0</a
+      ><br /><a
+        href="https://commons.wikimedia.org/wiki/File:Rocky_coast_under_layered_clouds,_Ocean_Drive,_Newport,_Rhode_Island.jpg"
+        >File:Rocky coast under layered clouds, Ocean Drive, Newport, Rhode
+        Island.jpg · CC0</a
+      ><br /><a
+        href="https://commons.wikimedia.org/wiki/File:Fishing_boy_in_Laos.jpg"
+        >File:Fishing boy in Laos.jpg · CC BY-SA 4.0</a
+      ><br /><a
+        href="https://commons.wikimedia.org/wiki/File:Mountains_in_snow,_Mountain_lake,_Chola_Valley,_Nepal,_Himalayas.jpg"
+        >File:Mountains in snow, Mountain lake, Chola Valley, Nepal,
+        Himalayas.jpg · CC BY 4.0</a
+      ><br /><a
+        href="https://commons.wikimedia.org/wiki/File:Rio_de_la_Plata_BA_2.JPG"
+        >File:Rio de la Plata BA 2.JPG · Public domain</a
+      ><br /><a
+        href="https://commons.wikimedia.org/wiki/File:Arseny_Meshchersky_-_Forest_Stream.jpg"
+        >File:Arseny Meshchersky - Forest Stream.jpg · Public domain</a
+      ><br /><a
+        href="https://commons.wikimedia.org/wiki/File:Charles_Henry_Gifford_-_Coastal_Sunset.jpg"
+        >File:Charles Henry Gifford - Coastal Sunset.jpg · Public domain</a
+      ><br /><a
+        href="https://commons.wikimedia.org/wiki/File:Zagedan_Lakes,_Mountain_cirque,_Caucasus_Mountains.jpg"
+        >File:Zagedan Lakes, Mountain cirque, Caucasus Mountains.jpg · CC BY
+        4.0</a
+      ><br /><a
+        href="https://commons.wikimedia.org/wiki/File:Remigius_Adrianus_Haanen_-_Wetland_landscape_(1874).jpg"
+        >File:Remigius Adrianus Haanen - Wetland landscape (1874).jpg · Public
+        domain</a
+      >
+    </footer>
+  </body>
+</html>

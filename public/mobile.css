@@ -1,0 +1,47 @@
+body {
+  overflow-wrap: anywhere;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+footer {
+  max-width: 850px;
+  margin: auto;
+  line-height: 1.6;
+}
+button,
+select,
+input:not([type="checkbox"]),
+textarea {
+  min-height: 46px;
+  max-width: 100%;
+}
+nav button,
+.modes button {
+  min-width: 0;
+  hyphens: auto;
+}
+a {
+  text-underline-offset: 3px;
+}
+#status {
+  margin: 12px auto;
+  max-width: 850px;
+  padding: 0 16px;
+}
+#map {
+  height: clamp(215px, 46svh, 580px);
+}
+@media (max-width: 370px) {
+  nav button {
+    padding: 8px;
+    font-size: 15px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  header {
+    min-height: 0;
+    padding: 8px 16px;
+  }
+  #map {
+    height: 72svh;
+  }
+}

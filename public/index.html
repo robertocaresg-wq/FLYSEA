@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>FLYSEA | Pesca</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #102a36;
+        color: white;
+        font: 16px system-ui;
+      }
+      header,
+      section {
+        padding: 16px;
+        max-width: 850px;
+        margin: auto;
+      }
+      h1 {
+        letter-spacing: 4px;
+        margin: 0;
+      }
+      small,
+      p {
+        color: #c4e2d5;
+      }
+      #map {
+        height: 48vh;
+        background: #344e58;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        border: 0;
+        border-radius: 8px;
+        padding: 11px;
+      }
+      button {
+        background: #c4e2d5;
+        color: #102a36;
+        font-weight: 600;
+        margin: 4px 2px;
+        cursor: pointer;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        margin: 5px 0;
+      }
+      article {
+        border-bottom: 1px solid #58717a;
+        padding: 12px 0;
+      }
+      a {
+        color: #c4e2d5;
+      }
+      label {
+        display: block;
+        margin-top: 8px;
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .modes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .modes button {
+        padding: 20px 8px;
+        background: #254d60;
+        color: white;
+        border: 2px solid transparent;
+      }
+      .modes button:last-child {
+        background: #31594a;
+      }
+      .modes button[aria-pressed="true"] {
+        border-color: #fff;
+      }
+      body[data-mode="fly"] {
+        background: #203e34;
+      }
+      #conditions a {
+        display: block;
+        margin: 12px 0;
+      }
+    </style>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#102a36" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="./flysea-icon-v8-180.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="./flysea-icon-v8-192.png"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="FLYSEA" />
+    <style>
+      body {
+        min-height: 100vh;
+        background: #102a36;
+      }
+      header {
+        padding: 28px 18px;
+        text-align: center;
+      }
+      .modes {
+        gap: 12px;
+      }
+      .modes button {
+        position: relative;
+        min-height: 55vh;
+        padding: 16px 8px;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        background-size: cover;
+        background-position: center;
+        border-radius: 16px;
+        text-shadow: 0 2px 5px #000;
+        font-size: 18px;
+      }
+      .modes button:first-child {
+        background-image:
+          linear-gradient(transparent, #102a36dd), url("./mar.jpg");
+      }
+      .modes button:last-child {
+        background-image:
+          linear-gradient(transparent, #203e34dd), url("./mosca.jpg");
+      }
+      header h1 {
+        font-size: 32px;
+      }
+      footer {
+        padding: 16px;
+        font-size: 11px;
+        color: #c4e2d5;
+        text-align: center;
+      }
+      footer a {
+        display: block;
+      }
+    </style>
+    <link rel="stylesheet" href="./mobile.css" />
+  </head>
+  <body>
+    <header>
+      <h1>FLYSEA</h1>
+      <small>Pesca · GPS · Bitácora | 2.3.1</small>
+      <p>Tu próxima aventura comienza aquí</p>
+      <div class="modes">
+        <button onclick="location.href = './mar.html'">Pesca en mar</button
+        ><button onclick="location.href = './mosca.html'">
+          Pesca con mosca
+        </button>
+      </div>
+      <p>
+        <a
+          href="https://drive.google.com/drive/folders/1IpEs0B4nBtxzA-ctKAsguqnnUqQyiC9Q"
+          >Revista FLYSEA</a
+        >
+      </p>
+    </header>
+    <script>
+      if ("serviceWorker" in navigator)
+        navigator.serviceWorker
+          .register("./sw.js", { updateViaCache: "none" })
+          .then((r) => r.update())
+          .catch(() => {});
+    </script>
+    <footer>
+      Roberto Cares Guarda<br /><a
+        href="https://commons.wikimedia.org/wiki/File:Sandy_Shores_of_Moreton_Bay.jpg"
+        >File:Sandy Shores of Moreton Bay.jpg · Public domain</a
+      ><br /><a
+        href="https://commons.wikimedia.org/wiki/File:Fly-Fishing_the_Pinware_River.jpg"
+        >File:Fly-Fishing the Pinware River.jpg · CC BY-SA 3.0</a
+      >
+    </footer>
+  </body>
+</html>
