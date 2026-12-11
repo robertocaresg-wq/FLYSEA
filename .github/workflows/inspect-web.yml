@@ -1,0 +1,17 @@
+name: Inspect FLYSEA web
+on:
+  push:
+    paths:
+      - '.github/workflows/inspect-web.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          unzip -o FLYSEA-web-0.9.zip -d /tmp/flysea
+          find /tmp/flysea -type f
+          find /tmp/flysea -name '*.html' -o -name '*.js' | while read f; do echo "$f"; head -c 100000 "$f"; echo; done
