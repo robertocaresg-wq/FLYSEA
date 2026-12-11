@@ -1,4 +1,4 @@
-name: FLYSEA separate pages
+name: FLYSEA photo home
 on:
   push:
     paths:
@@ -28,11 +28,35 @@ jobs:
           home=head+"""<body><header><h1>FLYSEA</h1><small>Pesca · GPS · Bitácora | 1.3</small><p>Selecciona tu modalidad</p><div class="modes"><button onclick="location.href='./mar.html'">Pesca en mar</button><button onclick="location.href='./mosca.html'">Pesca con mosca</button></div><p><a href="https://drive.google.com/drive/folders/1IpEs0B4nBtxzA-ctKAsguqnnUqQyiC9Q">Revista FLYSEA</a></p></header><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});</script></body></html>"""
           (p/'index.html').write_text(home)
           (p/'sw.js').write_text("""self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('flysea'))await caches.delete(k);await self.clients.claim()})()));""")
+          import urllib.request, urllib.parse, json, html as h
+          def get(url):
+              return urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'FLYSEA/1.4 (fishing app; GitHub robertocaresg-wq/FLYSEA)'}),timeout=30).read()
+          credits=[]
+          for key,query in [('mar','shore angler rocky coast fishing'),('mosca','fly fishing river angler')]:
+              params={'action':'query','generator':'search','gsrsearch':query+' filetype:bitmap','gsrnamespace':6,'gsrlimit':12,'prop':'imageinfo','iiprop':'url|extmetadata|mime','iiurlwidth':900,'format':'json'}
+              try:
+                  pages=json.loads(get('https://commons.wikimedia.org/w/api.php?'+urllib.parse.urlencode(params)))['query']['pages']
+                  for page in sorted(pages.values(),key=lambda x:x.get('index',99)):
+                      info=page['imageinfo'][0]; meta=info['extmetadata']; license=meta.get('LicenseShortName',{}).get('value','')
+                      if info.get('mime')!='image/jpeg' or not (license.startswith('CC BY') or license in ['Public domain','CC0']): continue
+                      (p/(key+'.jpg')).write_bytes(get(info.get('thumburl',info['url'])))
+                      credits.append('<a href="'+h.escape(info['descriptionurl'],quote=True)+'">'+h.escape(page['title'])+' · '+h.escape(license)+'</a>')
+                      break
+              except Exception as e: print('Photo unavailable:',key,e)
+          home=(p/'index.html').read_text().replace('1.3','1.4')
+          css="""<style>body{min-height:100vh;background:#102a36}header{padding:28px 18px;text-align:center}.modes{gap:12px}.modes button{position:relative;min-height:55vh;padding:16px 8px;display:flex;align-items:flex-end;justify-content:center;background-size:cover;background-position:center;border-radius:16px;text-shadow:0 2px 5px #000;font-size:18px}.modes button:first-child{background-image:linear-gradient(transparent,#102a36dd),url('./mar.jpg')}.modes button:last-child{background-image:linear-gradient(transparent,#203e34dd),url('./mosca.jpg')}header h1{font-size:32px}footer{padding:16px;font-size:11px;color:#c4e2d5;text-align:center}footer a{display:block}</style>"""
+          home=home.replace('</head>',css+'</head>').replace('Selecciona tu modalidad','Tu próxima aventura comienza aquí').replace('</body>','<footer>Roberto Cares Guarda<br>'+ '<br>'.join(credits)+'</footer></body>')
+          (p/'index.html').write_text(home)
+          for key in ['mar','mosca']:
+              file=p/(key+'.html')
+              page=file.read_text().replace('1.3','1.4')
+              page=page.replace('</head>',"<style>header{background:linear-gradient(#102a3688,#102a36ee),url('./"+key+".jpg') center/cover;border-radius:0 0 18px 18px;min-height:160px}section{background:inherit}</style></head>")
+              file.write_text(page)
           assert all((p/f).exists() for f in ['index.html','mar.html','mosca.html'])
           PY
           (cd /tmp/flysea && zip -q -r "$GITHUB_WORKSPACE/FLYSEA-web-0.9.zip" .)
           git config user.name "FLYSEA"
           git config user.email "actions@users.noreply.github.com"
           git add FLYSEA-web-0.9.zip
-          git commit -m "FLYSEA 1.3: navegación por páginas independientes"
+          git commit -m "FLYSEA 1.4: portada fotográfica y páginas independientes"
           git push
