@@ -74,6 +74,8 @@ jobs:
           for(const el of Array.from(section.children)){if(el.id==='flyPanel'){current={name:'Mi caja de moscas',nodes:[el],fly:true};groups.push(current);continue;}if(el.tagName==='H2'){current={name:names[el.textContent]||el.textContent,nodes:[]};groups.push(current);}if(el.id==='backup'){current={name:'Respaldo e importación',nodes:[]};groups.push(current);}current.nodes.push(el);}
           const places=document.createElement('div');places.innerHTML='<h2>Lugares de pesca</h2><p>Explora por ambiente.</p>';for(const [label,q,img] of (location.pathname.endsWith('mar.html')?[['Costa y mar','costa Región de Los Ríos Chile',0],['Desembocaduras al mar','desembocadura río océano Región de Los Ríos Chile',3]]:[['Ríos','ríos Región de Los Ríos Chile',1],['Lagos','lagos Región de Los Ríos Chile',2],['Lagunas','lagunas Región de Los Ríos Chile',8],['Afluentes y esteros','esteros Región de Los Ríos Chile',4]])){const a=document.createElement('a');a.textContent=label;a.href='https://www.openstreetmap.org/search?query='+encodeURIComponent(q);a.target='_blank';a.rel='noopener';a.style.cssText='display:block;padding:24px;margin:12px 0;border-radius:12px;background:linear-gradient(#102a3677,#102a36dd),url(./land-'+img+'.jpg) center/cover;color:white;font-weight:bold';places.append(a);}section.append(places);groups.splice(1,0,{name:'Lugares de pesca',nodes:[places]});
           const sea=location.pathname.endsWith('mar.html');
+          const envSelect=Array.from(document.querySelectorAll('select')).find(e=>/ambiente|environment|habitat/i.test(e.id+' '+e.name)||/ambiente/i.test(e.previousElementSibling?.textContent||'')||/ambiente/i.test(e.closest('label')?.textContent||''));
+          if(envSelect){const previous=envSelect.value;envSelect.replaceChildren();for(const label of (sea?['Costa','Mar abierto','Playa','Rocas y acantilados','Desembocadura al mar','Estuario','Bahía']:['Río','Lago','Laguna','Afluente','Estero','Arroyo','Desembocadura en lago o río','Manantial']))envSelect.add(new Option(label,label));if(Array.from(envSelect.options).some(o=>o.value===previous))envSelect.value=previous;envSelect.dispatchEvent(new Event('change'));}
           
           const toolsList=sea?['Mareas y pronóstico marítimo','Horas de mayor pique','Colores y señuelos']:['Horas de mayor pique','Colores y moscas'];
           const sites=sea?[['Corral',-39.89,-73.43],['Curiñanco',-39.70,-73.41],['Calfuco',-39.78,-73.40],['Mehuín',-39.43,-73.22]]:[['Lago Maihue',-40.25,-72.05],['Río San Pedro',-39.83,-72.55],['Lago Ranco',-40.25,-72.40]];
@@ -92,16 +94,16 @@ jobs:
           header.after(menu);back.onclick=()=>show(null);show(null);
           })();
           </script></body>""")
-              page=page.replace('1.4','1.8').replace('</body>','<footer style="padding:16px;font-size:11px">'+ '<br>'.join(credits)+'</footer></body>')
+              page=page.replace('1.4','1.9').replace('</body>','<footer style="padding:16px;font-size:11px">'+ '<br>'.join(credits)+'</footer></body>')
               file.write_text(page)
-          home=(p/'index.html').read_text().replace('1.4','1.8')
+          home=(p/'index.html').read_text().replace('1.4','1.9')
           (p/'index.html').write_text(home)
-          (p/'sw.js').write_text((p/'sw.js').read_text()+'\\n// version 1.8')
+          (p/'sw.js').write_text((p/'sw.js').read_text()+'\\n// version 1.9')
           assert all((p/f).exists() for f in ['index.html','mar.html','mosca.html'])
           PY
           (cd /tmp/flysea && zip -q -r "$GITHUB_WORKSPACE/FLYSEA-web-0.9.zip" .)
           git config user.name "FLYSEA"
           git config user.email "actions@users.noreply.github.com"
           git add FLYSEA-web-0.9.zip
-          git commit -m "FLYSEA 1.8: separación de ambientes marinos y agua dulce"
+          git commit -m "FLYSEA 1.9: ambientes de captura por modalidad"
           git push
