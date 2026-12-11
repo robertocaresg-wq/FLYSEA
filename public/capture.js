@@ -265,7 +265,8 @@ const Capture = (() => {
   }
   // Los binarios no compiten con la cuota de localStorage de la bitácora.
   let db;
-  async function store(id, value) {
+  async function store(id, value, legacy = false) {
+    if (!legacy && window.flyConfig && Account.uid) id = [Account.uid, id];
     db ??= new Promise((resolve, reject) => {
       const r = indexedDB.open("flysea-media", 1);
       r.onupgradeneeded = () => r.result.createObjectStore("captures");

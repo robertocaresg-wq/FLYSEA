@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Mi perfil · FLYSEA</title
+  ><link rel="stylesheet" href="./leaflet/leaflet.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 800px;
+      background: #eef5f5;
+      color: #102a36;
+      font: 16px/1.5 system-ui;
+      padding: 16px;
+      overflow-wrap: anywhere;
+    }
+    header,
+    article,
+    details {
+      border-radius: 18px;
+      background: white;
+      padding: 18px;
+      margin: 12px 0;
+    }
+    header {
+      background: linear-gradient(125deg, #102a36, #225567);
+      color: white;
+    }
+    header a {
+      color: #70edda;
+      font-weight: bold;
+      letter-spacing: 2px;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      padding: 11px;
+      border-radius: 12px;
+      border: 1px solid #bfd6dc;
+      max-width: 100%;
+      margin: 4px 0;
+    }
+    button {
+      background: #125665;
+      color: white;
+      cursor: pointer;
+    }
+    header button {
+      background: #8cf1db;
+      color: #102a36;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    input,
+    select {
+      width: 100%;
+    }
+    h1,
+    h2,
+    p {
+      margin: 8px 0;
+    }
+    #avatar {
+      float: right;
+      border-radius: 50%;
+    }
+    article img {
+      width: 100%;
+      border-radius: 12px;
+    }
+    #map {
+      height: 310px;
+      border-radius: 14px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: bold;
+    }
+  </style>
+  <header>
+    <a href="./index.html">‹ FLYSEA</a
+    ><img
+      hidden
+      id="avatar"
+      width="58"
+      height="58"
+      alt="Foto de perfil"
+      referrerpolicy="no-referrer"
+    />
+    <h1>Mi perfil</h1>
+    <b id="user">En este dispositivo</b>
+    <p id="notice" role="status"></p>
+    <div id="actions"></div>
+  </header>
+  <label
+    >Buscar por especie, fecha, lugar o modalidad<input
+      type="search"
+      id="find"
+      placeholder="Trucha · 2026-12 · Corral · Mar"
+  /></label>
+  <select id="view" aria-label="Sección">
+    <option>Historial cronológico</option>
+    <option>Mis capturas</option>
+    <option>Mis fotografías</option>
+    <option>Mis lugares de pesca</option>
+    <option>Mis consultas</option>
+    <option>Mis estadísticas</option>
+    <option>Mis favoritos</option>
+    <option>Mapa personal de capturas</option>
+  </select>
+  <div id="list"></div>
+  <details>
+    <summary>Datos y privacidad</summary>
+    <p>
+      La copia local permanece en este navegador. Exporta antes de borrar. El
+      respaldo incluye fotografías y coordenadas privadas. La importación
+      conserva la copia original del dispositivo.
+    </p>
+    <div id="privacy"></div>
+  </details>
+  <script src="./config.js"></script>
+  <script src="./supabase.js"></script>
+  <script src="./cuenta.js"></script>
+  <script src="./leaflet/leaflet.js"></script>
+  <script src="./capture.js"></script>
+  <script src="./perfil.js"></script>
+</html>

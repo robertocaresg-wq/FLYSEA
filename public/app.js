@@ -11,9 +11,18 @@ let mode = "sea",
   watch = null,
   track = [],
   meters = 0;
+if (Account.uid) {
+  const link = document.createElement("a");
+  link.href = "./perfil.html";
+  link.textContent = "Mi perfil · Sincronizar registros";
+  link.style.color = "inherit";
+  document.querySelector("header").append(link);
+}
 const saved = new Map();
 function read(key) {
   try {
+    Account.guard();
+    key = Account.prefix + key.slice(7);
     const raw = localStorage.getItem(key);
     const data = JSON.parse(raw ?? "[]");
     if (!Array.isArray(data)) throw Error();
@@ -37,9 +46,10 @@ $("date").value = today();
 function persist(changes) {
   const written = [];
   try {
+    Account.guard();
     if (saved.size !== 3) throw Error();
     const updates = Object.entries(changes).map(([name, list]) => [
-      "flysea-" + name,
+      Account.prefix + name,
       JSON.stringify(list),
     ]);
     for (const [key] of updates)
@@ -372,7 +382,12 @@ $("import").onchange = async (e) => {
     function merge(existing, incoming) {
       const seen = new Set(existing.map((item) => JSON.stringify(item)));
       return existing.concat(
-        incoming.filter((item) => !seen.has(JSON.stringify(item))),
+        incoming.filter((item) => {
+          const key = JSON.stringify(item);
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }),
       );
     }
     const next = {
@@ -1003,6 +1018,16 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
       const id = ++request;
       const [, lat, lon] = sites[+sel.value];
       const day = date.value;
+      if (day && date.validity.valid)
+        try {
+          Account.query({
+            name,
+            site: sites[+sel.value][0],
+            forecast: day,
+            date: new Date().toISOString(),
+            mode: sea ? "sea" : "fly",
+          });
+        } catch {}
       status.textContent =
         "Sector: " +
         sites[+sel.value][0] +
@@ -1166,6 +1191,13 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     filters.append(btn);
   }
 
+  const activity = document.createElement("div");
+  section.append(activity);
+  groups.splice(1, 0, {
+    name: "Actividad de los peces",
+    nodes: [activity],
+    open: actividad(activity, sites, sea),
+  });
   const menu = document.createElement("nav");
   menu.style.cssText =
     "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:18px;max-width:850px;margin:auto";

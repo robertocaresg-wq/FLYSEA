@@ -71,6 +71,15 @@ function marinePanel(el, sites) {
     date.max = move(today, 6);
     if (!date.value || !date.validity.valid) date.value = today;
     const day = date.value;
+    try {
+      Account.query({
+        name: "Condiciones de pesca",
+        site: s[0],
+        forecast: day,
+        date: new Date().toISOString(),
+        mode: "sea",
+      });
+    } catch {}
     get("h2").textContent = s[0] + " · " + region(s);
     info.textContent = note;
     hours.replaceChildren();

@@ -1,4 +1,7 @@
-# FLYSEA 2.6
+# FLYSEA 2.7
+[Activar Google y sincronización en el plan gratuito](CONFIGURACION.md)
+
+
 
 Sitio estático en español para pesca en mar y con mosca. La fuente publicada es
 `public/`. El sitio existente de Render descomprime FLYSEA-web-0.9.zip
@@ -41,7 +44,7 @@ instalación nueva se puede usar el Blueprint render.yaml. Verificar las rutas
 /, /mar.html, /mosca.html y /sw.js antes de anunciar la actualización.
 
 Los datos se guardan en localStorage bajo flysea-points, flysea-routes y
-flysea-flies. Se mantienen las claves y el formato anterior. No hay copia
+flysea-flies. Se mantienen las claves y el formato anterior. En modo local no hay copia
 central. Antes de cambiar de dominio, dispositivo o navegador, exportar el
 JSON en «Respaldo e importación» desde el origen anterior. Guardarlo en
 privado porque puede contener coordenadas y fotografías. Importarlo en el
@@ -89,7 +92,7 @@ El archivo aguas.json contiene una selección adaptada de [GeoNames Chile](https
 
 El análisis opcional usa Transformers.js 2.17.2 y [CLIP cuantizado](https://huggingface.co/Xenova/clip-vit-base-patch32) en el navegador. Se descargan los archivos del modelo y del motor, sin enviar la imagen. El porcentaje compara las etiquetas del catálogo de cada modalidad. No mide precisión real ni identifica todas las especies. Validar manualmente los rasgos. La descarga y la memoria pueden superar la capacidad de dispositivos antiguos.
 
-La bitácora mantiene sus claves locales. IndexedDB guarda los bytes del original y de la copia JPEG sin coordenadas. El selector para compartir solo cambia esa copia. El original y los respaldos JSON pueden contener coordenadas y metadatos. Guardarlos en privado. El almacenamiento local depende del espacio disponible y no se sincroniza entre dispositivos.
+La bitácora mantiene sus claves locales. IndexedDB guarda los bytes del original y de la copia JPEG sin coordenadas. El selector para compartir solo cambia esa copia. El original y los respaldos JSON pueden contener coordenadas y metadatos. Guardarlos en privado. El almacenamiento local depende del espacio disponible y, sin cuenta, queda solo en ese navegador.
 
 Las reglas de capture.js son una selección revisada a 11/12/2026. Consultar las fuentes enlazadas de Sernapesca para merluza común, cuencas Toltén e Imperial y casos de Magallanes, y [Subpesca 443/2025](https://www.subpesca.cl/portal/615/articles-124805_documento.pdf) para límites marinos. La cobertura no es nacional para todas las especies. No se verifica en tiempo real la autorización de retención, las áreas protegidas ni las modificaciones posteriores. Actualizar las reglas y sus pruebas al cambiar las disposiciones.
 
