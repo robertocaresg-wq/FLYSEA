@@ -52,11 +52,31 @@ jobs:
               page=file.read_text().replace('1.3','1.4')
               page=page.replace('</head>',"<style>header{background:linear-gradient(#102a3688,#102a36ee),url('./"+key+".jpg') center/cover;border-radius:0 0 18px 18px;min-height:160px}section{background:inherit}</style></head>")
               file.write_text(page)
+          for key in ['mar','mosca']:
+              file=p/(key+'.html')
+              page=file.read_text()
+              page=page.replace('</body>',"""<script>
+          (()=>{const section=document.querySelector('section'), map=document.getElementById('map'), header=document.querySelector('header');
+          const groups=[];let current={name:'Mapa y GPS',nodes:[map]};groups.push(current);
+          const names={'Guardar lugar o captura':'Registrar lugar o captura','Condiciones de pesca':'Condiciones de pesca','Identificador de especies':'Identificar especies','Temporadas y vedas de Chile':'Temporadas y vedas','Mis registros':'Mis registros','Mis recorridos':'Mis recorridos'};
+          for(const el of Array.from(section.children)){if(el.id==='flyPanel'){current={name:'Mi caja de moscas',nodes:[el],fly:true};groups.push(current);continue;}if(el.tagName==='H2'){current={name:names[el.textContent]||el.textContent,nodes:[]};groups.push(current);}if(el.id==='backup'){current={name:'Respaldo e importación',nodes:[]};groups.push(current);}current.nodes.push(el);}
+          const menu=document.createElement('nav');menu.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:18px;max-width:850px;margin:auto';
+          const back=document.createElement('button');back.textContent='Volver al menú';back.hidden=true;header.append(back);
+          function show(g){for(const item of groups)for(const el of item.nodes)el.hidden=item!==g;menu.hidden=!!g;back.hidden=!g;section.hidden=!g;window.scrollTo(0,0);if(g===groups[0]&&window.L&&typeof map!=='undefined'){setTimeout(()=>window.dispatchEvent(new Event('resize')),100);}}
+          for(const g of groups){if(g.fly&&document.body.dataset.mode==='sea')continue;const b=document.createElement('button');b.textContent=g.name;b.style.cssText='min-height:76px;margin:0;background:#c4e2d5;color:#102a36';b.onclick=()=>show(g);menu.append(b);}
+          header.after(menu);back.onclick=()=>show(null);show(null);
+          })();
+          </script></body>""")
+              page=page.replace('1.4','1.5')
+              file.write_text(page)
+          home=(p/'index.html').read_text().replace('1.4','1.5')
+          (p/'index.html').write_text(home)
+          (p/'sw.js').write_text((p/'sw.js').read_text()+'\\n// version 1.5')
           assert all((p/f).exists() for f in ['index.html','mar.html','mosca.html'])
           PY
           (cd /tmp/flysea && zip -q -r "$GITHUB_WORKSPACE/FLYSEA-web-0.9.zip" .)
           git config user.name "FLYSEA"
           git config user.email "actions@users.noreply.github.com"
           git add FLYSEA-web-0.9.zip
-          git commit -m "FLYSEA 1.4: portada fotográfica y páginas independientes"
+          git commit -m "FLYSEA 1.5: menú de herramientas por modalidad"
           git push
