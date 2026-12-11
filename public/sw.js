@@ -8,4 +8,15 @@ self.addEventListener("activate", (e) =>
     })(),
   ),
 );
-// version 2.3.1
+// version 2.4
+
+// Al volver a abrir la PWA, revalidar el HTML sin tocar los datos del usuario.
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (
+    request.mode === "navigate" &&
+    new URL(request.url).origin === self.location.origin
+  ) {
+    event.respondWith(fetch(request, { cache: "no-cache" }));
+  }
+});

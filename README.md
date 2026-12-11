@@ -1,9 +1,11 @@
-# FLYSEA 2.3.1
+# FLYSEA 2.4
 
 Sitio estático en español para pesca en mar y con mosca. La fuente publicada es
-`public/`. Se extrajo de las páginas 2.3 incluidas en FLYSEA-web-0.9.zip.
-Los ZIP y mejoras-legacy.js son históricos. El flujo inspect-web regenera el ZIP
-antiguo y no compila el sitio actual. Android es una aplicación WebView de prueba
+`public/`. El sitio existente de Render descomprime FLYSEA-web-0.9.zip
+sobre ese directorio. El nombre del ZIP es por compatibilidad. Tras editar
+public/ ejecuta `python3 pack.py`, verifica con `python3 check.py` e incluye
+el ZIP en el mismo commit. No usar el flujo histórico inspect-web para
+generar el sitio. Android es una aplicación WebView de prueba
 independiente. Su manifiesto solo concede acceso a Internet, por lo que las
 pruebas de GPS en el navegador no certifican el APK.
 
@@ -28,8 +30,9 @@ la normativa debe verificarse en las fuentes oficiales.
 
 ## Publicación en Render
 
-Para conservar el origen, actualizar el sitio estático existente con la rama
-verificada. Usar la raíz del repositorio, comando de construcción
+El servicio https://flysea.onrender.com se actualiza desde main. Mantener el
+mismo origen para que la bitácora siga disponible. Para nuevas instalaciones,
+el Blueprint permite servir los archivos sin descomprimirlos. Usar la raíz del repositorio, comando de construcción
 `python3 check.py` y directorio de publicación `public`. Aplicar los encabezados
 de render.yaml. No hace falta servidor, base de datos ni secretos. Para una
 instalación nueva se puede usar el Blueprint render.yaml. Verificar las rutas
@@ -43,3 +46,19 @@ privado porque puede contener coordenadas y fotografías. Importarlo en el
 nuevo origen y comparar los registros. La importación omite puntos y rutas
 ya presentes con serialización idéntica y conserva las moscas por ID.
 No borrar datos del sitio para actualizar.
+
+
+## Condiciones de mar
+
+El GPS se compara en el navegador con 36 puertos y sectores continentales e
+insulares del catálogo chileno. La región es la del sector seleccionado. Se
+envían a Open-Meteo las coordenadas del sector. El modelo atmosférico y el
+marino pueden usar celdas distintas. Se alinean por hora local. Sin una
+serie, las celdas faltantes muestran un guion. Los extremos son máximos y
+mínimos locales estrictos entre tres muestras horarias contiguas. El nivel
+del modelo incluye efectos distintos de la marea astronómica. No usar para
+navegación ni como reemplazo de las tablas oficiales del SHOA.
+
+Las aplicaciones web instaladas conservan el identificador y el alcance del
+manifiesto. Reabrir con conexión para recibir los archivos actualizados.
+La versión web no puede conceder permisos al APK de prueba existente.

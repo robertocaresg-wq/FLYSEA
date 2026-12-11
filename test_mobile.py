@@ -27,12 +27,17 @@ weather = {
 }
 for key in ("wave_height", "wave_period", "sea_surface_temperature", "sea_level_height_msl",
             "wind_speed_10m", "surface_pressure", "cloud_cover"):
-    weather["hourly"][key] = list(range(24))
+    weather["hourly"][key] = [abs(i%12-6) for i in range(24)]
 
 
 def external(route):
     if "open-meteo.com" in route.request.url:
-        route.fulfill(json=weather, headers={"Access-Control-Allow-Origin": "*"})
+        marine = "marine-api" in route.request.url
+        data = {"hourly": {key: values for key, values in weather["hourly"].items()
+                           if key == "time" or key.startswith(("sea_", "wave_")) == marine}}
+        if not marine:
+            data["daily"] = weather["daily"]
+        route.fulfill(json=data, headers={"Access-Control-Allow-Origin": "*"})
     elif route.request.url.startswith(base):
         route.continue_()
     else:
@@ -62,11 +67,27 @@ def check(width, height, mode):
     def fits():
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), page.url
     fits()
+    assert page.locator("nav button").first.inner_text()=="Condiciones de pesca"
     for title in page.locator("nav button").all_text_contents():
         tap(title)
         fits()
         if title == "Condiciones de pesca":
             page.wait_for_selector(".result svg")
+            if mode=="sea":
+                assert "Corral · Los Ríos" in page.inner_text(".coast")
+                assert page.locator(".hours tbody tr").count()==24
+                assert "▲ 12:00" in page.inner_text(".extremes")
+                assert "▼ 06:00" in page.inner_text(".extremes")
+                for plot in ["Olas","Viento","Pique","Nivel"]:
+                    tap(plot)
+                    assert plot in page.get_attribute(".curve svg","aria-label")
+                fits()
+                page.select_option(".filters select",label="Valparaíso")
+                page.wait_for_selector(".hours table")
+                assert "Valparaíso" in page.inner_text(".coast")
+                fits()
+                if width==390:
+                    page.screenshot(path="/tmp/marine.png")
         tap("Volver al menú")
     tap("Mapa y GPS")
     tap("Mi ubicación GPS")
@@ -107,5 +128,31 @@ with sync_playwright() as pw:
     for size in [(320, 568), (390, 844), (844, 390), (1280, 800)]:
         for mode in ["sea", "fly"]:
             check(*size, mode)
+    page=browser.new_page(viewport=dict(width=320,height=568),permissions=[])
+    page.set_default_timeout(5000)
+    page.route("**/*",external)
+    page.route("https://marine-api.open-meteo.com/**",lambda r:r.abort())
+    page.goto(base+"mar.html")
+    page.locator("nav button").first.click()
+    page.wait_for_selector(".hours table")
+    assert "GPS no disponible" in page.inner_text(".coast")
+    assert "Pronóstico parcial" in page.inner_text(".result")
+    assert "▲" not in page.inner_text(".extremes")
+    page.route("https://api.open-meteo.com/**",lambda r:r.abort())
+    page.select_option(".filters select",label="Arica")
+    page.wait_for_selector(".result button")
+    assert not page.locator(".hours table").count()
+    page.unroute("https://api.open-meteo.com/**")
+    page.unroute("https://marine-api.open-meteo.com/**")
+    page.locator(".result button").click()
+    page.wait_for_selector(".hours table")
+    page.evaluate("""() => {
+        navigator.geolocation.getCurrentPosition = cb => setTimeout(() => cb({coords:{latitude:-39.89, longitude:-73.43}}), 300);
+        document.querySelector('.coast button').click()
+    }""")
+    page.select_option(".filters select",label="Puerto Montt")
+    page.wait_for_timeout(500)
+    assert "Puerto Montt · Los Lagos" in page.inner_text(".coast")
+    print("GPS denegado, datos parciales, reintento y selección manual OK")
     browser.close()
 server.shutdown()

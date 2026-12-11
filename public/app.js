@@ -505,11 +505,12 @@ const fresh = [
 ];
 function catalog() {
   let a = $("water").value;
-  let list = mode === "sea" && a !== "Estuario"
-    ? marine
-    : a === "Estuario"
-      ? [...new Set([...marine, ...fresh])]
-      : fresh;
+  let list =
+    mode === "sea" && a !== "Estuario"
+      ? marine
+      : a === "Estuario"
+        ? [...new Set([...marine, ...fresh])]
+        : fresh;
   $("speciesList").replaceChildren(
     ...list.map((x) => {
       let o = document.createElement("option");
@@ -908,7 +909,24 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     : ["Condiciones de pesca", "Horas de mayor pique", "Colores y moscas"];
   const sites = sea
     ? [
-        ["Corral", -39.89, -73.43],
+        ["Corral", -39.89, -73.43, "Los Ríos"],
+        ["San Vicente", -36.73, -73.15, "Biobío"],
+        ["Tocopilla", -22.09, -70.2, "Antofagasta"],
+        ["Mejillones", -23.1, -70.45, "Antofagasta"],
+        ["Chañaral", -26.35, -70.63, "Atacama"],
+        ["Huasco", -28.47, -71.22, "Atacama"],
+        ["Los Vilos", -31.91, -71.51, "Coquimbo"],
+        ["Quintero", -32.78, -71.53, "Valparaíso"],
+        ["Constitución", -35.33, -72.42, "Maule"],
+        ["Buchupureo", -36.13, -72.8, "Ñuble"],
+        ["Pichilemu", -34.38, -72.01, "O’Higgins"],
+        ["Chacao", -41.83, -73.53, "Los Lagos"],
+        ["Castro", -42.48, -73.76, "Los Lagos"],
+        ["Quellón", -43.12, -73.61, "Los Lagos"],
+        ["Chaitén", -42.92, -72.71, "Los Lagos"],
+        ["Puerto Chacabuco", -45.46, -72.82, "Aysén"],
+        ["Puerto Natales", -51.73, -72.51, "Magallanes"],
+        ["Puerto Williams", -54.93, -67.61, "Magallanes"],
         ["Curiñanco", -39.7, -73.41],
         ["Calfuco", -39.78, -73.4],
         ["Mehuín", -39.43, -73.22],
@@ -917,7 +935,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
         ["Queule", -39.38, -73.22, "La Araucanía"],
         ["Bahía Mansa", -40.58, -73.74, "Los Lagos"],
         ["Ancud", -41.87, -73.83, "Los Lagos"],
-        ["Puerto Montt", -42.38, -72.95, "Los Lagos"],
+        ["Puerto Montt", -41.48, -72.95, "Los Lagos"],
         ["Talcahuano", -36.71, -73.11, "Biobío"],
         ["Valparaíso", -33.03, -71.63, "Valparaíso"],
         ["San Antonio", -33.58, -71.62, "Valparaíso"],
@@ -937,6 +955,10 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     const el = document.createElement("div");
     section.append(el);
     const local = name === "Condiciones de pesca";
+    if (sea && local) {
+      groups.unshift({ name, nodes: [el], open: marinePanel(el, sites) });
+      continue;
+    }
     let located = false;
     const group = {
       name,
@@ -1034,65 +1056,6 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
         const hours = w.hourly.time
           .map((t, i) => (t.startsWith(day) ? i : -1))
           .filter((i) => i >= 0);
-        if (name === "Condiciones de pesca" && sea) {
-          const m = await fetch(
-            "https://marine-api.open-meteo.com/v1/marine?latitude=" +
-              lat +
-              "&longitude=" +
-              lon +
-              "&hourly=wave_height,wave_period,sea_surface_temperature,sea_level_height_msl&timezone=America%2FSantiago&forecast_days=7",
-          );
-          if (!m.ok) throw Error();
-          const j = await m.json();
-          if (id !== request) return;
-          const a = j.hourly.time
-              .map((t, i) => (t.startsWith(day) ? i : -1))
-              .filter((i) => i >= 0),
-            vals = a.map((i) => j.hourly.sea_level_height_msl?.[i]);
-          out.innerHTML =
-            "<p>Modelo marino Open-Meteo. Nivel respecto al nivel medio del mar; no equivale a tabla oficial de mareas SHOA.</p>";
-          if (vals.every(Number.isFinite) && vals.length > 1) {
-            const lo = Math.min(...vals),
-              hi = Math.max(...vals),
-              pts = vals
-                .map(
-                  (v, i) =>
-                    20 +
-                    (i * 280) / (vals.length - 1) +
-                    "," +
-                    (130 - (100 * (v - lo)) / (hi - lo || 1)),
-                )
-                .join(" ");
-            out.innerHTML +=
-              chart(vals, "tide") +
-              "<p>Máximo horario: " +
-              hi.toFixed(2) +
-              " m · " +
-              (a[vals.indexOf(hi)] % 24) +
-              " h. Mínimo: " +
-              lo.toFixed(2) +
-              " m · " +
-              (a[vals.indexOf(lo)] % 24) +
-              " h.</p>";
-          } else out.innerHTML += "<p>Sin datos de nivel disponibles.</p>";
-          out.innerHTML +=
-            "<h3>Pronóstico horario</h3>" +
-            a
-              .map(
-                (i) =>
-                  "<p>" +
-                  j.hourly.time[i].slice(11) +
-                  " · Olas " +
-                  (j.hourly.wave_height[i] ?? "—") +
-                  " m · Período " +
-                  (j.hourly.wave_period[i] ?? "—") +
-                  " s · Agua " +
-                  (j.hourly.sea_surface_temperature[i] ?? "—") +
-                  " °C</p>",
-              )
-              .join("");
-          return;
-        }
         if (name === "Condiciones de pesca") {
           out.innerHTML =
             "<h3>Pronóstico de agua dulce</h3><p>Amanecer " +
@@ -1123,12 +1086,15 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
         }
         if (name.startsWith("Horas")) {
           const scores = hours.map((i) => {
+            if (!Number.isFinite(w.hourly.wind_speed_10m[i])) return null;
             const h = +w.hourly.time[i].slice(11, 13);
+            const dawn = rise + Number(w.daily.sunrise[d].slice(14, 16)) / 60;
+            const dusk = set + Number(w.daily.sunset[d].slice(14, 16)) / 60;
             return Math.max(
               10,
               Math.round(
                 90 -
-                  18 * Math.min(Math.abs(h - rise), Math.abs(h - set)) -
+                  18 * Math.min(Math.abs(h - dawn), Math.abs(h - dusk)) -
                   Math.max(0, w.hourly.wind_speed_10m[i] - 15),
               ),
             );
@@ -1197,7 +1163,9 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
   header.append(back);
   document.addEventListener("openmap", () => show(mapGroup));
   function show(g) {
-    $("status").hidden = !g;
+    const marineOpen = !!g?.nodes.includes(document.querySelector(".marine"));
+    document.body.classList.toggle("marine-open", marineOpen);
+    $("status").hidden = !g || marineOpen;
     for (const item of groups)
       for (const el of item.nodes) el.hidden = item !== g;
     menu.style.display = g ? "none" : "grid";
