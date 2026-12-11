@@ -1,4 +1,4 @@
-name: Repair FLYSEA web
+name: FLYSEA separate pages
 on:
   push:
     paths:
@@ -17,25 +17,22 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           p=Path('/tmp/flysea')
-          html=(p/'oldex.html').read_text()
-          html=html.replace('GPS · Bitácora | 0.9','GPS · Bitácora | 1.2')
-          html=html.replace('</body>',"""<script>
-          const home=document.querySelector('header'), panel=document.querySelector('section'), mapPanel=document.getElementById('map');
-          const back=document.createElement('button');back.textContent='Volver al inicio';home.append(back);
-          function landing(){panel.hidden=true;mapPanel.hidden=true;back.hidden=true;document.getElementById('modeTitle').textContent='';}
-          function enter(m){panel.hidden=false;mapPanel.hidden=false;back.hidden=false;setMode(m);if(map)setTimeout(()=>map.invalidateSize(),100);}
-          document.getElementById('seaMode').onclick=()=>enter('sea');
-          document.getElementById('flyMode').onclick=()=>enter('fly');
-          back.onclick=()=>{if(watch===null)landing();};
-          landing();
-          </script></body>""")
-          (p/'index.html').write_text(html)
-          (p/'sw.js').write_text("""const CACHE='flysea-1.2';self.addEventListener('install',e=>{self.skipWaiting()});self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('flysea')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===self.location.origin)e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))});""")
-          assert 'function setMode' in html and 'id="flyPanel"' in html and 'id="conditions"' in html
+          base=(p/'oldex.html').read_text().replace('GPS · Bitácora | 0.9','GPS · Bitácora | 1.3')
+          for mode,title,file in [('sea','Pesca en mar','mar.html'),('fly','Pesca con mosca','mosca.html')]:
+              html=base.replace("setMode('sea');let fishURL",f"setMode('{mode}');let fishURL")
+              html=html.replace('<p>Selecciona tu modalidad</p>','<p><a href="./index.html">Volver al inicio</a></p>')
+              html=html.replace('<div class="modes">','<div class="modes" hidden>')
+              html=html.replace('<title>FLYSEA | Pesca</title>',f'<title>FLYSEA | {title}</title>')
+              (p/file).write_text(html)
+          head=base.split('</head>')[0]+'</head>'
+          home=head+"""<body><header><h1>FLYSEA</h1><small>Pesca · GPS · Bitácora | 1.3</small><p>Selecciona tu modalidad</p><div class="modes"><button onclick="location.href='./mar.html'">Pesca en mar</button><button onclick="location.href='./mosca.html'">Pesca con mosca</button></div><p><a href="https://drive.google.com/drive/folders/1IpEs0B4nBtxzA-ctKAsguqnnUqQyiC9Q">Revista FLYSEA</a></p></header><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});</script></body></html>"""
+          (p/'index.html').write_text(home)
+          (p/'sw.js').write_text("""self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('flysea'))await caches.delete(k);await self.clients.claim()})()));""")
+          assert all((p/f).exists() for f in ['index.html','mar.html','mosca.html'])
           PY
           (cd /tmp/flysea && zip -q -r "$GITHUB_WORKSPACE/FLYSEA-web-0.9.zip" .)
           git config user.name "FLYSEA"
           git config user.email "actions@users.noreply.github.com"
           git add FLYSEA-web-0.9.zip
-          git commit -m "FLYSEA 1.2: restaurar contenido de mar y mosca"
+          git commit -m "FLYSEA 1.3: navegación por páginas independientes"
           git push
