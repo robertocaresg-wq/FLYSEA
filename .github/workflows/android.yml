@@ -5,7 +5,7 @@ on:
     paths:
       - '.github/workflows/android.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-24.04
@@ -59,3 +59,11 @@ jobs:
         with:
           name: FLYSEA-Android-test
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publicar APK de prueba
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk FLYSEA.apk
+          gh release create android-v1-test FLYSEA.apk --title "FLYSEA Android 1.0 (prueba)" --notes "Instalador de prueba. Requiere conexion a internet." --prerelease --target "$GITHUB_SHA"
