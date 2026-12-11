@@ -8,7 +8,7 @@ self.addEventListener("activate", (e) =>
     })(),
   ),
 );
-// version 2.5
+// version 2.6
 
 // Al volver a abrir la PWA, revalidar el HTML sin tocar los datos del usuario.
 self.addEventListener("fetch", (event) => {

@@ -124,12 +124,13 @@
         background: inherit;
       }
     </style>
-    <link rel="stylesheet" href="./mobile.css?v=2.5" />
+    <link rel="stylesheet" href="./mobile.css?v=2.6" />
+    <link rel="stylesheet" href="./capture.css?v=2.6" />
   </head>
   <body data-page="sea">
     <header>
       <h1>FLYSEA</h1>
-      <small>Pesca · GPS · Bitácora | 2.5</small
+      <small>Pesca · GPS · Bitácora | 2.6</small
       ><button id="installApp" type="button">Instalar FLYSEA</button>
       <p id="installHelp" hidden></p>
       <p><a href="./index.html">Volver al inicio</a></p>
@@ -146,7 +147,7 @@
       ><button id="stop" disabled>Finalizar recorrido</button>
       <p id="status" role="status">Selecciona un punto en el mapa.</p>
       <p id="distance">Recorrido: 0 m</p>
-      <h2>Guardar lugar o captura</h2>
+      <h2>Registrar captura</h2>
       <form id="entry">
         <label>Nombre<input id="name" required /></label
         ><label
@@ -204,7 +205,7 @@
       <div id="conditions"></div>
       <h2>Identificador de especies</h2>
       <p>
-        Reconocimiento automático aún no disponible. Puedes preparar una
+        Para analizar la foto, abre Registrar captura. También puedes preparar una
         consulta fotográfica y confirmar manualmente la especie.
       </p>
       <label
@@ -335,9 +336,10 @@
       >
     </section>
     <script src="./leaflet/leaflet.js"></script>
-    <script src="./marine.js?v=2.5"></script>
-    <script src="./charts.js?v=2.5"></script>
-    <script src="./app.js?v=2.5"></script>
+    <script src="./marine.js?v=2.6"></script>
+    <script src="./charts.js?v=2.6"></script>
+    <script src="./capture.js?v=2.6"></script>
+    <script src="./app.js?v=2.6"></script>
     <footer style="padding: 16px; font-size: 11px">
       <a
         href="https://commons.wikimedia.org/wiki/File:Sandy_Shores_of_Moreton_Bay.jpg"

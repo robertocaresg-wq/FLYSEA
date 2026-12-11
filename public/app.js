@@ -163,35 +163,9 @@ $("stop").onclick = () => {
     render();
   } else msg("Recorrido sin suficientes posiciones GPS.");
 };
-$("entry").onsubmit = (e) => {
-  e.preventDefault();
-  if (!selected) return msg("Selecciona primero una ubicación");
-  points.push({
-    ...selected,
-    mode,
-    name: $("name").value.trim(),
-    type: $("type").value,
-    date: $("date").value,
-    species: $("species").value,
-    water: $("water").value,
-    bait: $("bait").value,
-    length: $("length").value,
-    outcome: $("outcome").value,
-    tech: $("tech").value,
-    notes: $("notes").value,
-    flyId: mode === "fly" ? $("flySelect").value : "",
-  });
-  if (!persist({ points })) {
-    points.pop();
-    return;
-  }
-  msg("Registro guardado");
-  render();
-  $("name").value = "";
-  $("notes").value = "";
-};
 function button(a, t, f) {
   let b = document.createElement("button");
+  b.type = "button";
   b.textContent = t;
   b.onclick = f;
   a.append(b);
@@ -224,6 +198,15 @@ function render() {
     text(
       a,
       [
+        p.time,
+        p.region,
+        p.commune,
+        p.sector,
+        p.site,
+        p.scientific,
+        p.weight ? p.weight + " kg" : "",
+        p.law?.state,
+        p.law?.days,
         p.water,
         p.species,
         p.tech,
@@ -256,11 +239,31 @@ function render() {
       choose(p.lat, p.lng);
       if (map) map.setView([p.lat, p.lng], 16);
     });
-    button(a, "Compartir punto", () => share(p));
+    if (p.photoId) {
+      button(a, "Ver fotografía y ficha", async (e) => {
+        e.currentTarget.hidden = true;
+        await Capture.mediaUI(a, p);
+      });
+    }
+    button(
+      a,
+      p.photoId ? "Compartir coordenadas exactas" : "Compartir punto",
+      () => {
+        if (
+          !p.photoId ||
+          confirm("¿Compartir las coordenadas exactas de esta captura?")
+        )
+          share(p);
+      },
+    );
     button(a, "Eliminar", () => {
       if (confirm("¿Eliminar registro?")) {
         const next = points.filter((_, j) => j !== i);
         if (persist({ points: next })) {
+          if (p.photoId && !next.some((x) => x.photoId === p.photoId))
+            Capture.store(p.photoId, null).catch(() =>
+              msg("No se pudo borrar la foto local."),
+            );
           points = next;
           render();
         }
@@ -297,9 +300,35 @@ function render() {
     $("routes").append(a);
   });
 }
-$("backup").onclick = () => {
+$("backup").onclick = async () => {
+  let photos = [];
+  try {
+    for (const point of points.filter((p) => p.photoId)) {
+      const pair = await Capture.store(point.photoId);
+      if (!pair) {
+        msg("Respaldo incompleto: falta una fotografía en el dispositivo.");
+        continue;
+      }
+      const encode = (file) =>
+        new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.onerror = reject;
+          r.readAsDataURL(file);
+        });
+      photos.push({
+        id: point.photoId,
+        original: await encode(pair.original),
+        card: await encode(pair.card),
+        name: pair.original.name,
+      });
+    }
+  } catch {
+    msg("No se pudieron respaldar las fotografías.");
+    return;
+  }
   let u = URL.createObjectURL(
-    new Blob([JSON.stringify({ points, routes, flies }, null, 2)], {
+    new Blob([JSON.stringify({ points, routes, flies, photos }, null, 2)], {
       type: "application/json",
     }),
   );
@@ -351,7 +380,39 @@ $("import").onchange = async (e) => {
       routes: merge(routes, d.routes),
       flies: merged,
     };
-    if (!persist(next)) return;
+    if (d.photos !== undefined && !Array.isArray(d.photos)) throw Error();
+    const added = [];
+    try {
+      for (const photo of d.photos || []) {
+        if (
+          typeof photo.id !== "string" ||
+          !d.points.some((p) => p.photoId === photo.id)
+        )
+          throw Error();
+        if (await Capture.store(photo.id)) continue;
+        const decode = (data, name) => {
+          const match =
+            /^data:(image\/(?:jpeg|png|webp|heic|heif|avif));base64,([A-Za-z0-9+/=]+)$/i.exec(
+              data,
+            );
+          if (!match) throw Error();
+          return new File(
+            [Uint8Array.from(atob(match[2]), (v) => v.charCodeAt(0))],
+            name,
+            { type: match[1] },
+          );
+        };
+        const original = decode(photo.original, photo.name || "original");
+        const jpg = decode(photo.card, "ficha.jpg");
+        if (jpg.type !== "image/jpeg") throw Error();
+        await Capture.store(photo.id, { original, card: jpg });
+        added.push(photo.id);
+      }
+      if (!persist(next)) throw Error();
+    } catch (e) {
+      for (const id of added) await Capture.store(id, null);
+      throw e;
+    }
     ({ points, routes, flies } = next);
     renderFlies();
     render();
@@ -716,7 +777,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
   header.after($("status"));
   $("status").hidden = true;
   const names = {
-    "Guardar lugar o captura": "Registrar lugar o captura",
+    "Registrar captura": "Registrar lugar o captura",
     "Condiciones de pesca": "Condiciones de pesca",
     "Identificador de especies": "Identificar especies",
     "Temporadas y vedas de Chile": "Temporadas y vedas",
@@ -1117,7 +1178,10 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     const marineOpen =
       g?.nodes.some((n) => n.matches(".marine,.forecast")) || false;
     document.body.classList.toggle("marine-open", marineOpen);
-    $("status").hidden = !g || marineOpen;
+    const capture = !!g?.nodes.includes($("entry"));
+    $("status").hidden = !g || marineOpen || capture;
+    document.body.classList.toggle("catch-open", capture);
+    if (capture) document.dispatchEvent(new Event("capture-open"));
     for (const item of groups)
       for (const el of item.nodes) el.hidden = item !== g;
     menu.style.display = g ? "none" : "grid";
@@ -1132,7 +1196,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
   for (const g of groups) {
     if (g.fly && sea) continue;
     const b = document.createElement("button");
-    b.textContent = g.name;
+    b.textContent = g.nodes.includes($("entry")) ? "Registrar captura" : g.name;
     b.style.cssText =
       "min-height:110px;margin:0;background:linear-gradient(#102a3644,#102a36ee),url(./land-" +
       (groups.indexOf(g) % 8) +
@@ -1141,6 +1205,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     menu.append(b);
   }
   entryNavigation();
+  Capture.init();
   function entryNavigation() {
     const b = document.createElement("button");
     b.type = "button";

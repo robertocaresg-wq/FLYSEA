@@ -1,4 +1,4 @@
-# FLYSEA 2.5
+# FLYSEA 2.6
 
 Sitio estático en español para pesca en mar y con mosca. La fuente publicada es
 `public/`. El sitio existente de Render descomprime FLYSEA-web-0.9.zip
@@ -80,3 +80,17 @@ cuando faltan muestras intermedias o la hora del extremo es ambigua por un
 cambio de huso. No se calcula un coeficiente de marea. Los colores violeta
 y fucsia identifican respectivamente máximos y mínimos. Las horas de pique
 son una estimación de FLYSEA.
+
+## Capturas 2.6
+
+La hora corresponde al dispositivo al seleccionar la imagen. Corregir la fecha, hora y posición para fotos antiguas. La dirección aproximada se consulta en Nominatim de OpenStreetMap y el modelo superficial marino en Open-Meteo con coordenadas redondeadas a tres decimales. Revisar los datos sugeridos antes de confirmar. No se deducen límites legales de los puntos cartográficos.
+
+El archivo aguas.json contiene una selección adaptada de [GeoNames Chile](https://download.geonames.org/export/dump/CL.zip), descarga del 11 de diciembre de 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Para regenerar ejecutar `python3 water_catalog.py CL.zip`. El punto más cercano dentro de 10 km es orientativo. Se propone en el campo hasta 3 km. Una referencia de río puede estar situada en su desembocadura.
+
+El análisis opcional usa Transformers.js 2.17.2 y [CLIP cuantizado](https://huggingface.co/Xenova/clip-vit-base-patch32) en el navegador. Se descargan los archivos del modelo y del motor, sin enviar la imagen. El porcentaje compara las etiquetas del catálogo de cada modalidad. No mide precisión real ni identifica todas las especies. Validar manualmente los rasgos. La descarga y la memoria pueden superar la capacidad de dispositivos antiguos.
+
+La bitácora mantiene sus claves locales. IndexedDB guarda los bytes del original y de la copia JPEG sin coordenadas. El selector para compartir solo cambia esa copia. El original y los respaldos JSON pueden contener coordenadas y metadatos. Guardarlos en privado. El almacenamiento local depende del espacio disponible y no se sincroniza entre dispositivos.
+
+Las reglas de capture.js son una selección revisada a 11/12/2026. Consultar las fuentes enlazadas de Sernapesca para merluza común, cuencas Toltén e Imperial y casos de Magallanes, y [Subpesca 443/2025](https://www.subpesca.cl/portal/615/articles-124805_documento.pdf) para límites marinos. La cobertura no es nacional para todas las especies. No se verifica en tiempo real la autorización de retención, las áreas protegidas ni las modificaciones posteriores. Actualizar las reglas y sus pruebas al cambiar las disposiciones.
+
+Pruebas adicionales con `node test_rules.js`, `python3 test_capture.py` y `ENGINE=webkit python3 test_capture.py`. Los ensayos automatizados usan una imagen del sitio como archivo de prueba. El análisis de una fotografía real requiere conexión y se comprueba por separado.

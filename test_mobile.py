@@ -118,6 +118,7 @@ def check(width, height, mode):
     tap("Mi ubicación GPS")
     page.wait_for_function("document.querySelector('#status').innerText.includes('Precisión')")
     tap("Registrar lugar o captura")
+    page.tap("#noPhoto")
     if mode == "sea":
         page.select_option("#water", label="Playa")
         assert page.locator("#speciesList option").first.get_attribute("value") == "Corvina"
@@ -148,37 +149,38 @@ def check(width, height, mode):
     print(width, height, mode, "OK")
 
 
-with sync_playwright() as pw:
-    engine=os.environ.get("ENGINE","chromium")
-    browser = getattr(pw,engine).launch(executable_path=os.environ.get("BROWSER_PATH") or shutil.which(engine))
-    for size in [(320, 568), (390, 844), (844, 390), (1280, 800)]:
-        for mode in ["sea", "fly"]:
-            check(*size, mode)
-    page=browser.new_page(service_workers="block",viewport=dict(width=320,height=568),permissions=[])
-    page.set_default_timeout(5000)
-    page.route("**/*",external)
-    page.route("https://marine-api.open-meteo.com/**",lambda r:r.abort())
-    page.goto(base+"mar.html")
-    page.locator("nav button").first.click()
-    page.wait_for_selector(".hours table")
-    assert "GPS no disponible" in page.inner_text(".coast")
-    assert "Pronóstico parcial" in page.inner_text(".result")
-    assert "▲" not in page.inner_text(".extremes")
-    page.route("https://api.open-meteo.com/**",lambda r:r.abort())
-    page.select_option(".filters select",label="Arica")
-    page.wait_for_selector(".result button")
-    assert not page.locator(".hours table").count()
-    page.unroute("https://api.open-meteo.com/**")
-    page.unroute("https://marine-api.open-meteo.com/**")
-    page.locator(".result button").click()
-    page.wait_for_selector(".hours table")
-    page.evaluate("""() => {
-        navigator.geolocation.getCurrentPosition = cb => setTimeout(() => cb({coords:{latitude:-39.89, longitude:-73.43}}), 300);
-        document.querySelector('.coast button').click()
-    }""")
-    page.select_option(".filters select",label="Puerto Montt")
-    page.wait_for_timeout(500)
-    assert "Puerto Montt · Los Lagos" in page.inner_text(".coast")
-    print("GPS denegado, datos parciales, reintento y selección manual OK")
-    browser.close()
-server.shutdown()
+if __name__=="__main__":
+    with sync_playwright() as pw:
+        engine=os.environ.get("ENGINE","chromium")
+        browser = getattr(pw,engine).launch(executable_path=os.environ.get("BROWSER_PATH") or shutil.which(engine))
+        for size in [(320, 568), (390, 844), (844, 390), (1280, 800)]:
+            for mode in ["sea", "fly"]:
+                check(*size, mode)
+        page=browser.new_page(service_workers="block",viewport=dict(width=320,height=568),permissions=[])
+        page.set_default_timeout(5000)
+        page.route("**/*",external)
+        page.route("https://marine-api.open-meteo.com/**",lambda r:r.abort())
+        page.goto(base+"mar.html")
+        page.locator("nav button").first.click()
+        page.wait_for_selector(".hours table")
+        assert "GPS no disponible" in page.inner_text(".coast")
+        assert "Pronóstico parcial" in page.inner_text(".result")
+        assert "▲" not in page.inner_text(".extremes")
+        page.route("https://api.open-meteo.com/**",lambda r:r.abort())
+        page.select_option(".filters select",label="Arica")
+        page.wait_for_selector(".result button")
+        assert not page.locator(".hours table").count()
+        page.unroute("https://api.open-meteo.com/**")
+        page.unroute("https://marine-api.open-meteo.com/**")
+        page.locator(".result button").click()
+        page.wait_for_selector(".hours table")
+        page.evaluate("""() => {
+            navigator.geolocation.getCurrentPosition = cb => setTimeout(() => cb({coords:{latitude:-39.89, longitude:-73.43}}), 300);
+            document.querySelector('.coast button').click()
+        }""")
+        page.select_option(".filters select",label="Puerto Montt")
+        page.wait_for_timeout(500)
+        assert "Puerto Montt · Los Lagos" in page.inner_text(".coast")
+        print("GPS denegado, datos parciales, reintento y selección manual OK")
+        browser.close()
+    server.shutdown()
