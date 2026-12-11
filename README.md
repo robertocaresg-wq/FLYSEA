@@ -85,7 +85,7 @@ son una estimación de FLYSEA.
 
 La hora corresponde al dispositivo al seleccionar la imagen. Corregir la fecha, hora y posición para fotos antiguas. La dirección aproximada se consulta en Nominatim de OpenStreetMap y el modelo superficial marino en Open-Meteo con coordenadas redondeadas a tres decimales. Revisar los datos sugeridos antes de confirmar. No se deducen límites legales de los puntos cartográficos.
 
-El archivo aguas.json contiene una selección adaptada de [GeoNames Chile](https://download.geonames.org/export/dump/CL.zip), descarga del 11 de diciembre de 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Para regenerar ejecutar `python3 water_catalog.py CL.zip`. El punto más cercano dentro de 10 km es orientativo. Se propone en el campo hasta 3 km. Una referencia de río puede estar situada en su desembocadura.
+El archivo aguas.json contiene una selección adaptada de [GeoNames Chile](https://download.geonames.org/export/dump/CL.zip), descarga del 11 de diciembre de 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Para regenerar ejecutar `python3 water_catalog.py CL.zip`. El punto más cercano dentro de 10 km es orientativo. Se propone en el campo hasta 3 km si el ambiente es compatible. Una referencia de río puede estar situada en su desembocadura.
 
 El análisis opcional usa Transformers.js 2.17.2 y [CLIP cuantizado](https://huggingface.co/Xenova/clip-vit-base-patch32) en el navegador. Se descargan los archivos del modelo y del motor, sin enviar la imagen. El porcentaje compara las etiquetas del catálogo de cada modalidad. No mide precisión real ni identifica todas las especies. Validar manualmente los rasgos. La descarga y la memoria pueden superar la capacidad de dispositivos antiguos.
 

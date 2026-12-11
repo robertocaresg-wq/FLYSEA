@@ -762,7 +762,6 @@ const Capture = (() => {
             " m. Verifica la orilla y el ambiente."
           : "Sin referencia cercana verificada. Completa el nombre.";
         if (!place || $v("site") || place.meters > 3000) return;
-        $("site").value = place.name;
         const type =
           place.type === "Desembocadura"
             ? sea
@@ -770,9 +769,15 @@ const Capture = (() => {
               : "Desembocadura en lago o río"
             : place.type;
         if (
-          !manualWater &&
-          Array.from($("water").options).some((o) => o.value === type)
+          (manualWater && $v("water") !== type) ||
+          !Array.from($("water").options).some((o) => o.value === type)
         ) {
+          $("nearStatus").textContent +=
+            " Solo referencia. Indica el lugar de captura.";
+          return;
+        }
+        $("site").value = place.name;
+        if (!manualWater) {
           $("water").value = type;
           $("water").dispatchEvent(new Event("change"));
         }

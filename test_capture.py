@@ -41,7 +41,8 @@ def test(browser, mode, width):
     assert not page.is_visible("#catchFields")
     fits()
     page.set_input_files("#catchGallery" if mode=="mar" else "#catchCamera","public/mar.jpg")
-    page.wait_for_function("document.querySelector('#site').value==='Río Toltén' && document.querySelector('#chile').checked")
+    page.wait_for_function("document.querySelector('#nearStatus').innerText.includes('Río Toltén') && document.querySelector('#chile').checked")
+    assert page.input_value("#site")==("Río Toltén" if mode=="mosca" else "")
     assert page.input_value("#commune")=="Toltén"
     assert page.input_value("#caughtTime")
     page.fill("#species","Lenguado" if mode=="mar" else "Salmón chinook")
