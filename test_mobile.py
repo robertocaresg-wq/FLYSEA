@@ -1,5 +1,6 @@
 """Ejecutar con python test_mobile.py y Playwright instalado."""
 import json
+import os
 import shutil
 import threading
 from datetime import datetime
@@ -26,7 +27,7 @@ weather = {
     "hourly": {"time": [day+f"T{i:02}:00" for i in range(24)]},
 }
 for key in ("wave_height", "wave_period", "sea_surface_temperature", "sea_level_height_msl",
-            "wind_speed_10m", "surface_pressure", "cloud_cover"):
+            "wind_speed_10m", "surface_pressure", "cloud_cover", "temperature_2m"):
     weather["hourly"][key] = [abs(i%12-6) for i in range(24)]
 
 
@@ -48,7 +49,7 @@ def external(route):
 
 
 def check(width, height, mode):
-    page = browser.new_page(viewport=dict(width=width, height=height), has_touch=True,
+    page = browser.new_page(service_workers="block",viewport=dict(width=width, height=height), has_touch=True,
                             is_mobile=width < 1000, permissions=["geolocation"],
                             geolocation=dict(latitude=-39.89, longitude=-73.43))
     errors = []
@@ -75,14 +76,31 @@ def check(width, height, mode):
         tap(title)
         fits()
         if title == "Condiciones de pesca":
-            page.wait_for_selector(".result svg")
+            page.wait_for_selector(".curve svg")
+            chart = page.locator(".curve:visible")
+            assert chart.locator("svg").text_content().find("24:00") >= 0
+            rail=chart.locator(".rail")
+            rail.evaluate("(el)=>el.scrollLeft=180")
+            page.wait_for_timeout(80)
+            assert rail.evaluate("(el)=>el.scrollLeft")>0 or width>=1000
+            tap("Ampliar gráfico")
+            page.wait_for_selector(".plotbox.enlarged")
+            page.wait_for_timeout(200)
+            assert page.locator(".plotbox.enlarged").bounding_box()["width"]>=page.evaluate("innerWidth")-5
+            tap("Cerrar gráfico")
+            page.wait_for_timeout(200)
+            if mode=="fly":
+                for title in ("Aire","Presión","Viento"):
+                    tap(title)
+                    assert title in page.get_attribute(".curve svg","aria-label")
+                fits()
             if mode=="sea":
                 assert "Corral · Los Ríos" in page.inner_text(".coast")
                 assert page.locator(".hours tbody tr").count()==24
-                assert "▲ 12:00" in page.inner_text(".extremes")
-                assert "▼ 06:00" in page.inner_text(".extremes")
-                assert "▼ 18:00–19:00" in page.inner_text(".extremes")
-                for plot in ["Olas","Viento","Pique","Nivel"]:
+                assert "12:00" in page.inner_text(".extremes")
+                assert "06:00" in page.inner_text(".extremes")
+                assert "18:00–19:00" in page.inner_text(".extremes")
+                for plot in ["Olas","Viento","Presión","Agua","Período","Pique","Nivel"]:
                     tap(plot)
                     assert plot in page.get_attribute(".curve svg","aria-label")
                 fits()
@@ -91,7 +109,10 @@ def check(width, height, mode):
                 assert "Valparaíso" in page.inner_text(".coast")
                 fits()
                 if width==390:
-                    page.screenshot(path="/tmp/marine.png")
+                    page.screenshot(path="/tmp/"+engine+"-marine.png")
+        if title=="Horas de mayor pique":
+            page.wait_for_selector(".curve:visible svg")
+            assert "Pique estimado" in page.locator(".curve:visible svg").get_attribute("aria-label")
         tap("Volver al menú")
     tap("Mapa y GPS")
     tap("Mi ubicación GPS")
@@ -128,11 +149,12 @@ def check(width, height, mode):
 
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+    engine=os.environ.get("ENGINE","chromium")
+    browser = getattr(pw,engine).launch(executable_path=os.environ.get("BROWSER_PATH") or shutil.which(engine))
     for size in [(320, 568), (390, 844), (844, 390), (1280, 800)]:
         for mode in ["sea", "fly"]:
             check(*size, mode)
-    page=browser.new_page(viewport=dict(width=320,height=568),permissions=[])
+    page=browser.new_page(service_workers="block",viewport=dict(width=320,height=568),permissions=[])
     page.set_default_timeout(5000)
     page.route("**/*",external)
     page.route("https://marine-api.open-meteo.com/**",lambda r:r.abort())

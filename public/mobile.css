@@ -115,16 +115,6 @@ body[data-page="sea"] nav button:first-child {
   background: #ade7d5;
   color: #103542;
 }
-.curve svg {
-  display: block;
-  width: 100%;
-  max-height: 205px;
-  fill: #d9ecee;
-  font: 12px system-ui;
-  background: #0c2530;
-  border-radius: 10px;
-  margin: 6px auto;
-}
 .extremes {
   color: #ffda90;
   font-weight: 650;
@@ -186,4 +176,318 @@ body[data-page="sea"] nav button:first-child {
 .hours tr.now {
   background: #a7e7d6;
   color: #102a36;
+}
+.marine-open {
+  background: #081622 !important;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  padding-bottom: calc(98px + env(safe-area-inset-bottom));
+}
+.marine-open header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #081622ef;
+  backdrop-filter: blur(14px);
+}
+.marine-open header button {
+  min-height: 44px;
+  padding: 8px 12px;
+}
+.marine-open section {
+  background: transparent;
+}
+.marine-open .forecast,
+.marine {
+  max-width: 740px;
+  margin: auto;
+}
+.coast {
+  background: linear-gradient(120deg, #143949, #12333f);
+  border: 1px solid #245462;
+}
+.filters {
+  position: fixed;
+  z-index: 21;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #102634;
+  border-top: 1px solid #375363;
+  padding: 6px max(10px, calc((100vw - 740px) / 2))
+    calc(5px + env(safe-area-inset-bottom));
+  align-items: end;
+  box-shadow: 0 -6px 20px #020a1538;
+}
+.filters label {
+  margin: 0;
+  color: #b9d9e4;
+}
+.filters input,
+.filters select,
+.filters button {
+  margin: 3px 0;
+  min-height: 44px;
+}
+.filters input,
+.filters select {
+  color-scheme: dark;
+  background: #081a29;
+  color: white;
+  border: 1px solid #3c6170;
+  min-width: 0;
+}
+.forecast .filters button {
+  padding: 5px;
+  font-size: 13px;
+}
+.forecast .filters label:first-child {
+  font-size: 0;
+}
+.forecast .filters label:first-child:before {
+  content: "Sector";
+  font-size: 13px;
+}
+.marine .plots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.plots button {
+  background: #142d40;
+  font-size: 13px;
+  color: #dcecf3;
+}
+.plots button[aria-pressed="true"] {
+  background: #52e0cd;
+  color: #05242e;
+}
+.marine .plots button:nth-child(5) {
+  grid-column: span 2;
+}
+.tide-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid #213646;
+}
+.tide-state:empty {
+  display: none;
+}
+.dial {
+  width: 44%;
+  max-width: 160px;
+  text-align: center;
+  position: relative;
+  flex-shrink: 0;
+}
+.dial svg {
+  display: block;
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+.dial b,
+.dial small {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+.dial b {
+  bottom: 26%;
+  font-size: clamp(18px, 5.6vw, 23px);
+  letter-spacing: -0.5px;
+}
+.dial small {
+  bottom: 1%;
+  color: #56edcf;
+  font-weight: 600;
+}
+.next {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.next strong {
+  font-size: clamp(17px, 5vw, 22px);
+}
+.high {
+  color: #c39bff;
+}
+.low {
+  color: #ff79d2;
+}
+.snapshot {
+  color: #cfe4ef;
+  font-size: 12px;
+}
+.plotbox {
+  background: #0d2030;
+  border: 1px solid #233a4c;
+  border-radius: 15px;
+  margin: 8px 0;
+  overflow: hidden;
+  font-size: 13px;
+  color: #e4f1f8;
+}
+.plothead,
+.sunline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  gap: 4px;
+}
+.plothead button {
+  background: #1d3b4d;
+  color: #d2fff8;
+  font-size: 13px;
+  margin: 0;
+  min-height: 44px;
+}
+.plothead output {
+  display: block;
+  color: #53edd5;
+  font-weight: 700;
+  font-size: 16px;
+}
+.sunline {
+  color: #ffda8d;
+  border-top: 1px solid #264052;
+}
+.live {
+  color: white;
+}
+.canvas {
+  display: flex;
+  position: relative;
+  background: #071523;
+  min-height: 0;
+}
+.scale {
+  width: 43px;
+  position: relative;
+  flex-shrink: 0;
+  color: #c1d9e6;
+  font-size: 11px;
+  background: #112736;
+}
+.scale span {
+  position: absolute;
+  right: 4px;
+  transform: translateY(-50%);
+}
+.rail {
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  flex: 1;
+  min-width: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #42898a #071523;
+}
+.rail svg {
+  display: block;
+  max-width: none;
+  width: 940px;
+  height: 226px;
+  user-select: none;
+  -webkit-user-select: none;
+  text-anchor: middle;
+  font: 12px system-ui;
+  fill: #e3f7ff;
+}
+.hint {
+  color: #b0cddd;
+  padding: 5px;
+  text-align: center;
+  font-size: 12px;
+}
+.extremes {
+  color: #f4f8ff;
+}
+.extremes table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+.extremes caption {
+  text-align: left;
+  font-weight: 600;
+  color: #bee1ea;
+  padding: 6px 0;
+}
+.extremes td,
+.extremes th {
+  border-top: 1px solid #243b4b;
+  padding: 9px 0;
+}
+.extremes td {
+  font-size: clamp(15px, 4.5vw, 21px);
+  text-align: right;
+}
+.extremes th {
+  font-size: 13px;
+}
+.extremes td:last-child {
+  padding-left: 6px;
+}
+.extremes + small {
+  display: block;
+  margin: 4px 0 8px;
+}
+body:has(.enlarged) {
+  overflow: hidden;
+}
+.plotbox.enlarged {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.enlarged .rail svg {
+  height: clamp(180px, calc(100dvh - 122px), 440px);
+  width: auto;
+}
+@media (max-height: 460px) {
+  .filters label {
+    font-size: 0 !important;
+  }
+  .filters label:before {
+    display: none;
+  }
+  .filters {
+    padding-top: 1px;
+  }
+  .marine-open header {
+    position: static;
+  }
+  .hint {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .forecast .filters button {
+    max-width: 64px;
+    font-size: 11px;
+  }
+  .forecast .filters label:nth-child(2) {
+    flex: 1.38;
+  }
+  .filters input {
+    font-size: 14px;
+  }
+  .plots button {
+    font-size: 12px;
+  }
 }

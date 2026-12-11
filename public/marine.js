@@ -79,8 +79,8 @@ function marinePanel(el, sites) {
       latitude: s[1],
       longitude: s[2],
       timezone: zone(s),
-      start_date: day,
-      end_date: day,
+      start_date: move(day, -1),
+      end_date: day === today ? move(day, 1) : day,
     });
     async function source(url, fields) {
       try {
@@ -108,18 +108,22 @@ function marinePanel(el, sites) {
     for (const data of [weather, sea]) {
       const h = data?.hourly;
       h?.time?.forEach((time, i) => {
-        if (!time.startsWith(day + "T") || !/^\d\d:\d\d$/.test(time.slice(11)))
-          return;
-        const row = rows.get(time) || { time: time.slice(11) };
+        if (!/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):00$/.test(time)) return;
+        const row = rows.get(time) || {
+          time: time.slice(11),
+          day: time.slice(0, 10),
+          stamp: Date.parse(time + "Z"),
+        };
         for (const key of Object.keys(h))
           if (Number.isFinite(h[key]?.[i])) row[key] = h[key][i];
         rows.set(time, row);
       });
     }
-    const list = [...rows.values()].sort((a, b) =>
-      a.time.localeCompare(b.time),
-    );
-    if (!list.some((r) => Object.keys(r).length > 1)) {
+    const timeline = [...rows.values()].sort((a, b) => a.stamp - b.stamp);
+    const list = timeline.filter((r) => r.day === day);
+    if (
+      !list.some((r) => Object.values(r).filter(Number.isFinite).length > 1)
+    ) {
       result.innerHTML =
         "Sin datos para este sector y fecha. <button>Reintentar</button>";
       get(".result button").onclick = () => load(note);
@@ -152,33 +156,8 @@ function marinePanel(el, sites) {
     ];
     const available = (k) => list.some((r) => Number.isFinite(r[k]));
     const level = columns[5][0];
-    const peaks = [];
-    // Un extremo plano solo permite informar una franja, sin inventar el minuto.
-    for (let i = 1; i < list.length - 1; i++) {
-      const first = i,
-        height = list[i][level];
-      if (!Number.isFinite(height)) continue;
-      while (i + 1 < list.length && list[i + 1][level] === height) i++;
-      const a = list[first - 1],
-        b = list[i + 1];
-      if (
-        !b ||
-        Number(b.time.slice(0, 2)) - Number(a.time.slice(0, 2)) !==
-          i - first + 2
-      )
-        continue;
-      const mark =
-        height > a[level] && height > b[level]
-          ? "▲"
-          : height < a[level] && height < b[level]
-            ? "▼"
-            : "";
-      if (!mark) continue;
-      list[first].mark = list[i].mark = mark;
-      peaks.push(
-        mark + " " + list[first].time + (first === i ? "" : "–" + list[i].time),
-      );
-    }
+    const events = tideEvents(timeline, level);
+    const peaks = events.filter((e) => e.day === day);
     const best = list.filter((r) => r.score >= 70).map((r) => r.time);
     const now = new Intl.DateTimeFormat("en-GB", {
       timeZone: zone(s),
@@ -189,29 +168,60 @@ function marinePanel(el, sites) {
     const fmt = (row, [key, , , , precision]) =>
       row[key]?.toFixed(precision) ?? "—";
     result.innerHTML = `
-   <div class="snapshot">${current ? "Ahora · " + current.time : day.split("-").reverse().join("/") + " · " + list[0].time} · ${[0, 1, 3].map((i) => columns[i][2] + " " + fmt(current || list[0], columns[i]) + "&nbsp;" + columns[i][3]).join(" · ")}</div>
+   <div class="tide-state"></div><div class="snapshot">${current ? "Ahora · " + current.time : day.split("-").reverse().join("/") + " · " + list[0].time} · ${[0, 1, 3].map((i) => columns[i][2] + " " + fmt(current || list[0], columns[i]) + "&nbsp;" + columns[i][3]).join(" · ")}</div>
    <div class="plots"></div><div class="curve"></div>
-   <div class="extremes">${peaks.join("　") || "Sin extremos horarios confirmables"}</div>
+   <div class="extremes">${peaks.length ? "<table><caption>Mareas estimadas · hora local</caption><tbody>" + peaks.map((e) => '<tr><th class="' + (e.up ? "high" : "low") + '">' + e.mark + " " + e.label + "</th><td>" + e.range + "</td><td>" + e.height.toFixed(2) + " m</td></tr>").join("") + "</tbody></table>" : "Sin extremos horarios disponibles"}</div>
    <small>▲ Pleamar y ▼ bajamar estimadas por el modelo horario. Nivel en metros sobre el nivel medio del mar. Sin tabla oficial integrada.</small>
    <details><summary>Mayor actividad estimada · ${best.join(" · ") || (available("score") ? "Sin franjas destacadas" : "Sin datos")}</summary>Índice orientativo de 0 a 100 según cercanía al amanecer y atardecer, con penalización por viento sobre 15 km/h. Se destacan valores desde 70. Sin comprobación de capturas.</details>`;
+    if (day === today)
+      tideGauge(get(".tide-state"), timeline, events, day, zone(s), level);
+    get(".tide-state").refreshSnapshot = () => {
+      const c = coastClock(zone(s));
+      const sample = list.find((r) => r.time === padHour(Math.floor(c.hour)));
+      if (c.day !== day || !sample) return;
+      get(".snapshot").textContent =
+        "Ahora · " +
+        sample.time +
+        " · " +
+        [0, 1, 3]
+          .map(
+            (i) =>
+              columns[i][2] +
+              " " +
+              fmt(sample, columns[i]) +
+              " " +
+              columns[i][3],
+          )
+          .join(" · ");
+      get(".hours")
+        .querySelectorAll("tbody tr")
+        .forEach((tr, i) => tr.classList.toggle("now", list[i] === sample));
+    };
     const plots = [
-      [level, "Nivel", "#60d8ff"],
-      ["wave_height", "Olas", "#89dec0"],
-      ["wind_speed_10m", "Viento", "#abbeff"],
-      ["score", "Pique", "#ffcf7b"],
+      [level, "Nivel"],
+      ["wave_height", "Olas"],
+      ["wind_speed_10m", "Viento"],
+      ["surface_pressure", "Presión"],
+      ["sea_surface_temperature", "Agua"],
+      ["wave_period", "Período"],
+      ["score", "Pique"],
     ];
-    for (const [key, title, color] of plots) {
+    for (const [key, title] of plots) {
       if (!available(key)) continue;
       const b = document.createElement("button");
       b.textContent = title;
       b.onclick = () => {
         for (const other of get(".plots").children)
           other.setAttribute("aria-pressed", String(other === b));
-        get(".curve").innerHTML = marineChart(
+        forecastChart(
+          get(".curve"),
           list,
           key,
-          color,
-          title + " " + (columns.find((c) => c[0] === key)?.[3] || "/100"),
+          key === "score" ? "Pique estimado" : title,
+          columns.find((c) => c[0] === key)?.[3] || "/100",
+          day,
+          light,
+          zone(s),
         );
       };
       get(".plots").append(b);
@@ -235,41 +245,107 @@ function marinePanel(el, sites) {
   return () => (manual ? load() : locate());
 }
 
-function marineChart(rows, key, color, title) {
-  const values = rows.map((r) => r[key]).filter(Number.isFinite);
-  const low = key === "score" ? 0 : Math.floor(Math.min(...values) * 10) / 10;
-  const high =
-    key === "score"
-      ? 100
-      : Math.max(low + 0.2, Math.ceil(Math.max(...values) * 10) / 10);
-  const x = (i) => 42 + (282 * i) / Math.max(1, rows.length - 1),
-    y = (v) => 105 - (78 * (v - low)) / (high - low);
-  let svg = `<svg viewBox="0 0 344 128" role="img" aria-label="${title}"><text x="42" y="14" fill="${color}">${title}</text>`;
-  for (let i = 0; i <= 3; i++) {
-    const v = low + ((high - low) * i) / 3;
-    svg += `<path d="M42 ${y(v)}h282" stroke="#385965"/><text x="37" y="${y(v) + 4}" text-anchor="end">${v.toFixed(high - low < 1 ? 2 : 1)}</text>`;
+function tideEvents(rows, key) {
+  const events = [];
+  for (let i = 1; i < rows.length - 1; i++) {
+    const first = rows[i],
+      height = first[key];
+    if (!Number.isFinite(height)) continue;
+    const a = rows[i - 1];
+    while (
+      i + 1 < rows.length &&
+      rows[i + 1][key] === height &&
+      rows[i + 1].stamp - rows[i].stamp === 3600000
+    )
+      i++;
+    const last = rows[i],
+      b = rows[i + 1];
+    if (
+      !b ||
+      first.stamp - a.stamp !== 3600000 ||
+      b.stamp - last.stamp !== 3600000
+    )
+      continue;
+    const up = height > a[key] && height > b[key];
+    if (!up && !(height < a[key] && height < b[key])) continue;
+    const mark = up ? "▲" : "▼";
+    first.mark = mark;
+    events.push({
+      ...first,
+      up,
+      height,
+      label: up ? "Pleamar" : "Bajamar",
+      range: first.time + (last === first ? "" : "–" + last.time),
+    });
   }
-  let previous,
-    path = "";
-  rows.forEach((r, i) => {
-    if (i % 6 === 0 || (i === rows.length - 1 && i % 6 > 2))
-      svg += `<text x="${x(i)}" y="122" text-anchor="middle">${r.time}</text>`;
-    if (!Number.isFinite(r[key])) {
-      previous = null;
+  return events;
+}
+function tideGauge(host, rows, events, day, zone, key) {
+  const levels = rows
+    .filter((r) => r.day === day)
+    .map((r) => r[key])
+    .filter(Number.isFinite);
+  const lo = Math.min(...levels),
+    hi = Math.max(...levels);
+  function update() {
+    const now = coastClock(zone);
+    if (now.day !== day) {
+      host.textContent = "Fecha anterior · vuelve a consultar para actualizar";
       return;
     }
-    const a = x(i),
-      b = y(r[key]);
-    if (previous && +r.time.slice(0, 2) === previous.hour + 1) {
-      const mid = (a + previous.a) / 2;
-      path += `C${mid} ${previous.b} ${mid} ${b} ${a} ${b}`;
-    } else path += `M${a} ${b}`;
-    previous = { a, b, hour: +r.time.slice(0, 2) };
-    if (key === "sea_level_height_msl" && r.mark)
-      svg += `<circle cx="${a}" cy="${b}" r="4" fill="#ffcf7b"/>`;
-  });
-  return (
-    svg +
-    `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round"/></svg>`
-  );
+    const stamp = Date.parse(day + "T00:00Z") + Math.floor(now.hour) * 3600000;
+    const row = rows.find((r) => r.stamp === stamp),
+      v = row?.[key];
+    const next = rows.find((r) => r.stamp === stamp + 3600000)?.[key];
+    if (!Number.isFinite(v)) {
+      host.textContent = "Nivel actual no disponible";
+      return;
+    }
+    const trend = !Number.isFinite(next)
+      ? "Tendencia sin datos"
+      : next > v
+        ? "↗ Subiendo"
+        : next < v
+          ? "↘ Bajando"
+          : "→ Estable";
+    const percent = hi > lo ? ((v - lo) * 100) / (hi - lo) : 0;
+    const event = events.find((e) => e.stamp > stamp);
+    let countdown = "Sin próximo extremo disponible";
+    if (event) {
+      const delta = (event.stamp - stamp) / 3600000;
+      const continuous =
+        rows.filter(
+          (r) =>
+            r.stamp >= stamp &&
+            r.stamp <= event.stamp &&
+            Number.isFinite(r[key]),
+        ).length ===
+        delta + 1;
+      const minutes = Math.ceil((delta - (now.hour % 1)) * 60);
+      const target = coastClock(
+        zone,
+        new Date(Date.now() + Math.round((delta - (now.hour % 1)) * 3600000)),
+      );
+      if (
+        continuous &&
+        target.day === event.day &&
+        Math.floor(target.hour) === Number(event.time.slice(0, 2))
+      ) {
+        countdown = `<span class="${event.up ? "high" : "low"}">${event.mark} ${event.label} ${event.day === day ? "" : "mañana"} ${event.range}</span><strong>en ${Math.floor(minutes / 60)} h ${minutes % 60} min</strong>`;
+      }
+    }
+    host.innerHTML = `<div class="dial"><svg viewBox="0 0 150 85" aria-hidden="true"><path d="M10 76A65 65 0 0 1 140 76" stroke="#293f51"/><path d="M10 76A65 65 0 0 1 140 76" stroke="#39e2cf" pathLength="100" stroke-dasharray="${percent} 100"/></svg><b>${v.toFixed(2)} m</b><small>${trend}</small></div><div class="next"><small>Estimación · ${row.time}</small>${countdown}</div>`;
+  }
+  host.tick = update;
+  update();
 }
+setInterval(
+  () =>
+    document.querySelectorAll(".tide-state").forEach((h) => {
+      if (h.offsetWidth) {
+        h.tick?.();
+        h.refreshSnapshot?.();
+      }
+    }),
+  15000,
+);

@@ -806,97 +806,6 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     envSelect.dispatchEvent(new Event("change"));
   }
 
-  const chart = (values, kind) => {
-    const good = values.filter(Number.isFinite);
-    if (!good.length) return "<p>Sin datos disponibles</p>";
-    const lo = kind === "activity" ? 0 : Math.floor(Math.min(...good) * 2) / 2,
-      hi = kind === "activity" ? 100 : Math.ceil(Math.max(...good) * 2) / 2;
-    const x = (i) => 36 + (i * 286) / Math.max(1, values.length - 1),
-      y = (v) => 150 - (112 * (v - lo)) / (hi - lo || 1);
-    let svg =
-      '<svg role="img" aria-label="' +
-      kind +
-      '" viewBox="0 0 340 185" width="100%" style="background:#102a36;border-radius:14px;color:#d9edf4"><defs><linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#48b9ef" stop-opacity=".5"/><stop offset="100%" stop-color="#48b9ef" stop-opacity=".03"/></linearGradient></defs>';
-    for (let k = 0; k <= 4; k++) {
-      const v = lo + ((hi - lo) * k) / 4;
-      svg +=
-        '<line x1="36" x2="322" y1="' +
-        y(v) +
-        '" y2="' +
-        y(v) +
-        '" stroke="#7396a8" stroke-opacity=".35" stroke-dasharray="3 4"/><text x="3" y="' +
-        (y(v) + 3) +
-        '" fill="currentColor" font-size="9">' +
-        v.toFixed(kind === "activity" ? 0 : 1) +
-        "</text>";
-    }
-    if (kind === "activity") {
-      values.forEach((v, i) => {
-        svg +=
-          '<rect x="' +
-          (x(i) - 4) +
-          '" y="' +
-          y(v) +
-          '" width="8" height="' +
-          (150 - y(v)) +
-          '" rx="2" fill="' +
-          (v >= 70 ? "#42b68c" : v >= 40 ? "#d8a23a" : "#748d9b") +
-          '"/>';
-      });
-    } else {
-      const pts = values.map((v, i) => [x(i), y(v)]);
-      let d = "M" + pts[0].join(",");
-      for (let i = 1; i < pts.length; i++) {
-        const mid = (pts[i - 1][0] + pts[i][0]) / 2;
-        d +=
-          " C" +
-          mid +
-          "," +
-          pts[i - 1][1] +
-          " " +
-          mid +
-          "," +
-          pts[i][1] +
-          " " +
-          pts[i].join(",");
-      }
-      svg +=
-        '<path d="' +
-        d +
-        ' L322,150 L36,150 Z" fill="url(#water)"/><path d="' +
-        d +
-        '" fill="none" stroke="#48b9ef" stroke-width="2.5"/>';
-      values.forEach((v, i) => {
-        if (
-          i > 0 &&
-          i < values.length - 1 &&
-          ((v > values[i - 1] && v >= values[i + 1]) ||
-            (v < values[i - 1] && v <= values[i + 1]))
-        ) {
-          svg +=
-            '<circle cx="' +
-            x(i) +
-            '" cy="' +
-            y(v) +
-            '" r="3" fill="#fff"/><text x="' +
-            x(i) +
-            '" y="' +
-            (y(v) - 8) +
-            '" text-anchor="middle" fill="currentColor" font-size="9">' +
-            v.toFixed(2) +
-            " m</text>";
-        }
-      });
-    }
-    for (const h of [0, 6, 12, 18, 23])
-      svg +=
-        '<text x="' +
-        x((h * (values.length - 1)) / 23) +
-        '" y="171" text-anchor="middle" font-size="9" fill="currentColor">' +
-        String(h).padStart(2, "0") +
-        ":00</text>";
-    return svg + "</svg>";
-  };
   const oldConditions = groups.filter((g) =>
     /condiciones|pron.stico|mareas/i.test(g.name),
   );
@@ -1010,6 +919,11 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     const sel = el.querySelector("select"),
       date = el.querySelector("input"),
       out = el.querySelector(".result");
+    el.classList.add("forecast");
+    const filters = document.createElement("div");
+    filters.className = "filters";
+    filters.append(...el.querySelectorAll("label"));
+    el.append(filters);
     const status = document.createElement("p");
     el.insertBefore(status, out);
     sites.forEach((s, i) => sel.add(new Option(s[0], i)));
@@ -1044,7 +958,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
           lat +
           "&longitude=" +
           lon +
-          "&hourly=cloud_cover,wind_speed_10m,surface_pressure&daily=sunrise,sunset&timezone=America%2FSantiago&forecast_days=7";
+          "&hourly=temperature_2m,cloud_cover,wind_speed_10m,surface_pressure&daily=sunrise,sunset&timezone=America%2FSantiago&forecast_days=7";
         const r = await fetch(url);
         if (!r.ok) throw Error();
         const w = await r.json();
@@ -1056,32 +970,68 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
         const hours = w.hourly.time
           .map((t, i) => (t.startsWith(day) ? i : -1))
           .filter((i) => i >= 0);
+        const sun = [w.daily.sunrise[d], w.daily.sunset[d]].map(
+          (t) => +t.slice(11, 13) * 60 + Number(t.slice(14, 16)),
+        );
+        const draw = (values, key, title, unit) =>
+          forecastChart(
+            out.querySelector(".curve"),
+            hours.map((i, j) => ({
+              time: w.hourly.time[i].slice(11),
+              [key]: values[j],
+            })),
+            key,
+            title,
+            unit,
+            day,
+            sun,
+          );
         if (name === "Condiciones de pesca") {
           out.innerHTML =
-            "<h3>Pronóstico de agua dulce</h3><p>Amanecer " +
-            w.daily.sunrise[d].slice(11) +
-            " · Atardecer " +
-            w.daily.sunset[d].slice(11) +
-            "</p><p>Viento (km/h)</p>" +
-            chart(
-              hours.map((i) => w.hourly.wind_speed_10m[i]),
-              "wind",
-            ) +
-            "<p>Caudal y temperatura del agua: sin datos verificados.</p>" +
+            '<div class="plots"></div><div class="curve"></div>' +
+            "<small>Temperatura del aire a 2 m. Caudal y temperatura del agua sin datos verificados.</small>" +
+            '<div class="hours"><table><caption>Agua dulce · hora local</caption><thead><tr><th>Hora</th><th>Viento<br>km/h</th><th>Aire<br>°C</th><th>Nubes<br>%</th><th>Presión<br>hPa</th></tr></thead><tbody>' +
             hours
               .map(
                 (i) =>
-                  "<p>" +
+                  '<tr><th scope="row">' +
                   w.hourly.time[i].slice(11) +
-                  " · Viento " +
-                  w.hourly.wind_speed_10m[i] +
-                  " km/h · Nubosidad " +
-                  w.hourly.cloud_cover[i] +
-                  "% · Presión " +
-                  w.hourly.surface_pressure[i] +
-                  " hPa</p>",
+                  "</th>" +
+                  [
+                    "wind_speed_10m",
+                    "temperature_2m",
+                    "cloud_cover",
+                    "surface_pressure",
+                  ]
+                    .map((k) => "<td>" + (w.hourly[k]?.[i] ?? "—") + "</td>")
+                    .join("") +
+                  "</tr>",
               )
-              .join("");
+              .join("") +
+            "</tbody></table></div>";
+          for (const [key, title, unit] of [
+            ["wind_speed_10m", "Viento", "km/h"],
+            ["surface_pressure", "Presión", "hPa"],
+            ["temperature_2m", "Aire", "°C"],
+          ]) {
+            const button = document.createElement("button");
+            button.textContent = title;
+            button.onclick = () => {
+              out
+                .querySelectorAll(".plots button")
+                .forEach((b) =>
+                  b.setAttribute("aria-pressed", String(b === button)),
+                );
+              draw(
+                hours.map((i) => w.hourly[key]?.[i]),
+                key,
+                title,
+                unit,
+              );
+            };
+            out.querySelector(".plots").append(button);
+          }
+          out.querySelector(".plots button").click();
           return;
         }
         if (name.startsWith("Horas")) {
@@ -1101,13 +1051,14 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
           });
           out.innerHTML =
             "<p>Índice orientativo basado en amanecer, atardecer y viento. No es una probabilidad de captura ni incorpora caudal o mareas.</p>" +
-            chart(scores, "activity") +
+            '<div class="curve"></div>' +
             "<p>Horas favorables: " +
             hours
               .filter((i, k) => scores[k] >= 70)
               .map((i) => w.hourly.time[i].slice(11))
               .join(", ") +
             "</p>";
+          draw(scores, "score", "Pique estimado", "/100");
           return;
         }
         out.innerHTML =
@@ -1151,7 +1102,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     const btn = document.createElement("button");
     btn.textContent = "Consultar";
     btn.onclick = render;
-    el.insertBefore(btn, out);
+    filters.append(btn);
   }
 
   const menu = document.createElement("nav");
@@ -1163,7 +1114,8 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
   header.append(back);
   document.addEventListener("openmap", () => show(mapGroup));
   function show(g) {
-    const marineOpen = !!g?.nodes.includes(document.querySelector(".marine"));
+    const marineOpen =
+      g?.nodes.some((n) => n.matches(".marine,.forecast")) || false;
     document.body.classList.toggle("marine-open", marineOpen);
     $("status").hidden = !g || marineOpen;
     for (const item of groups)

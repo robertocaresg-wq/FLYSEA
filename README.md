@@ -1,4 +1,4 @@
-# FLYSEA 2.4
+# FLYSEA 2.5
 
 Sitio estático en español para pesca en mar y con mosca. La fuente publicada es
 `public/`. El sitio existente de Render descomprime FLYSEA-web-0.9.zip
@@ -16,8 +16,10 @@ Con Python 3.10+ y Node.js instalados, ejecutar desde la raíz
 ```sh
 python3 check.py
 python3 -m pip install playwright
-python3 -m playwright install chromium
+python3 -m playwright install chromium webkit
+node test_tides.js
 python3 test_mobile.py
+ENGINE=webkit python3 test_mobile.py
 python3 -m http.server 8000 --directory public
 ```
 
@@ -62,3 +64,19 @@ navegación ni como reemplazo de las tablas oficiales del SHOA.
 Las aplicaciones web instaladas conservan el identificador y el alcance del
 manifiesto. Reabrir con conexión para recibir los archivos actualizados.
 La versión web no puede conceder permisos al APK de prueba existente.
+
+## Gráficos 2.5
+
+El semicírculo expresa el nivel de la hora actual dentro del rango del día,
+en metros respecto del nivel medio del mar. La tendencia compara la muestra
+horaria con la siguiente. Las curvas suavizan el trazado entre muestras
+contiguas y el cursor muestra valores horarios del modelo. El eje representa
+el día civil del sector. Para consultar otra hora, desliza, toca o usa las
+flechas del teclado. La ampliación ocupa la ventana en navegadores sin API de
+pantalla completa.
+
+La cuenta regresiva termina al comienzo de la franja prevista. Se omite
+cuando faltan muestras intermedias o la hora del extremo es ambigua por un
+cambio de huso. No se calcula un coeficiente de marea. Los colores violeta
+y fucsia identifican respectivamente máximos y mínimos. Las horas de pique
+son una estimación de FLYSEA.
