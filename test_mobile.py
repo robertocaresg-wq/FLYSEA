@@ -30,6 +30,9 @@ for key in ("wave_height", "wave_period", "sea_surface_temperature", "sea_level_
     weather["hourly"][key] = [abs(i%12-6) for i in range(24)]
 
 
+weather["hourly"]["sea_level_height_msl"][19]=0
+
+
 def external(route):
     if "open-meteo.com" in route.request.url:
         marine = "marine-api" in route.request.url
@@ -78,6 +81,7 @@ def check(width, height, mode):
                 assert page.locator(".hours tbody tr").count()==24
                 assert "▲ 12:00" in page.inner_text(".extremes")
                 assert "▼ 06:00" in page.inner_text(".extremes")
+                assert "▼ 18:00–19:00" in page.inner_text(".extremes")
                 for plot in ["Olas","Viento","Pique","Nivel"]:
                     tap(plot)
                     assert plot in page.get_attribute(".curve svg","aria-label")

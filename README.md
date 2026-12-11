@@ -55,7 +55,7 @@ insulares del catálogo chileno. La región es la del sector seleccionado. Se
 envían a Open-Meteo las coordenadas del sector. El modelo atmosférico y el
 marino pueden usar celdas distintas. Se alinean por hora local. Sin una
 serie, las celdas faltantes muestran un guion. Los extremos son máximos y
-mínimos locales estrictos entre tres muestras horarias contiguas. El nivel
+mínimos locales entre muestras horarias contiguas, con intervalos si hay empate. El nivel
 del modelo incluye efectos distintos de la marea astronómica. No usar para
 navegación ni como reemplazo de las tablas oficiales del SHOA.
 

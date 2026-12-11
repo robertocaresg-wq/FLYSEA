@@ -5,7 +5,7 @@ function marinePanel(el, sites) {
  <div class="coast"><div><small>CONDICIONES DE PESCA</small><h2></h2><span></span></div><button type="button" aria-label="Localizar puerto por GPS">◎ GPS</button></div>
  <div class="result" aria-live="polite"></div>
  <div class="filters"><label>Otros puertos y sectores<select></select></label><label>Fecha<input type="date"></label></div>
- <div class="source">Hora local del sector · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · <a href="https://www.shoa.cl/" target="_blank" rel="noopener">Mareas oficiales SHOA ↗</a></div>
+ <div class="source">Hora local del sector · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · <a href="https://www.shoa.cl/" target="_blank" rel="noopener">Mareas oficiales SHOA</a></div>
  <div class="hours"></div>`;
   const get = (q) => el.querySelector(q),
     port = get("select"),
@@ -153,15 +153,32 @@ function marinePanel(el, sites) {
     const available = (k) => list.some((r) => Number.isFinite(r[k]));
     const level = columns[5][0];
     const peaks = [];
-    list.forEach((r, i) => {
-      const a = list[i - 1],
+    // Un extremo plano solo permite informar una franja, sin inventar el minuto.
+    for (let i = 1; i < list.length - 1; i++) {
+      const first = i,
+        height = list[i][level];
+      if (!Number.isFinite(height)) continue;
+      while (i + 1 < list.length && list[i + 1][level] === height) i++;
+      const a = list[first - 1],
         b = list[i + 1];
-      if (!a || !b || +b.time.slice(0, 2) - Number(a.time.slice(0, 2)) !== 2)
-        return;
-      if (r[level] > a[level] && r[level] > b[level]) r.mark = "▲";
-      if (r[level] < a[level] && r[level] < b[level]) r.mark = "▼";
-      if (r.mark) peaks.push(r.mark + " " + r.time);
-    });
+      if (
+        !b ||
+        Number(b.time.slice(0, 2)) - Number(a.time.slice(0, 2)) !==
+          i - first + 2
+      )
+        continue;
+      const mark =
+        height > a[level] && height > b[level]
+          ? "▲"
+          : height < a[level] && height < b[level]
+            ? "▼"
+            : "";
+      if (!mark) continue;
+      list[first].mark = list[i].mark = mark;
+      peaks.push(
+        mark + " " + list[first].time + (first === i ? "" : "–" + list[i].time),
+      );
+    }
     const best = list.filter((r) => r.score >= 70).map((r) => r.time);
     const now = new Intl.DateTimeFormat("en-GB", {
       timeZone: zone(s),
@@ -172,7 +189,7 @@ function marinePanel(el, sites) {
     const fmt = (row, [key, , , , precision]) =>
       row[key]?.toFixed(precision) ?? "—";
     result.innerHTML = `
-   <div class="snapshot">${current ? "Ahora · " + current.time : day.split("-").reverse().join("/") + " · " + list[0].time} · ${[0, 1, 3].map((i) => columns[i][2] + " " + fmt(current || list[0], columns[i]) + " " + columns[i][3]).join(" · ")}</div>
+   <div class="snapshot">${current ? "Ahora · " + current.time : day.split("-").reverse().join("/") + " · " + list[0].time} · ${[0, 1, 3].map((i) => columns[i][2] + " " + fmt(current || list[0], columns[i]) + "&nbsp;" + columns[i][3]).join(" · ")}</div>
    <div class="plots"></div><div class="curve"></div>
    <div class="extremes">${peaks.join("　") || "Sin extremos horarios confirmables"}</div>
    <small>▲ Pleamar y ▼ bajamar estimadas por el modelo horario. Nivel en metros sobre el nivel medio del mar. Sin tabla oficial integrada.</small>
