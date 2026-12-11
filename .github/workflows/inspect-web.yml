@@ -52,6 +52,18 @@ jobs:
               page=file.read_text().replace('1.3','1.4')
               page=page.replace('</head>',"<style>header{background:linear-gradient(#102a3688,#102a36ee),url('./"+key+".jpg') center/cover;border-radius:0 0 18px 18px;min-height:160px}section{background:inherit}</style></head>")
               file.write_text(page)
+          landscapes=['rocky coast ocean','river fishing landscape','lake mountains','river mouth estuary','forest stream','coastal sunset','mountain river','wetland landscape','patagonia lake','ocean waves']
+          for i,query in enumerate(landscapes):
+              try:
+                  params={'action':'query','generator':'search','gsrsearch':query+' filetype:bitmap','gsrnamespace':6,'gsrlimit':12,'prop':'imageinfo','iiprop':'url|extmetadata|mime','iiurlwidth':500,'format':'json'}
+                  pages=json.loads(get('https://commons.wikimedia.org/w/api.php?'+urllib.parse.urlencode(params)))['query']['pages']
+                  for pg in sorted(pages.values(),key=lambda x:x.get('index',99)):
+                      info=pg['imageinfo'][0]; lic=info['extmetadata'].get('LicenseShortName',{}).get('value','')
+                      if info.get('mime')!='image/jpeg' or not (lic.startswith('CC BY') or lic in ['Public domain','CC0']): continue
+                      (p/f'land-{i}.jpg').write_bytes(get(info.get('thumburl',info['url'])))
+                      credits.append('<a href="'+h.escape(info['descriptionurl'],quote=True)+'">'+h.escape(pg['title'])+' · '+h.escape(lic)+'</a>')
+                      break
+              except Exception as e: print('Landscape unavailable',i,e)
           for key in ['mar','mosca']:
               file=p/(key+'.html')
               page=file.read_text()
@@ -60,23 +72,24 @@ jobs:
           const groups=[];let current={name:'Mapa y GPS',nodes:[map]};groups.push(current);
           const names={'Guardar lugar o captura':'Registrar lugar o captura','Condiciones de pesca':'Condiciones de pesca','Identificador de especies':'Identificar especies','Temporadas y vedas de Chile':'Temporadas y vedas','Mis registros':'Mis registros','Mis recorridos':'Mis recorridos'};
           for(const el of Array.from(section.children)){if(el.id==='flyPanel'){current={name:'Mi caja de moscas',nodes:[el],fly:true};groups.push(current);continue;}if(el.tagName==='H2'){current={name:names[el.textContent]||el.textContent,nodes:[]};groups.push(current);}if(el.id==='backup'){current={name:'Respaldo e importación',nodes:[]};groups.push(current);}current.nodes.push(el);}
+          const places=document.createElement('div');places.innerHTML='<h2>Lugares de pesca</h2><p>Explora por ambiente.</p>';for(const [label,q] of [['Ríos','ríos Región de Los Ríos Chile'],['Lagos','lagos Región de Los Ríos Chile'],['Desembocaduras','desembocaduras Región de Los Ríos Chile']]){const a=document.createElement('a');a.textContent=label;a.href='https://www.openstreetmap.org/search?query='+encodeURIComponent(q);a.target='_blank';a.rel='noopener';a.style.cssText='display:block;padding:24px;margin:12px 0;border-radius:12px;background:linear-gradient(#102a3677,#102a36dd),url(./land-'+(['Ríos','Lagos','Desembocaduras'].indexOf(label)+1)+'.jpg) center/cover;color:white;font-weight:bold';places.append(a);}section.append(places);groups.splice(1,0,{name:'Lugares de pesca',nodes:[places]});
           const menu=document.createElement('nav');menu.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:18px;max-width:850px;margin:auto';
           const back=document.createElement('button');back.textContent='Volver al menú';back.hidden=true;header.append(back);
           function show(g){for(const item of groups)for(const el of item.nodes)el.hidden=item!==g;menu.hidden=!!g;back.hidden=!g;section.hidden=!g;window.scrollTo(0,0);if(g===groups[0]&&window.L&&typeof map!=='undefined'){setTimeout(()=>window.dispatchEvent(new Event('resize')),100);}}
-          for(const g of groups){if(g.fly&&document.body.dataset.mode==='sea')continue;const b=document.createElement('button');b.textContent=g.name;b.style.cssText='min-height:76px;margin:0;background:#c4e2d5;color:#102a36';b.onclick=()=>show(g);menu.append(b);}
+          for(const g of groups){if(g.fly&&document.body.dataset.mode==='sea')continue;const b=document.createElement('button');b.textContent=g.name;b.style.cssText='min-height:110px;margin:0;background:linear-gradient(#102a3644,#102a36ee),url(./land-'+(groups.indexOf(g)%10)+'.jpg) center/cover #254d60;color:white;text-shadow:0 2px 4px black;border-radius:14px';b.onclick=()=>show(g);menu.append(b);}
           header.after(menu);back.onclick=()=>show(null);show(null);
           })();
           </script></body>""")
-              page=page.replace('1.4','1.5')
+              page=page.replace('1.4','1.6').replace('</body>','<footer style="padding:16px;font-size:11px">'+ '<br>'.join(credits)+'</footer></body>')
               file.write_text(page)
-          home=(p/'index.html').read_text().replace('1.4','1.5')
+          home=(p/'index.html').read_text().replace('1.4','1.6')
           (p/'index.html').write_text(home)
-          (p/'sw.js').write_text((p/'sw.js').read_text()+'\\n// version 1.5')
+          (p/'sw.js').write_text((p/'sw.js').read_text()+'\\n// version 1.6')
           assert all((p/f).exists() for f in ['index.html','mar.html','mosca.html'])
           PY
           (cd /tmp/flysea && zip -q -r "$GITHUB_WORKSPACE/FLYSEA-web-0.9.zip" .)
           git config user.name "FLYSEA"
           git config user.email "actions@users.noreply.github.com"
           git add FLYSEA-web-0.9.zip
-          git commit -m "FLYSEA 1.5: menú de herramientas por modalidad"
+          git commit -m "FLYSEA 1.6: paisajes y lugares de pesca"
           git push
