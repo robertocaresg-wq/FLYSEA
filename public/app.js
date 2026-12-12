@@ -624,42 +624,144 @@ function regCatalog() {
   $("regSpecies").replaceChildren(...list.map((x) => new Option(x, x)));
   regResult();
 }
-function regResult() {
-  let a = $("regResult");
-  a.replaceChildren();
-  text(
-    a,
-    $("regSpecies").value +
-      " · " +
-      $("regRegion").value +
-      " · " +
-      ($("regSector").value || "Sector no indicado") +
-      " · " +
-      $("regDate").value,
-  );
-  text(a, "Estado: normativa no verificada para esta fecha y sector.");
-  for (let x of [
-    "Inicio de temporada",
-    "Término de temporada",
-    "Veda",
-    "Talla mínima",
-    "Límite de captura",
-    "Restricciones territoriales",
-    "Devolución obligatoria",
-    "Aparejos autorizados",
-    "Licencia requerida",
-  ])
-    text(a, x + ": pendiente de verificación oficial");
-  text(
-    a,
-    "No utilizar esta ficha como autorización de pesca. Consulta la normativa oficial antes de salir.",
-  );
+function regPlaces(){
+ const water=$("regWater").value, region=$("regRegion").value, previous=$("regSector").value;
+   const sites = water === 'Mar' || water === 'Estuario'
+    ? [
+        ["Corral", -39.89, -73.43, "Los Ríos"],
+        ["San Vicente", -36.73, -73.15, "Biobío"],
+        ["Tocopilla", -22.09, -70.2, "Antofagasta"],
+        ["Mejillones", -23.1, -70.45, "Antofagasta"],
+        ["Chañaral", -26.35, -70.63, "Atacama"],
+        ["Huasco", -28.47, -71.22, "Atacama"],
+        ["Los Vilos", -31.91, -71.51, "Coquimbo"],
+        ["Quintero", -32.78, -71.53, "Valparaíso"],
+        ["Constitución", -35.33, -72.42, "Maule"],
+        ["Buchupureo", -36.13, -72.8, "Ñuble"],
+        ["Pichilemu", -34.38, -72.01, "O’Higgins"],
+        ["Chacao", -41.83, -73.53, "Los Lagos"],
+        ["Castro", -42.48, -73.76, "Los Lagos"],
+        ["Quellón", -43.12, -73.61, "Los Lagos"],
+        ["Chaitén", -42.92, -72.71, "Los Lagos"],
+        ["Puerto Chacabuco", -45.46, -72.82, "Aysén"],
+        ["Puerto Natales", -51.73, -72.51, "Magallanes"],
+        ["Puerto Williams", -54.93, -67.61, "Magallanes"],
+        ["Curiñanco", -39.7, -73.41],
+        ["Calfuco", -39.78, -73.4],
+        ["Mehuín", -39.43, -73.22],
+        ["Niebla", -39.87, -73.4],
+        ["Puerto Saavedra", -38.79, -73.4, "La Araucanía"],
+        ["Queule", -39.38, -73.22, "La Araucanía"],
+        ["Bahía Mansa", -40.58, -73.74, "Los Lagos"],
+        ["Ancud", -41.87, -73.83, "Los Lagos"],
+        ["Puerto Montt", -41.48, -72.95, "Los Lagos"],
+        ["Talcahuano", -36.71, -73.11, "Biobío"],
+        ["Valparaíso", -33.03, -71.63, "Valparaíso"],
+        ["San Antonio", -33.58, -71.62, "Valparaíso"],
+        ["Coquimbo", -29.95, -71.34, "Coquimbo"],
+        ["Caldera", -27.07, -70.83, "Atacama"],
+        ["Antofagasta", -23.65, -70.4, "Antofagasta"],
+        ["Iquique", -20.21, -70.15, "Tarapacá"],
+        ["Arica", -18.47, -70.32, "Arica y Parinacota"],
+        ["Punta Arenas", -53.16, -70.91, "Magallanes"],
+      ]
+    : [
+        ["Lago Maihue", -40.25, -72.35, "Los Ríos"],
+["Lago Maihue · Los Llolles",-40.25,-72.35,"Los Ríos"],
+["Río Fuy · Puerto Fuy",-39.87,-71.89,"Los Ríos"],
+["Río Enco · Choshuenco",-39.84,-72.13,"Los Ríos"],
+["Río Llancahue",-39.55,-71.95,"Los Ríos"],
+["Lago Calafquén · Coñaripe",-39.57,-72,"Los Ríos"],
+["Lago Pellaifa",-39.59,-71.99,"Los Ríos"],
+["Lago Ranco · Futrono",-40.13,-72.4,"Los Ríos"],
+["Lago Ranco · Llifén",-40.19,-72.26,"Los Ríos"],
+["Río Bueno · salida del Ranco",-40.32,-72.5,"Los Ríos"],
+["Río Cruces · Loncoche",-39.37,-72.63,"La Araucanía"],
+["Río Calle-Calle · Antilhue",-39.8,-72.86,"Los Ríos"],
+["Río Pilmaiquén",-40.67,-72.6,"Los Lagos"],
+["Río Rahue · Osorno",-40.57,-73.15,"Los Lagos"],
+["Lago Todos los Santos · Petrohué",-41.14,-72.4,"Los Lagos"],
+["Río Maullín · Llanquihue",-41.26,-73,"Los Lagos"],
+["Río Puelo · sector bajo",-41.65,-72.3,"Los Lagos"],
+["Lago Yelcho",-43.3,-72.2,"Los Lagos"],
+["Río Palena · La Junta",-43.97,-72.4,"Aysén"],
+["Río Cisnes",-44.73,-72,"Aysén"],
+["Río Baker · Puerto Bertrand",-47.06,-72.8,"Aysén"],
+["Lago General Carrera · Puerto Río Tranquilo",-46.62,-72.67,"Aysén"],
+["Río Ñirehuao",-45.25,-71.75,"Aysén"],
+["Río Cautín · Curacautín",-38.44,-71.88,"La Araucanía"],
+["Río Allipén",-39.02,-72.32,"La Araucanía"],
+["Lago Colico",-39.09,-72.05,"La Araucanía"],
+        ["Río Calcurrupe", -40.22, -72.36, "Los Ríos"],
+        ["Lago Riñihue", -39.85, -72.35, "Los Ríos"],
+        ["Lago Panguipulli", -39.72, -72.20, "Los Ríos"],
+        ["Lago Neltume", -39.81, -71.94, "Los Ríos"],
+        ["Lago Pirihueico", -40.00, -71.72, "Los Ríos"],
+        ["Lago Puyehue", -40.68, -72.42, "Los Lagos"],
+        ["Lago Rupanco", -40.83, -72.45, "Los Lagos"],
+        ["Río Petrohué", -41.18, -72.43, "Los Lagos"],
+        ["Lago Llanquihue", -41.13, -72.80, "Los Lagos"],
+        ["Río Futaleufú", -43.20, -71.85, "Los Lagos"],
+        ["Lago Villarrica", -39.27, -72.12, "La Araucanía"],
+        ["Río Trancura", -39.36, -71.87, "La Araucanía"],
+        ["Río Simpson", -45.60, -72.20, "Aysén"],
+        ["Lago Maihue · sector Los Llolles",-40.25,-72.35,"Los Ríos"],
+        ["Lago Ranco · sector Futrono",-40.13,-72.4,"Los Ríos"],
+        ["Lago Ranco · sector Llifén",-40.2,-72.26,"Los Ríos"],
+        ["Río Bueno · sector Puerto Nuevo",-40.32,-72.48,"Los Ríos"],
+        ["Río Fuy · sector Puerto Fuy",-39.87,-71.89,"Los Ríos"],
+        ["Río Enco · sector Choshuenco",-39.84,-72.1,"Los Ríos"],
+        ["Río Calle-Calle · sector Antilhue",-39.8,-72.97,"Los Ríos"],
+        ["Río Cruces · sector Loncoche",-39.37,-72.63,"La Araucanía"],
+        ["Lago Panguipulli · sector Choshuenco",-39.84,-72.1,"Los Ríos"],
+        ["Lago Calafquén · sector Lican Ray",-39.49,-72.16,"La Araucanía"],
+        ["Lago Pellaifa",-39.55,-71.99,"Los Ríos"],
+        ["Lago Pullinque",-39.59,-72.15,"Los Ríos"],
+        ["Lago Huishue",-40.37,-72.05,"Los Ríos"],
+        ["Río Pilmaiquén",-40.57,-72.62,"Los Lagos"],
+        ["Río Rahue · sector Osorno",-40.57,-73.15,"Los Lagos"],
+        ["Río Maullín · sector Llanquihue",-41.26,-73.01,"Los Lagos"],
+        ["Río Puelo · sector Puelo",-41.65,-72.3,"Los Lagos"],
+        ["Río Petrohué · sector Ensenada",-41.2,-72.53,"Los Lagos"],
+        ["Lago Todos los Santos · sector Petrohué",-41.14,-72.4,"Los Lagos"],
+        ["Lago Yelcho",-43.22,-72.4,"Los Lagos"],
+        ["Río Palena",-43.62,-71.81,"Los Lagos"],
+        ["Río Ñirehuao",-45.25,-71.75,"Aysén"],
+        ["Río Baker · sector Puerto Bertrand",-47.06,-72.8,"Aysén"],
+        ["Lago General Carrera · sector Puerto Río Tranquilo",-46.63,-72.67,"Aysén"],
+        ["Río Cochrane",-47.25,-72.57,"Aysén"],
+        ["Río Cisnes",-44.73,-72.65,"Aysén"],
+        ["Río Toltén · sector Pitrufquén",-38.98,-72.64,"La Araucanía"],
+        ["Río Allipén",-38.98,-72.35,"La Araucanía"],
+        ["Lago Caburgua",-39.15,-71.8,"La Araucanía"],
+        ["Río San Pedro", -39.83, -72.55],
+        ["Lago Ranco", -40.25, -72.4],
+      ];
+ const local=new Set(["Curiñanco","Calfuco","Mehuín","Niebla"]);
+ const names=sites.filter(s=>(s[3]||(local.has(s[0])?"Los Ríos":""))===region).map(s=>s[0]);
+ if(water==="Estuario"&&region==="Los Ríos")names.push("Estuario río Valdivia","Desembocadura río Lingue");
+ $("regSector").replaceChildren(new Option("Selecciona un sector",""),...Array.from(new Set(names)).sort((a,b)=>a.localeCompare(b,"es")).map(n=>new Option(n,n)),new Option("Otro sector (no catalogado)","__other"));
+ $("regSector").value=names.includes(previous)?previous:"";
 }
-$("regDate").value = today();
-$("water").onchange = catalog;
-$("regWater").onchange = regCatalog;
-for (let id of ["regSpecies", "regRegion", "regSector", "regDate"])
-  $(id).onchange = regResult;
+function regResult(){
+ const a=$("regResult");a.replaceChildren();
+ const heading=document.createElement("h3");heading.textContent=$("regSpecies").value||"Selecciona una especie";a.append(heading);
+ text(a,[$("regRegion").value,$("regSector").selectedOptions[0]?.textContent,$("regDate").value].filter(Boolean).join(" · "));
+ const status=document.createElement("strong");status.textContent="Normativa sin verificar";status.style.setProperty("color","#ca8a04","important");a.append(status);
+ const grid=document.createElement("dl");grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0";
+ for(const x of ["Inicio de temporada","Fin de temporada","Veda","Talla mínima","Límite de captura","Restricciones territoriales","Devolución obligatoria","Aparejos autorizados","Licencia requerida"]){
+ const cell=document.createElement("div");cell.style.cssText="border:1px solid #7776;border-radius:10px;padding:10px;min-width:0";const dt=document.createElement("dt");dt.textContent=x;dt.style.fontWeight="600";const dd=document.createElement("dd");dd.textContent="Sin verificar";dd.style.cssText="margin:4px 0 0;font-size:.85em;opacity:.8";cell.append(dt,dd);grid.append(cell);}
+ a.append(grid);text(a,"Consulta la resolución oficial antes de pescar. Esta ficha no autoriza la pesca.");
+}
+const regions=["Arica y Parinacota","Tarapacá","Antofagasta","Atacama","Coquimbo","Valparaíso","Metropolitana","O’Higgins","Maule","Ñuble","Biobío","La Araucanía","Los Ríos","Los Lagos","Aysén","Magallanes"];
+for(const id of ["regRegion","regSector"]){const old=$(id),select=document.createElement("select");select.id=id;old.replaceWith(select);}
+$("regRegion").replaceChildren(...regions.map(n=>new Option(n,n)));$("regRegion").value="Los Ríos";
+$("regDate").value=today();
+$("water").onchange=catalog;
+$("regWater").onchange=()=>{regPlaces();regCatalog();};
+$("regRegion").onchange=()=>{regPlaces();regResult();};
+for(const id of ["regSpecies","regSector","regDate"])$(id).onchange=regResult;
+regPlaces();
 function pointMode(p) {
   return p.mode || (String(p.water || "").startsWith("Mar") ? "sea" : "fly");
 }
@@ -697,6 +799,7 @@ function setMode(next) {
   $("bait").value = "";
   $("regSector").value = "";
   catalog();
+  regPlaces();
   regCatalog();
   let a = $("conditions");
   a.replaceChildren();
