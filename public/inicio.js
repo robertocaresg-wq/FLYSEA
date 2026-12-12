@@ -6,7 +6,7 @@
   const {
     data: { session },
   } = await client.auth.getSession();
-  if ((session?.user.id || "") !== uid) return location.reload();
+  if ((session?.user.id || "") !== uid) { welcome.textContent="Tu próxima aventura comienza aquí"; google.hidden=!!session; google.onclick=()=>Account.login(); return; }
   if (!uid) {
     google.hidden = false;
     google.onclick = async () => {
