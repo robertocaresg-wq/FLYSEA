@@ -1436,7 +1436,11 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     const capture = !!g?.nodes.includes($("entry"));
     $("status").hidden = g !== mapGroup;
     $("status").style.display = g === mapGroup ? "" : "none";
-    document.body.classList.toggle("activity-open",g?.nodes.includes(activity)||false);
+    const activityOpen=g?.nodes.includes(activity)||false;
+    document.body.classList.toggle("activity-open",activityOpen);
+    const panel=$("panel");
+    if(panel){if(!panel._originalParent){panel._originalParent=panel.parentNode;panel._originalNext=panel.nextSibling;}if(activityOpen){activity.append(panel);}else if(panel._originalNext?.parentNode===panel._originalParent){panel._originalParent.insertBefore(panel,panel._originalNext);}else panel._originalParent.append(panel);}
+    if(activityOpen)back.textContent="‹ Menú";else back.textContent="Volver al menú";
     document.body.classList.toggle("catch-open", capture);
     if (capture) document.dispatchEvent(new Event("capture-open"));
     for (const item of groups)
