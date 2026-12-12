@@ -170,7 +170,7 @@ html[data-sky=snow] .rainLayer{opacity:.85;background:radial-gradient(circle,#ff
 @keyframes cloudTravel{from{transform:translate(-9%,0) scale(1.08)}to{transform:translate(13%,3%) scale(1.2)}}
 @keyframes rainTravel{to{transform:translate(-48px,96px)}}
 @media(prefers-reduced-motion:reduce){.skyMotion *{animation:none!important}}
-</style></head>
+html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,300px)!important;max-height:300px!important;font-size:16px!important;border-radius:14px!important} html body>header #weatherStatus{margin:12px 0 8px!important;padding:7px 10px!important;font-size:12px!important} </style></head>
   <body>
 <div id="initialSky" aria-hidden="true" style="position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(165deg,#788b9f,#c8d4df)"></div>
 <style>body>header,body>footer{position:relative;z-index:1}html body>header:has(.modes),html body>footer{background:transparent!important}html[data-sky] #initialSky{display:none}</style>
@@ -179,13 +179,14 @@ html[data-sky=snow] .rainLayer{opacity:.85;background:radial-gradient(circle,#ff
       <small>Pesca · GPS · Bitácora | 2.9-rc4</small>
       <p id="welcome">Tu próxima aventura comienza aquí</p><button hidden id="google" style="width:auto;background:white;color:#102a36">Continuar con Google</button>
       <p><a href="./perfil.html">Mi perfil</a></p>
-      <p><a id="homeLicense" href="./perfil.html" style="display:inline-block;padding:8px 14px;border:1px solid currentColor;border-radius:12px;text-decoration:none">Licencia · Consultando…</a></p><p id="weatherStatus" role="status">Tiempo local pendiente de consulta</p>
+      <p><a id="homeLicense" href="./perfil.html" style="display:inline-block;padding:8px 14px;border:1px solid currentColor;border-radius:12px;text-decoration:none">Licencia · Consultando…</a></p>
       <div class="modes">
         <button onclick="location.href = './mar.html'">Pesca en mar</button
         ><button onclick="location.href = './mosca.html'">
           Pesca con mosca
         </button>
       </div>
+      <p id="weatherStatus" role="status">Tiempo local pendiente de consulta</p>
       <p>
         <a
           href="https://drive.google.com/drive/folders/1IpEs0B4nBtxzA-ctKAsguqnnUqQyiC9Q"
