@@ -37,3 +37,17 @@ body:not([data-page]) header h1{letter-spacing:.16em}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #56b9ae;outline-offset:3px}
 .thumb{height:clamp(160px,28vw,240px);object-position:center}
 @media(max-width:380px){body:not([data-page]) header .modes{gap:8px}body:not([data-page]) header .modes button{padding:14px 7px}}
+
+/* Apariencia neutra global: blanco, negro o sistema */
+html.light{color-scheme:light;--fs-bg:#fff;--fs-fg:#171717;--fs-surface:#f2f2f2;--fs-border:#ccc;--fs-muted:#555;--fs-button:#e5e5e5;--fs-active:#222;--fs-active-text:#fff}
+html.dark{color-scheme:dark;--fs-bg:#101010;--fs-fg:#f5f5f5;--fs-surface:#202020;--fs-border:#444;--fs-muted:#bbb;--fs-button:#303030;--fs-active:#eee;--fs-active-text:#111}
+html:is(.light,.dark) body,html:is(.light,.dark) body.marine-open{background:var(--fs-bg)!important;color:var(--fs-fg)!important}
+html:is(.light,.dark) :is(header,section,footer,nav,#panel details,.accountTools,article,.risk,.coast,.filters,.plotbox,.canvas,.scale,.hours thead,.hours tr:nth-child(even),.snapshot,.sunline,.extremes,.plothead,.tide-state,.forecast,.marine){background-color:var(--fs-surface)!important;color:var(--fs-fg)!important;border-color:var(--fs-border)!important}
+html:is(.light,.dark) :is(header,.coast,.filters,.plotbox,.canvas,.scale){background-image:none!important}
+html:is(.light,.dark) :is(p,small,label,a,summary,strong,.source,.hint,.coast span,.plothead output,.dial small,.hours i,.high,.low){color:var(--fs-fg)!important}
+html:is(.light,.dark) :is(button,input,select,textarea){background-color:var(--fs-button)!important;color:var(--fs-fg)!important;border-color:var(--fs-border)!important}
+html:is(.light,.dark) button[aria-pressed=true],html:is(.light,.dark) .hours tr.now{background:var(--fs-active)!important;color:var(--fs-active-text)!important}
+html:is(.light,.dark) :is(nav button,.modes button){color:white!important;background-color:#333!important;background-blend-mode:luminosity;border-color:var(--fs-border)!important}
+html:is(.light,.dark) :is(button,a,summary):focus-visible{outline-color:var(--fs-fg)!important}
+html:is(.light,.dark) #panel details:focus-within{outline-color:var(--fs-fg)!important}
+html:is(.light,.dark) :is(.marine,.forecast,.sol,.risk) svg{filter:grayscale(1)}
