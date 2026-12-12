@@ -6,6 +6,8 @@ function theme(value){
  const dark=value==='dark'||(value==='auto'&&system.matches);
  document.documentElement.classList.toggle('light',!dark);
  document.documentElement.classList.toggle('dark',dark);
+ document.documentElement.style.colorScheme=dark?'dark':'light';
+ document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#101010':'#ffffff');
 }
 const preference=()=>localStorage.getItem(key)||'auto';
 theme(preference());
@@ -33,7 +35,7 @@ if(panel){
   }
   expiry.onchange=()=>{Account.guard();if(expiry.validity.valid)localStorage.setItem(dateKey,expiry.value);refresh()};
   refresh();addEventListener('pageshow',refresh);setInterval(refresh,60000);
-  panel.insertAdjacentHTML('afterend','<label>Apariencia <select id="appearance"><option value="auto">Automática</option><option value="light">Clara</option><option value="dark">Oscura</option></select></label>');
+  panel.insertAdjacentHTML('afterend','<label>Apariencia <select id="appearance"><option value="auto">Automática</option><option value="light">Blanca</option><option value="dark">Oscura</option></select></label>');
   el('appearance').value=preference();
   el('appearance').onchange=e=>{localStorage.setItem(key,e.target.value);theme(e.target.value)};
   if(!Account.uid){
