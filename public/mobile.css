@@ -45,7 +45,7 @@ a {
     height: 72svh;
   }
 }
-body[data-page="sea"] nav button:first-child {
+body:is([data-page="sea"],[data-page="fly"]) nav button:first-child {
   grid-column: 1/-1;
   border: 1px solid #68d5ca;
   font-size: 19px;

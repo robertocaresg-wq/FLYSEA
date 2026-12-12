@@ -104,7 +104,7 @@ function marinePanel(el, sites) {
     const [weather, sea] = await Promise.all([
       source(
         "https://api.open-meteo.com/v1/forecast",
-        "hourly=wind_speed_10m,surface_pressure&daily=sunrise,sunset",
+        "hourly=wind_speed_10m,surface_pressure,temperature_2m,rain,snowfall,weather_code&daily=sunrise,sunset",
       ),
       source(
         "https://marine-api.open-meteo.com/v1/marine",
@@ -182,6 +182,7 @@ function marinePanel(el, sites) {
    <div class="extremes">${peaks.length ? "<table><caption>Mareas estimadas · hora local</caption><tbody>" + peaks.map((e) => '<tr><th class="' + (e.up ? "high" : "low") + '">' + e.mark + " " + e.label + "</th><td>" + e.range + "</td><td>" + e.height.toFixed(2) + " m</td></tr>").join("") + "</tbody></table>" : "Sin extremos horarios disponibles"}</div>
    <small>▲ Pleamar y ▼ bajamar estimadas por el modelo horario. Nivel en metros sobre el nivel medio del mar. Sin tabla oficial integrada.</small>
    <details><summary>Mayor actividad estimada · ${best.join(" · ") || (available("score") ? "Sin franjas destacadas" : "Sin datos")}</summary>Índice orientativo de 0 a 100 según cercanía al amanecer y atardecer, con penalización por viento sobre 15 km/h. Se destacan valores desde 70. Sin comprobación de capturas.</details>`;
+    window.showRisk?.(result,list);
     if (day === today)
       tideGauge(get(".tide-state"), timeline, events, day, zone(s), level);
     get(".tide-state").refreshSnapshot = () => {

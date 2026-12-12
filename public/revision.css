@@ -1,0 +1,110 @@
+#panel,.accountTools{max-width:660px;margin:12px auto;text-align:left;font:15px/1.45 system-ui}
+#panel details,.accountTools{background:#193c48;color:#f4ffff;border:1px solid #85b9b74d;padding:12px 16px;border-radius:15px;margin-bottom:8px}
+#panel summary,.accountTools summary{cursor:pointer;font-weight:600}
+#panel a,.accountTools a{color:inherit;display:inline-block;padding:6px 4px}
+#panel input,.accountTools input{max-width:100%;width:100%;box-sizing:border-box;background:white;color:#123}
+#panel small{display:block;margin-top:6px;color:inherit}
+#panel strong{color:#ffda91}
+#appearance{width:auto;font:inherit;padding:6px;border-radius:10px}
+body:not([data-page]) header .modes button{min-height:clamp(160px,34svh,360px);color:white}
+html.light body:not(.marine-open),html.light body:not(.marine-open) header{background:#edf5f3;color:#123846}
+html.light body:not(.marine-open) :is(header,footer,section) :is(p,small,a,h2,label),html.light footer{color:#174759}
+html.light #panel details,html.light .accountTools{background:white;color:#174759}
+html.light #panel strong{color:#885203}
+html.light #panel a{color:inherit}
+html.dark body{background:#102a36;color:white}
+.thumb{display:block;width:100%;height:172px;object-fit:cover;border-radius:12px;cursor:pointer}
+.risk{border-left:4px solid #efb659;background:#193c48;color:white;padding:12px;margin:10px 0;font:14px/1.45 system-ui}
+#panel [hidden]{display:none}
+#panel input[type=date]{min-width:0;appearance:none;display:block}
+html.light .risk,html.light .risk a{color:white!important}
+html.light body:not(.marine-open) article{background:#fff;color:#123846}
+#places article>button:has(.thumb){padding:0;width:100%}
+#panel summary{padding:3px 0}
+#panel details[open] summary{margin-bottom:8px}
+html.dark body:not([data-page]) :is(article,details){background:#193c48;color:#f5ffff}
+html.light body:not(.marine-open) header a{color:#174759}
+html.light body:not(.marine-open) .sol header{background:#123846;color:#fff}
+html.light body:not(.marine-open) .sol :is(small,label,p){color:inherit}
+#panel details:focus-within{outline:2px solid #4ea799}
+
+/* Refinamiento visual incremental */
+body:not([data-page]) header .modes{gap:12px;margin:18px auto;max-width:660px}
+body:not([data-page]) header .modes button{margin:0;min-width:0;min-height:clamp(180px,32svh,320px);padding:18px 10px;border-radius:20px;border:1px solid #ffffff35;font-size:clamp(15px,4vw,19px);line-height:1.25;box-shadow:0 6px 18px #0002;text-wrap:balance}
+body:not([data-page]) header h1{letter-spacing:.16em}
+#panel details{margin-bottom:10px}
+#panel summary{min-height:44px;align-content:center}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #56b9ae;outline-offset:3px}
+.thumb{height:clamp(160px,28vw,240px);object-position:center}
+@media(max-width:380px){body:not([data-page]) header .modes{gap:8px}body:not([data-page]) header .modes button{padding:14px 7px}}
+
+/* Apariencia neutra global: blanco, negro o sistema */
+html.light{color-scheme:light;--fs-bg:#fff;--fs-fg:#171717;--fs-surface:#f2f2f2;--fs-border:#ccc;--fs-muted:#555;--fs-button:#e5e5e5;--fs-active:#222;--fs-active-text:#fff}
+html.dark{color-scheme:dark;--fs-bg:#101010;--fs-fg:#f5f5f5;--fs-surface:#202020;--fs-border:#444;--fs-muted:#bbb;--fs-button:#303030;--fs-active:#eee;--fs-active-text:#111}
+html:is(.light,.dark) body,html:is(.light,.dark) body.marine-open{background:var(--fs-bg)!important;color:var(--fs-fg)!important}
+html:is(.light,.dark) :is(header,section,footer,nav,#panel details,.accountTools,article,.risk,.coast,.filters,.plotbox,.canvas,.scale,.hours thead,.hours tr:nth-child(even),.snapshot,.sunline,.extremes,.plothead,.tide-state,.forecast,.marine){background-color:var(--fs-surface)!important;color:var(--fs-fg)!important;border-color:var(--fs-border)!important}
+html:is(.light,.dark) :is(header,.coast,.filters,.plotbox,.canvas,.scale){background-image:none!important}
+html:is(.light,.dark) :is(p,small,label,a,summary,strong,.source,.hint,.coast span,.plothead output,.dial small,.hours i,.high,.low){color:var(--fs-fg)!important}
+html:is(.light,.dark) :is(button,input,select,textarea){background-color:var(--fs-button)!important;color:var(--fs-fg)!important;border-color:var(--fs-border)!important}
+html:is(.light,.dark) button[aria-pressed=true],html:is(.light,.dark) .hours tr.now{background:var(--fs-active)!important;color:var(--fs-active-text)!important}
+html:is(.light,.dark) :is(nav button,.modes button){color:white!important;background-color:#333!important;background-blend-mode:normal;border-color:var(--fs-border)!important}
+html:is(.light,.dark) :is(button,a,summary):focus-visible{outline-color:var(--fs-fg)!important}
+html:is(.light,.dark) #panel details:focus-within{outline-color:var(--fs-fg)!important}
+html:is(.light,.dark) :is(.marine,.forecast,.sol,.risk) svg{filter:grayscale(1)}
+
+/* Fotografías originales a color; interfaz neutra */
+html:is(.light,.dark) img{filter:none!important}
+html:is(.light,.dark) :is(nav button,.modes button){background-blend-mode:normal!important}
+html:is(.light,.dark) .risk{border-left-color:#d99a32!important}
+
+body:not([data-page]) header:has(.modes){padding:16px 12px;background:var(--fs-bg)!important}
+body:not([data-page]) header .modes button{min-height:clamp(260px,58svh,580px)}
+body:not([data-page]) .modes button:first-child{background-image:linear-gradient(transparent 55%,#000b),url('./mar.jpg')}
+body:not([data-page]) .modes button:last-child{background-image:linear-gradient(transparent 55%,#000b),url('./mosca.jpg')}
+#weatherStatus{font-size:12px;margin:4px 0}
+.weatherDialog{width:min(90vw,440px);border:1px solid #b66c21;border-radius:18px;padding:22px;background:var(--fs-bg);color:var(--fs-fg)}
+.weatherDialog::backdrop{background:#0009}
+.weatherDialog button{width:100%}
+#portrait{width:112px;height:112px;display:block;margin:12px auto}#portrait[hidden]{display:none}
+
+/* Ambiente meteorológico exclusivamente en inicio, activado por consulta local. */
+html[data-sky] body{isolation:isolate;background:transparent!important}
+.weatherSky{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:linear-gradient(155deg,#94c8ef,#e8edf0)}
+html[data-sky] body header:has(.modes){background:transparent!important}
+html[data-sky] body :is(header,section,footer){background-color:color-mix(in srgb,var(--fs-surface) 72%,transparent)!important}
+html:is([data-sky=cloud],[data-sky=fog]) .weatherSky{background:linear-gradient(155deg,#8294a5,#d7dce1)}
+html:is([data-sky=rain],[data-sky=storm]) .weatherSky{background:linear-gradient(155deg,#465568,#8593a2)}
+html[data-sky=snow] .weatherSky{background:linear-gradient(155deg,#aebdca,#eef3f6)}
+html[data-sky-night=yes] .weatherSky{background:linear-gradient(155deg,#101827,#29384c)}
+.weatherSky i{position:absolute;inset:-25%;opacity:0}
+html:is([data-sky=cloud],[data-sky=fog],[data-sky=rain],[data-sky=storm]) .weatherSky i:first-child{opacity:.65;background:radial-gradient(ellipse at 20% 30%,#fff9,transparent 35%),radial-gradient(ellipse at 75% 20%,#fff9,transparent 40%);animation:skyDrift 28s ease-in-out infinite alternate}
+html:is([data-sky=rain],[data-sky=storm]) .weatherSky i:nth-child(2){opacity:.35;background:repeating-linear-gradient(110deg,transparent 0 28px,#fff7 29px,transparent 30px 62px);animation:skyRain 2s linear infinite}
+html[data-sky=snow] .weatherSky i:nth-child(2){opacity:.8;background:radial-gradient(circle,#fff 1.5px,transparent 2.5px) 0 0/49px 57px;animation:skySnow 12s linear infinite}
+html[data-sky=clear][data-sky-night=yes] .weatherSky i:first-child{opacity:.6;background:radial-gradient(circle,#fff 1px,transparent 1.5px) 0 0/83px 97px}
+@keyframes skyDrift{to{transform:translateX(12%)}}
+@keyframes skyRain{to{transform:translate(-62px,124px)}}
+@keyframes skySnow{to{transform:translate(49px,114px)}}
+@media(prefers-reduced-motion:reduce){.weatherSky i{animation:none!important}}
+
+/* Fondo visible incluso detrás del encabezado, sin depender de capas negativas. */
+html[data-sky] body{position:relative;isolation:isolate}
+html[data-sky] body>.weatherSky{z-index:0}
+html[data-sky] body>header,html[data-sky] body>footer{position:relative;z-index:1;background:transparent!important}
+html[data-sky] body>header :is(h1,p,small,a),html[data-sky] body>footer,html[data-sky] body>footer a{color:#fff!important;text-shadow:0 1px 4px #000,0 0 10px #000}
+html[data-sky] .weatherSky{box-shadow:inset 0 0 0 100vmax #0003}
+
+html[data-sky] body>header{background:transparent!important;background-color:transparent!important}
+html[data-sky] body>header:has(.modes){background:transparent!important;background-color:transparent!important}
+html[data-sky] body>header #weatherStatus{background:#0005;border-radius:10px;padding:8px}
+
+/* Inicio: cielo atmosférico con capas volumétricas. */
+html[data-sky] body>.weatherSky{position:fixed;inset:0;z-index:0;background:linear-gradient(170deg,#2469a5 0%,#79b5dc 48%,#d6e7ee 100%);box-shadow:none}
+html[data-sky] body>header,html[data-sky] body>footer{z-index:1;background:transparent!important}
+html[data-sky=clear] .weatherSky:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 76% 14%,#fff 0%,#fff7cf 2%,#ffe6a477 7%,transparent 24%)}
+html:is([data-sky=cloud],[data-sky=fog],[data-sky=rain],[data-sky=storm],[data-sky=snow]) body>.weatherSky{background:linear-gradient(165deg,#384b65,#8297ac 50%,#c3cbd1)}
+html[data-sky-night=yes] body>.weatherSky{background:linear-gradient(160deg,#080e22,#243b60 65%,#526783)}
+html[data-sky-night=yes] .weatherSky:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 77% 13%,#f5f3e5 0 3%,#b7c9e333 4%,transparent 13%)}
+html:is([data-sky=cloud],[data-sky=fog],[data-sky=rain],[data-sky=storm],[data-sky=snow]) .weatherSky i:first-child{inset:-10% -45% 20%;opacity:.9;filter:blur(13px);background:radial-gradient(ellipse at 12% 30%,#eef2f5 0 7%,#b7c2ce 12%,transparent 23%),radial-gradient(ellipse at 28% 24%,#f4f6f8 0 8%,#aab7c4 17%,transparent 28%),radial-gradient(ellipse at 47% 39%,#d9e0e7 0 12%,#8796a7 23%,transparent 35%),radial-gradient(ellipse at 65% 19%,#e5ebef 0 9%,#9cabb9 18%,transparent 29%),radial-gradient(ellipse at 85% 43%,#e3e9ef 0 10%,#8393a5 22%,transparent 34%);animation:skyDrift 32s ease-in-out infinite alternate}
+html:is([data-sky=rain],[data-sky=storm]) .weatherSky i:nth-child(2){opacity:.65;background:repeating-linear-gradient(110deg,transparent 0 18px,#dceeff88 19px,transparent 20px 42px);mask-image:repeating-linear-gradient(0deg,transparent 0 40px,#000 45px 75px,transparent 80px);animation:skyRain .8s linear infinite}
+html[data-sky=storm] body>.weatherSky{background:linear-gradient(160deg,#192334,#53647a)}
+html[data-sky] body>header :is(h1,p,small,a){text-shadow:0 2px 6px #000b}

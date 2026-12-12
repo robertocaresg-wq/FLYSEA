@@ -157,14 +157,29 @@
         display: block;
       }
     </style>
-    <link rel="stylesheet" href="./mobile.css?v=2.8" />
-  </head>
+    <link rel="stylesheet" href="./mobile.css?v=2.9-rc1" />
+  <style>
+body>header{overflow:hidden;isolation:isolate}
+body>header>.skyMotion{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.skyMotion svg{width:180%;height:100%;position:absolute;left:-40%;top:0;animation:cloudTravel 19s ease-in-out infinite alternate;opacity:.88}
+.skyMotion .rainLayer{position:absolute;inset:-40%;opacity:0;background:repeating-linear-gradient(112deg,transparent 0 23px,#e2f1ff99 24px,transparent 26px 48px);animation:rainTravel .8s linear infinite}
+html:is([data-sky=rain],[data-sky=storm]) .rainLayer{opacity:.65}
+html[data-sky=clear] .skyMotion svg{opacity:.18}
+html[data-sky-night=yes] .skyMotion svg{opacity:.35}
+html[data-sky=snow] .rainLayer{opacity:.85;background:radial-gradient(circle,#fff 2px,transparent 3px) 0 0/53px 67px;animation:rainTravel 8s linear infinite}
+@keyframes cloudTravel{from{transform:translate(-9%,0) scale(1.08)}to{transform:translate(13%,3%) scale(1.2)}}
+@keyframes rainTravel{to{transform:translate(-48px,96px)}}
+@media(prefers-reduced-motion:reduce){.skyMotion *{animation:none!important}}
+</style></head>
   <body>
-    <header>
-      <h1>FLYSEA</h1>
-      <small>Pesca · GPS · Bitácora | 2.8</small>
+<div id="initialSky" aria-hidden="true" style="position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(165deg,#788b9f,#c8d4df)"></div>
+<style>body>header,body>footer{position:relative;z-index:1}html body>header:has(.modes),html body>footer{background:transparent!important}html[data-sky] #initialSky{display:none}</style>
+    <header style="background:transparent!important;background-color:transparent!important;position:relative;z-index:2">
+      <div class="skyMotion" aria-hidden="true"><svg viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice"><defs><filter id="cloudTexture" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".012 .024" numOctaves="4" seed="8"/><feColorMatrix type="matrix" values="0 0 0 0 .86 0 0 0 0 .9 0 0 0 0 .96 0 0 0 3 -1.1"/><feGaussianBlur stdDeviation="1.5"/></filter><radialGradient id="cloudFade"><stop stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient><mask id="cloudMask"><ellipse cx="300" cy="180" rx="340" ry="230" fill="url(#cloudFade)"/><ellipse cx="100" cy="430" rx="300" ry="200" fill="url(#cloudFade)"/><ellipse cx="490" cy="550" rx="300" ry="210" fill="url(#cloudFade)"/></mask></defs><rect width="600" height="900" filter="url(#cloudTexture)" mask="url(#cloudMask)"/></svg><div class="rainLayer"></div></div><h1>FLYSEA</h1>
+      <small>Pesca · GPS · Bitácora | 2.9-rc4</small>
       <p id="welcome">Tu próxima aventura comienza aquí</p><button hidden id="google" style="width:auto;background:white;color:#102a36">Continuar con Google</button>
       <p><a href="./perfil.html">Mi perfil</a></p>
+      <p><a id="homeLicense" href="./perfil.html" style="display:inline-block;padding:8px 14px;border:1px solid currentColor;border-radius:12px;text-decoration:none">Licencia · Consultando…</a></p><p id="weatherStatus" role="status">Tiempo local pendiente de consulta</p>
       <div class="modes">
         <button onclick="location.href = './mar.html'">Pesca en mar</button
         ><button onclick="location.href = './mosca.html'">
@@ -178,6 +193,9 @@
         >
       </p>
     </header>
+<script>
+(()=>{const h=document.querySelector('header');const paint=()=>{const s=document.documentElement.dataset.sky;const night=document.documentElement.dataset.skyNight==='yes';const colors=night?'#101a34,#455b78':s==='rain'||s==='storm'?'#34465d,#8194a7':s==='cloud'||s==='fog'||s==='snow'?'#637b92,#c5d3df':'#347fb7,#b4d9ef';h.style.setProperty('background','radial-gradient(ellipse at 25% 12%,#ffffff66,transparent 40%),linear-gradient(160deg,'+colors+')','important');h.style.setProperty('background-color','transparent','important');h.style.setProperty('background-size','cover','important');};new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-sky','data-sky-night','class']});window.addEventListener('load',paint);document.addEventListener('close',paint,true);document.addEventListener('click',()=>requestAnimationFrame(paint));new MutationObserver(()=>{if(!h.style.backgroundImage||h.style.backgroundImage==='none')paint()}).observe(h,{attributes:true,attributeFilter:['style']});setTimeout(paint,1500);paint();})();
+</script>
     <script>
       if ("serviceWorker" in navigator)
         navigator.serviceWorker
@@ -196,4 +214,5 @@
       >
     </footer>
   </body>
+  <link rel="stylesheet" href="./revision.css?v=29rc1f"><script type="module" src="./revision.mjs?v=29rc1f"></script>
 </html>

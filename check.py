@@ -19,9 +19,10 @@ for script in root.rglob("*.js"):
 
 from zipfile import ZipFile
 with ZipFile("FLYSEA-web-0.9.zip") as archive:
-    files = {p.relative_to(root).as_posix(): p for p in root.rglob("*") if p.is_file()}
-    if set(archive.namelist()) != set(files):
-        raise ValueError("Ejecuta python3 pack.py para sincronizar el ZIP de Render")
-    for name, path in files.items():
-        if archive.read(name) != path.read_bytes():
-            raise ValueError(f"{name} no coincide con el ZIP de Render")
+    if archive.namelist()!=["compatibilidad-render.txt"]:
+        raise ValueError("El ZIP histórico no debe incluir recursos de la aplicación")
+for module in Path("integracion").glob("*.*"):
+    if module.read_bytes()!=(root/module.name).read_bytes():
+        raise ValueError(f"Ejecutar pack.py para actualizar {module.name}")
+for script in root.glob("*.mjs"):
+    subprocess.run(["node","--check",script],check=True)

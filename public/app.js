@@ -250,10 +250,28 @@ function render() {
       if (map) map.setView([p.lat, p.lng], 16);
     });
     if (p.photoId) {
+      const preview = new Image();
+      preview.className="thumb";
+      preview.alt="Abrir ficha de "+(p.species||p.name);
+      preview.loading="lazy";
+      const opener=document.createElement("button");
+      opener.hidden=true;
+      opener.append(preview);
+      a.prepend(opener);
+      Capture.store(p.photoId).then(item=>{
+        if(!item||!a.isConnected)return;
+        const url=URL.createObjectURL(item.card);
+        preview.onload=preview.onerror=()=>URL.revokeObjectURL(url);
+        preview.src=url;
+        opener.hidden=false;
+      }).catch(()=>{});
       button(a, "Ver fotografía y ficha", async (e) => {
         e.currentTarget.hidden = true;
+        opener.remove();
         await Capture.mediaUI(a, p);
       });
+      const detail=a.lastElementChild;
+      opener.onclick=()=>detail.click();
     }
     button(
       a,
@@ -932,7 +950,74 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
         ["Punta Arenas", -53.16, -70.91, "Magallanes"],
       ]
     : [
-        ["Lago Maihue", -40.25, -72.35],
+        ["Lago Maihue", -40.25, -72.35, "Los Ríos"],
+["Lago Maihue · Los Llolles",-40.25,-72.35,"Los Ríos"],
+["Río Fuy · Puerto Fuy",-39.87,-71.89,"Los Ríos"],
+["Río Enco · Choshuenco",-39.84,-72.13,"Los Ríos"],
+["Río Llancahue",-39.55,-71.95,"Los Ríos"],
+["Lago Calafquén · Coñaripe",-39.57,-72,"Los Ríos"],
+["Lago Pellaifa",-39.59,-71.99,"Los Ríos"],
+["Lago Ranco · Futrono",-40.13,-72.4,"Los Ríos"],
+["Lago Ranco · Llifén",-40.19,-72.26,"Los Ríos"],
+["Río Bueno · salida del Ranco",-40.32,-72.5,"Los Ríos"],
+["Río Cruces · Loncoche",-39.37,-72.63,"La Araucanía"],
+["Río Calle-Calle · Antilhue",-39.8,-72.86,"Los Ríos"],
+["Río Pilmaiquén",-40.67,-72.6,"Los Lagos"],
+["Río Rahue · Osorno",-40.57,-73.15,"Los Lagos"],
+["Lago Todos los Santos · Petrohué",-41.14,-72.4,"Los Lagos"],
+["Río Maullín · Llanquihue",-41.26,-73,"Los Lagos"],
+["Río Puelo · sector bajo",-41.65,-72.3,"Los Lagos"],
+["Lago Yelcho",-43.3,-72.2,"Los Lagos"],
+["Río Palena · La Junta",-43.97,-72.4,"Aysén"],
+["Río Cisnes",-44.73,-72,"Aysén"],
+["Río Baker · Puerto Bertrand",-47.06,-72.8,"Aysén"],
+["Lago General Carrera · Puerto Río Tranquilo",-46.62,-72.67,"Aysén"],
+["Río Ñirehuao",-45.25,-71.75,"Aysén"],
+["Río Cautín · Curacautín",-38.44,-71.88,"La Araucanía"],
+["Río Allipén",-39.02,-72.32,"La Araucanía"],
+["Lago Colico",-39.09,-72.05,"La Araucanía"],
+        ["Río Calcurrupe", -40.22, -72.36, "Los Ríos"],
+        ["Lago Riñihue", -39.85, -72.35, "Los Ríos"],
+        ["Lago Panguipulli", -39.72, -72.20, "Los Ríos"],
+        ["Lago Neltume", -39.81, -71.94, "Los Ríos"],
+        ["Lago Pirihueico", -40.00, -71.72, "Los Ríos"],
+        ["Lago Puyehue", -40.68, -72.42, "Los Lagos"],
+        ["Lago Rupanco", -40.83, -72.45, "Los Lagos"],
+        ["Río Petrohué", -41.18, -72.43, "Los Lagos"],
+        ["Lago Llanquihue", -41.13, -72.80, "Los Lagos"],
+        ["Río Futaleufú", -43.20, -71.85, "Los Lagos"],
+        ["Lago Villarrica", -39.27, -72.12, "La Araucanía"],
+        ["Río Trancura", -39.36, -71.87, "La Araucanía"],
+        ["Río Simpson", -45.60, -72.20, "Aysén"],
+        ["Lago Maihue · sector Los Llolles",-40.25,-72.35,"Los Ríos"],
+        ["Lago Ranco · sector Futrono",-40.13,-72.4,"Los Ríos"],
+        ["Lago Ranco · sector Llifén",-40.2,-72.26,"Los Ríos"],
+        ["Río Bueno · sector Puerto Nuevo",-40.32,-72.48,"Los Ríos"],
+        ["Río Fuy · sector Puerto Fuy",-39.87,-71.89,"Los Ríos"],
+        ["Río Enco · sector Choshuenco",-39.84,-72.1,"Los Ríos"],
+        ["Río Calle-Calle · sector Antilhue",-39.8,-72.97,"Los Ríos"],
+        ["Río Cruces · sector Loncoche",-39.37,-72.63,"La Araucanía"],
+        ["Lago Panguipulli · sector Choshuenco",-39.84,-72.1,"Los Ríos"],
+        ["Lago Calafquén · sector Lican Ray",-39.49,-72.16,"La Araucanía"],
+        ["Lago Pellaifa",-39.55,-71.99,"Los Ríos"],
+        ["Lago Pullinque",-39.59,-72.15,"Los Ríos"],
+        ["Lago Huishue",-40.37,-72.05,"Los Ríos"],
+        ["Río Pilmaiquén",-40.57,-72.62,"Los Lagos"],
+        ["Río Rahue · sector Osorno",-40.57,-73.15,"Los Lagos"],
+        ["Río Maullín · sector Llanquihue",-41.26,-73.01,"Los Lagos"],
+        ["Río Puelo · sector Puelo",-41.65,-72.3,"Los Lagos"],
+        ["Río Petrohué · sector Ensenada",-41.2,-72.53,"Los Lagos"],
+        ["Lago Todos los Santos · sector Petrohué",-41.14,-72.4,"Los Lagos"],
+        ["Lago Yelcho",-43.22,-72.4,"Los Lagos"],
+        ["Río Palena",-43.62,-71.81,"Los Lagos"],
+        ["Río Ñirehuao",-45.25,-71.75,"Aysén"],
+        ["Río Baker · sector Puerto Bertrand",-47.06,-72.8,"Aysén"],
+        ["Lago General Carrera · sector Puerto Río Tranquilo",-46.63,-72.67,"Aysén"],
+        ["Río Cochrane",-47.25,-72.57,"Aysén"],
+        ["Río Cisnes",-44.73,-72.65,"Aysén"],
+        ["Río Toltén · sector Pitrufquén",-38.98,-72.64,"La Araucanía"],
+        ["Río Allipén",-38.98,-72.35,"La Araucanía"],
+        ["Lago Caburgua",-39.15,-71.8,"La Araucanía"],
         ["Río San Pedro", -39.83, -72.55],
         ["Lago Ranco", -40.25, -72.4],
       ];
@@ -1002,7 +1087,21 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     el.append(filters);
     const status = document.createElement("p");
     el.insertBefore(status, out);
+    const warning=document.createElement("div");
+    el.insertBefore(warning,out);
     sites.forEach((s, i) => sel.add(new Option(s[0], i)));
+    if(local&&!sea){
+      const heading=document.createElement("div");heading.className="coast";
+      heading.innerHTML='<div><small>CONDICIONES DE PESCA</small><h2></h2><span>Agua dulce · ubicación referencial, no indica acceso autorizado</span></div><button type="button">GPS</button>';
+      el.querySelector("h2").replaceWith(heading);
+      heading.querySelector("button").onclick=()=>{located=false;request=0;group.open()};
+      const search=document.createElement("input");search.type="search";search.placeholder="Buscar río, lago o sector";search.setAttribute("aria-label","Buscar lugar de pesca");
+      filters.prepend(search);sel.parentElement.firstChild.textContent="Lugares destacados ";
+      const fill=()=>{const old=sel.value;const q=search.value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();sel.replaceChildren();sites.forEach((s,i)=>{if(s[0].normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().includes(q))sel.add(new Option(s[0]+(s[3]?" · "+s[3]:""),i))});if([...sel.options].some(o=>o.value===old))sel.value=old;};
+      search.oninput=fill;
+      fetch("./aguas.json").then(r=>r.json()).then(rows=>{for(const [n,t,a,b] of rows){if(["Río","Estero","Lago","Laguna"].includes(t)&&Number.isFinite(a)&&Number.isFinite(b)&&!sites.some(s=>s[0]===n))sites.push([n,a,b,a< -43.8?"Aysén":""])}fill()}).catch(()=>{});
+      fill();
+    }
     date.value = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Santiago",
       year: "numeric",
@@ -1016,7 +1115,9 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     let request = 0;
     async function render() {
       const id = ++request;
+      if(sel.selectedIndex<0){out.textContent="No se encontraron lugares. Cambia la búsqueda.";return;}
       const [, lat, lon] = sites[+sel.value];
+      if(local&&!sea)el.querySelector(".coast h2").textContent=sites[+sel.value][0];
       const day = date.value;
       if (day && date.validity.valid)
         try {
@@ -1032,6 +1133,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
         "Sector: " +
         sites[+sel.value][0] +
         (sea ? " · " + (sites[+sel.value][3] || "Los Ríos") : "");
+      warning.textContent="Sin avisos verificados. Consulta fuentes oficiales antes de salir.";
       out.textContent = "Consultando datos…";
       try {
         if (!day || !date.validity.valid) {
@@ -1044,7 +1146,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
           lat +
           "&longitude=" +
           lon +
-          "&hourly=temperature_2m,cloud_cover,wind_speed_10m,surface_pressure&daily=sunrise,sunset&timezone=America%2FSantiago&forecast_days=7";
+          "&hourly=temperature_2m,cloud_cover,wind_speed_10m,surface_pressure,rain,snowfall,weather_code&daily=sunrise,sunset&timezone=America%2FSantiago&forecast_days=7";
         const r = await fetch(url);
         if (!r.ok) throw Error();
         const w = await r.json();
@@ -1056,6 +1158,8 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
         const hours = w.hourly.time
           .map((t, i) => (t.startsWith(day) ? i : -1))
           .filter((i) => i >= 0);
+        warning.replaceChildren();
+        window.showRisk?.(warning,hours.map(i=>Object.fromEntries(Object.entries(w.hourly).map(([k,v])=>[k,v[i]]))));
         const sun = [w.daily.sunrise[d], w.daily.sunset[d]].map(
           (t) => +t.slice(11, 13) * 60 + Number(t.slice(14, 16)),
         );

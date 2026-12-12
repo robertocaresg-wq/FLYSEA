@@ -113,6 +113,7 @@ const Capture = (() => {
   const taxon = (s) =>
     catalog.find((c) => c.slice(0, 2).some((t) => norm(t) === norm(s)));
   const sources = {
+    guide: "https://www.sernapesca.cl/app/uploads/2026/11/medidas_de_administracion_de_pesca_recreativa_en_chile_2026-2027_v20261104.pdf",
     sub: "https://www.subpesca.cl/portal/615/articles-124805_documento.pdf",
     mag: "https://www.sernapesca.cl/noticias/anuncian-el-inicio-de-una-nueva-temporada-de-pesca-recreativa-para-la-region-de-magallanes/",
     rivers:
@@ -197,6 +198,8 @@ const Capture = (() => {
       }
     }
     if (p.mode === "fly") {
+      if(p.date>="2026-10-06"&&p.date<="2046-10-05")
+        law.details.push("Nativas de aguas terrestres protegidas: prohibida toda pesca de las especies del anexo del DEXE202600181 hasta el 05-10-2046. Revisa el listado oficial.");
       function season(start, end, detail, link) {
         if (p.date < start || p.date > end) return;
         law.state = "Temporada abierta con condiciones";
@@ -219,6 +222,13 @@ const Capture = (() => {
           "rivers",
         );
       if (region.includes("magallanes")) {
+        if (["parrillar","el parrillar"].includes(site) && p.water==="Laguna" &&
+            s==="trucha fontinalis" && p.date>="2025-01-01" && p.date<"2029-01-01" &&
+            p.date.slice(5)>="03-01" && p.date.slice(5)<="10-15"){
+          law.state="En veda · Laguna Parrillar";
+          law.days=days(year+"-10-16")+" días hasta fin de veda";
+          law.details.push("Trucha de arroyo · veda biológica del 1 de marzo al 15 de octubre, 2025–2028.");
+        }
         if (
           ["parrillar", "el parrillar"].includes(site) &&
           p.water === "Laguna" &&
@@ -227,7 +237,7 @@ const Capture = (() => {
           season(
             "2026-10-16",
             "2027-02-28",
-            "Laguna Parrillar. Devolución obligatoria, lanzamiento o mosca. Usar anzuelo sin rebarba.",
+            "Laguna Parrillar. Devolución obligatoria, lanzamiento o mosca. Usar un solo anzuelo sin rebarba. Prohibida la pesca de 21:00 a 06:00.",
             "mag",
           );
         if (
@@ -539,7 +549,7 @@ const Capture = (() => {
     wrap.insertAdjacentHTML(
       "afterbegin",
       `
- <img id="catchPreview" alt="Foto de la captura" hidden>
+ <div id="metadata"></div><img id="catchPreview" alt="Foto de la captura" hidden>
  <div class="catchBox" id="ident"><h3>01　Especie</h3>
  <div id="aiBox"><button type="button" id="analyse">Analizar fotografía</button>
  <small>CLIP · Descarga inicial de unos 165 MB. Usa Wi-Fi. El análisis se realiza en tu dispositivo.</small><div id="aiStatus" role="status"></div></div>
@@ -665,16 +675,24 @@ const Capture = (() => {
       if (fish) {
         text(bio, fish[1]);
         text(bio, fish[2]);
+        if(sea){
+          const guide=document.createElement("a");
+          guide.href="https://www.sernapesca.cl/sites/default/files/librillo_peces_litorales_de_chile_edicion_2020.pdf"+(fish[0]==="Róbalo"?"#page=15":"#page=5");
+          guide.target="_blank";guide.rel="noopener";
+          guide.textContent="Guía ilustrada de peces litorales · TNC 2020 (PDF) ↗";
+          bio.append(guide);
+        }
       } else if (p.species) text(bio, "Sin ficha científica para este nombre.");
+      text(law,"Referencia local sin actualización oficial en vivo. Confirma la resolución vigente antes de pescar.");
       text(law, p.law.state + " · " + p.law.days);
       for (const t of p.law.details) text(law, t);
-      for (const id of p.law.links) {
+      for (const id of ["guide",...p.law.links]) {
         const a = document.createElement("a");
         a.href = sources[id];
         a.target = "_blank";
         a.rel = "noopener";
         a.textContent =
-          id === "sub"
+          id === "guide" ? "SERNAPESCA · Medidas 2026–27 (PDF) ↗" : id === "sub"
             ? "Resolución 443/2025 ↗"
             : "Aviso oficial de Sernapesca ↗";
         law.append(a);
@@ -867,12 +885,46 @@ const Capture = (() => {
       temp = null;
       identification = null;
       original = file;
+      $("metadata").replaceChildren();
+      if(file && window.exifr){
+        const token=job;
+        exifr.parse(file,{pick:["DateTimeOriginal","GPSLatitude","GPSLongitude","GPSLatitudeRef","GPSLongitudeRef"]}).then(info=>{
+          if(!info||token!==job||file!==original)return;
+          const date=info.DateTimeOriginal,lat=info.latitude,lng=info.longitude;
+          if(date instanceof Date && Number.isFinite(+date)){
+            button($("metadata"),"Usar fecha y hora de la foto · "+date.toLocaleString("es-CL"),()=>{
+              $("date").value=date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
+              $("caughtTime").value=date.toTimeString().slice(0,5);
+              refresh();
+            });
+          }
+          if(Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180){
+            button($("metadata"),"Usar GPS de la foto y consultar sector · "+lat.toFixed(3)+", "+lng.toFixed(3),()=>{
+              ++gpsJob;
+              $("catchLat").value=lat.toFixed(6);
+              $("catchLng").value=lng.toFixed(6);
+              resolve();
+            });
+          }
+        }).catch(()=>{});
+      }
       notice("");
       $("catchSaved").replaceChildren();
       wrap.hidden = false;
       $("aiBox").hidden = $("catchPreview").hidden = !file;
       $("analyse").disabled = false;
       $("aiStatus").replaceChildren();
+      if(file && !$("referenceList")){
+        const reference=document.createElement("details");
+        reference.id="referenceList";
+        reference.innerHTML="<summary>Especies de referencia · borrador sin validar</summary>";
+        $("aiBox").append(reference);
+        fetch("./catalogo-especies-borrador.json").then(r=>r.json()).then(data=>{
+          for(const fish of data.species)
+            if(["ambos",sea?"marítima":"continental"].includes(fish.environment))
+              text(reference,fish.commonName+" · "+fish.scientificName);
+        }).catch(()=>text(reference,"Catálogo no disponible"));
+      }
       if (previewURL) URL.revokeObjectURL(previewURL);
       if (file) {
         previewURL = URL.createObjectURL(file);
@@ -939,11 +991,11 @@ const Capture = (() => {
         if (job !== current) return;
         out.textContent =
           "Confianza relativa entre opciones del catálogo. Puede confundir especies similares. Elige una sugerencia para contrastar sus rasgos o corrige el nombre.";
-        if (!result[0].item || result[0].score < 0.35)
+        if (!result[0]?.item || !Number.isFinite(result[0].score) || result[0].score < 0.35)
           text(out, "Imagen no concluyente. Identifica manualmente.");
-        else
+        if(result[0]?.item)
           for (const { item, score } of result) {
-            if (!item) continue;
+            if (!item || !Number.isFinite(score) || score<0.05) continue;
             const b = document.createElement("button");
             b.type = "button";
             b.textContent = item[0] + " · " + (score * 100).toFixed(1) + " %";

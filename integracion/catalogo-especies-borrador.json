@@ -1,0 +1,81 @@
+{
+  "status": "borrador no validado",
+  "species": [
+    {
+      "scientificName": "Salmo trutta",
+      "commonName": "Trucha fario",
+      "environment": "continental",
+      "verified": false
+    },
+    {
+      "scientificName": "Oncorhynchus mykiss",
+      "commonName": "Trucha arcoíris",
+      "environment": "continental",
+      "verified": false
+    },
+    {
+      "scientificName": "Salvelinus fontinalis",
+      "commonName": "Trucha de arroyo",
+      "environment": "continental",
+      "verified": false
+    },
+    {
+      "scientificName": "Oncorhynchus tshawytscha",
+      "commonName": "Salmón chinook",
+      "environment": "ambos",
+      "verified": false
+    },
+    {
+      "scientificName": "Oncorhynchus kisutch",
+      "commonName": "Salmón coho",
+      "environment": "ambos",
+      "verified": false
+    },
+    {
+      "scientificName": "Salmo salar",
+      "commonName": "Salmón del Atlántico",
+      "environment": "ambos",
+      "verified": false
+    },
+    {
+      "scientificName": "Eleginops maclovinus",
+      "commonName": "Róbalo",
+      "environment": "marítima",
+      "verified": false
+    },
+    {
+      "scientificName": "Merluccius gayi gayi",
+      "commonName": "Merluza común",
+      "environment": "marítima",
+      "verified": false
+    },
+    {
+      "scientificName": "Genypterus chilensis",
+      "commonName": "Congrio colorado",
+      "environment": "marítima",
+      "verified": false
+    },
+    {
+      "scientificName": "Paralichthys adspersus",
+      "commonName": "Lenguado",
+      "environment": "marítima",
+      "verified": false
+    }
+  ],
+  "identification": {
+    "requireMultipleCandidates": true,
+    "allowUnknown": true,
+    "requireHumanConfirmation": true,
+    "neverInferLegality": true,
+    "confidence": "No mostrar porcentajes sin calibración",
+    "reviewFeatures": [
+      "forma corporal",
+      "aletas",
+      "patrón de manchas",
+      "boca",
+      "cola",
+      "ubicación aproximada"
+    ],
+    "privacy": "No enviar fotografía ni coordenadas a terceros sin consentimiento"
+  }
+}

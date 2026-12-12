@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: flysea
+    runtime: static
+    repo: https://github.com/robertocaresg-wq/FLYSEA
+    branch: main
+    buildCommand: test -f public/index.html
+    staticPublishPath: public
+    autoDeployTrigger: commit
