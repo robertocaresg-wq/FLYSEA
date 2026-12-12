@@ -126,7 +126,7 @@ if(navigator.serviceWorker){
   document.addEventListener("visibilitychange",checkUpdate);
   if(navigator.serviceWorker.controller){
     navigator.serviceWorker.addEventListener("controllerchange",()=>{
-      if(el("welcome")&&!document.querySelector("details[open],dialog[open]"))location.reload();
+      if(el("welcome"))return;
       else{
         const update=document.createElement("button");
         update.textContent="Nueva versión · Guardar cambios antes de recargar";
