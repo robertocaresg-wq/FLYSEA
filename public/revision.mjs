@@ -132,7 +132,7 @@ if(el('homeLicense')){
  const updateLicense=()=>{
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(new Date());
  const {status}=licenseStatus({today,start:localStorage.getItem(Account.prefix+'start'),expiry:localStorage.getItem(Account.prefix+'expiry')});
- el('homeLicense').textContent='Licencia · '+status[0].toUpperCase()+status.slice(1);
+ el('homeLicense').textContent='Licencia · '+status[0].toUpperCase()+status.slice(1);const colors=status==='vigente'?['#14532d','#dcfce7']:status==='vencida'?['#991b1b','#fee2e2']:status==='próxima a vencer'?['#854d0e','#fef3c7']:['#374151','#e5e7eb'];el('homeLicense').style.setProperty('color',colors[0],'important');el('homeLicense').style.setProperty('background',colors[1],'important');el('homeLicense').style.setProperty('border-color',colors[0],'important');
  el('homeLicense').title='Estado según fecha registrada, sin verificación oficial. Toca para gestionar en Mi perfil.';
  };updateLicense();addEventListener('pageshow',updateLicense);setInterval(updateLicense,60000);
 }
