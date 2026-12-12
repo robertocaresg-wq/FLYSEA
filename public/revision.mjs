@@ -111,17 +111,19 @@ if(el('weatherStatus')){
  const status=el('weatherStatus');
  status.textContent='Consultando tiempo local…';
  const unavailable=()=>{status.textContent='Tiempo local sin verificar · activa la ubicación';};
- if(!navigator.geolocation)unavailable();else navigator.geolocation.getCurrentPosition(async ({coords})=>{
+ const loadWeather=async (coords,reference=false)=>{
  try{
  const url=new URL('https://api.open-meteo.com/v1/forecast');
  url.search=new URLSearchParams({latitude:coords.latitude,longitude:coords.longitude,hourly:'weather_code,wind_speed_10m,wind_gusts_10m,rain,snowfall,temperature_2m',forecast_hours:'12',current:'weather_code,is_day',timezone:'auto'});
  const response=await fetch(url,{signal:(typeof AbortSignal.timeout==='function'?AbortSignal.timeout(12000):undefined)});if(!response.ok)throw Error();const {hourly:h,current}=await response.json();
  if(current&&Number.isFinite(current.weather_code)){const n=current.weather_code;document.documentElement.dataset.sky=n>=95?'storm':[71,73,75,77,85,86].includes(n)?'snow':n>=51?'rain':n>=45?'fog':n>=1?'cloud':'clear';document.documentElement.dataset.skyNight=current.is_day===0?'yes':'no';const sky=document.createElement('div');sky.className='weatherSky';sky.setAttribute('aria-hidden','true');sky.innerHTML='<i></i><i></i>';document.body.prepend(sky);}if(!h?.time?.length)throw Error();
  const risks=new Set();for(let i=0;i<h.time.length;i++){if([95,96,99].includes(h.weather_code[i]))risks.add('Posible tormenta eléctrica');if(h.wind_speed_10m[i]>=40||h.wind_gusts_10m[i]>=60)risks.add('Viento fuerte o ráfagas');if(h.rain[i]>=10)risks.add('Lluvia intensa');if(h.snowfall[i]>0)risks.add('Posible nevada');if(h.temperature_2m[i]<=0)risks.add('Posible helada');}
- status.textContent=risks.size?'Aviso preventivo meteorológico':'Pronóstico consultado · sin umbrales detectados';
+ status.textContent=(reference?'Paillaco · referencia sin GPS · ':'Tiempo local · ')+(risks.size?'Aviso preventivo meteorológico':'Pronóstico consultado · sin umbrales detectados');
  if(risks.size){const d=document.createElement('dialog');d.className='weatherDialog';d.innerHTML='<h2>Aviso meteorológico</h2><p id="weatherRisks"></p><p>Estimación preventiva para las próximas 12 horas. Fuente: Open-Meteo. No es una alerta oficial. Verifica DMC y SENAPRED antes de salir.</p><p><a href="https://www.meteochile.gob.cl/" target="_blank" rel="noopener">DMC</a> · <a href="https://senapred.cl/" target="_blank" rel="noopener">SENAPRED</a></p><form method="dialog"><button>Entendido</button></form>';d.querySelector('#weatherRisks').textContent=[...risks].join(' · ');document.body.append(d);d.showModal();}
  }catch{unavailable()}
- },unavailable,{timeout:10000,maximumAge:300000});
+ };
+ const fallback=()=>loadWeather({latitude:-40.07,longitude:-72.87},true);
+ if(!navigator.geolocation)fallback();else navigator.geolocation.getCurrentPosition(({coords})=>loadWeather(coords),fallback,{timeout:7000,maximumAge:300000});
 }
 
 if(el('homeLicense')){
