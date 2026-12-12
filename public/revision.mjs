@@ -18,11 +18,29 @@ const panel=el('panel');
 if(panel){
  const home=!!el('user');
  panel.innerHTML=(home?'<details><summary>Licencia · <strong id="validity">Consultando…</strong></summary><small>Según la fecha registrada · Sin verificación oficial. Aviso desde 30 días antes.</small><label>Inicio de vigencia<input type="date" id="licenseStart"></label><label>Vencimiento<input type="date" id="expiry"></label><label>Adjuntar PDF local (hasta 8 MB)<input type="file" id="pdf" accept="application/pdf"></label><a id="documentLink" hidden>Descargar licencia</a><div id="fileMsg" role="status"></div><button type="button" id="saveLicense">Guardar licencia</button><div id="verifyLicense" hidden><small>Autenticidad pendiente de confirmación oficial.</small><a href="https://pescarecreativa.sernapesca.cl/validate-lic" target="_blank" rel="noopener noreferrer">Verificar en SERNAPESCA</a></div><details><summary>Exención por edad · Cédula de identidad</summary><small>Menores de 12 o mayores de 65 años, chilenos o extranjeros residentes. Lectura local, sin verificación oficial.</small><label>Adjuntar cédula (foto o PDF)<input id="identityFile" type="file" accept="image/*,application/pdf"></label><label>Fecha de nacimiento<input id="birth" type="date"></label><label><input id="resident" type="checkbox"> Soy chileno/a o extranjero/a residente</label><button type="button" id="saveExemption">Guardar exención</button><button type="button" id="removeExemption">Quitar exención</button><p id="identityMsg" role="status"></p></details><a id="portal">Servicios SERNAPESCA ↗</a></details>':'')+
- '<details><summary>Seguridad · <strong>Avisos sin verificar</strong></summary>Consulta vientos, tormentas, lluvia, nieve y heladas en DMC, emergencias en SENAPRED, crecidas en DGA y oleaje o cierres en DIRECTEMAR. Sin actualización oficial disponible. <div id="sources"></div><small>Vedas y temporadas · verifica la resolución del sector antes de pescar.</small><div id="laws"></div></details>';
+ '<details><summary>Seguridad · <strong id="securityStatus" aria-live="polite">Consultando…</strong></summary><p id="securityInfo" role="status"></p><button type="button" id="securityRefresh">Actualizar condiciones</button><p>Alertas oficiales: sin integración automática verificada. Consulta las fuentes antes de salir.</p> <div id="sources"></div><small>Vedas y temporadas · verifica la resolución del sector antes de pescar.</small><div id="laws"></div></details>';
  function link(id,label,url){
    const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label+' ↗';el(id).append(a);
  }
  for(const [label,url] of Object.entries(sources)) link('sources',label,url);
+ let securityRequest=0;
+ async function refreshSecurity(){
+ const request=++securityRequest,status=el('securityStatus'),info=el('securityInfo');
+ status.textContent='Consultando…';status.style.color='#9ca3af';info.textContent='Consultando ubicación y pronóstico.';
+ try{
+ const coords=await new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(Error('Ubicación no disponible'));navigator.geolocation.getCurrentPosition(p=>resolve(p.coords),()=>reject(Error('Activa el permiso de ubicación')),{timeout:5000,maximumAge:300000});});
+ const url=new URL('https://api.open-meteo.com/v1/forecast');url.search=new URLSearchParams({latitude:coords.latitude,longitude:coords.longitude,hourly:'weather_code,wind_speed_10m,wind_gusts_10m,rain,snowfall,temperature_2m',forecast_hours:'12',timezone:'auto'});
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);let h;
+ try{const response=await fetch(url,{signal:controller.signal,cache:'no-store'});if(!response.ok)throw Error('Pronóstico no disponible');h=(await response.json()).hourly;}finally{clearTimeout(timer);}
+ const fields=['weather_code','wind_speed_10m','wind_gusts_10m','rain','snowfall','temperature_2m'];
+ if(!h?.time?.length||!fields.every(k=>Array.isArray(h[k])&&h[k].length===h.time.length&&h[k].every(Number.isFinite)))throw Error('Pronóstico incompleto');
+ const risks=new Set();for(let i=0;i<h.time.length;i++){if([95,96,99].includes(h.weather_code[i]))risks.add('Posible tormenta eléctrica');if(h.wind_speed_10m[i]>=40||h.wind_gusts_10m[i]>=60)risks.add('Viento fuerte o ráfagas');if(h.rain[i]>=10)risks.add('Lluvia intensa');if(h.snowfall[i]>0)risks.add('Posible nevada');if(h.temperature_2m[i]<=0)risks.add('Posible helada');}
+ if(request!==securityRequest)return;
+ status.textContent=risks.size?'Precaución meteorológica':'Pronóstico consultado';status.style.color=risks.size?'#ca8a04':'#9ca3af';info.textContent=(risks.size?[...risks].join(' · '):'Sin umbrales preventivos detectados')+' · Open-Meteo · '+new Date().toLocaleString('es-CL')+' · No confirma ausencia de alertas oficiales ni seguridad para pescar.';
+ }catch(e){if(request!==securityRequest)return;status.textContent='Información no disponible';status.style.color='#9ca3af';info.textContent=(e.name==='AbortError'?'Tiempo de consulta agotado':e.message)+' · Alertas oficiales no verificadas.';}
+ }
+ el('securityRefresh').onclick=refreshSecurity;refreshSecurity();addEventListener('pageshow',e=>{if(e.persisted)refreshSecurity();});
+
  fetch('./fuentes-oficiales.json').then(r=>r.json()).then(({sources})=>{
    for(const {id,url} of sources) if(['temporadas','medidas 2026–27','normativa','alertas'].includes(id))link(id==='alertas'?'sources':'laws',id,url);
  }).catch(()=>link('laws','SUBPESCA','https://www.subpesca.cl/'));
