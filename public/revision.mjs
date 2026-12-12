@@ -15,7 +15,7 @@ system.onchange=()=>theme(preference());
 const panel=el('panel');
 if(panel){
  const home=!!el('user');
- panel.innerHTML=(home?'<details><summary>Licencia · <strong id="validity">Consultando…</strong></summary><small>Según la fecha registrada · Sin verificación oficial. Aviso desde 30 días antes.</small><label>Inicio de vigencia<input type="date" id="licenseStart"></label><label>Vencimiento<input type="date" id="expiry"></label><label>Adjuntar PDF local (hasta 8 MB)<input type="file" id="pdf" accept="application/pdf"></label><a id="documentLink" hidden>Descargar licencia</a><div id="fileMsg" role="status"></div><a id="portal">Servicios SERNAPESCA ↗</a></details>':'')+
+ panel.innerHTML=(home?'<details><summary>Licencia · <strong id="validity">Consultando…</strong></summary><small>Según la fecha registrada · Sin verificación oficial. Aviso desde 30 días antes.</small><label>Inicio de vigencia<input type="date" id="licenseStart"></label><label>Vencimiento<input type="date" id="expiry"></label><label>Adjuntar PDF local (hasta 8 MB)<input type="file" id="pdf" accept="application/pdf"></label><a id="documentLink" hidden>Descargar licencia</a><div id="fileMsg" role="status"></div><button type="button" id="saveLicense">Guardar licencia</button><div id="verifyLicense" hidden><small>Autenticidad pendiente de confirmación oficial.</small><a href="https://pescarecreativa.sernapesca.cl/validate-lic" target="_blank" rel="noopener noreferrer">Verificar en SERNAPESCA</a></div><a id="portal">Servicios SERNAPESCA ↗</a></details>':'')+
  '<details><summary>Seguridad · <strong>Avisos sin verificar</strong></summary>Consulta vientos, tormentas, lluvia, nieve y heladas en DMC, emergencias en SENAPRED, crecidas en DGA y oleaje o cierres en DIRECTEMAR. Sin actualización oficial disponible. <div id="sources"></div><small>Vedas y temporadas · verifica la resolución del sector antes de pescar.</small><div id="laws"></div></details>';
  function link(id,label,url){
    const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label+' ↗';el(id).append(a);
@@ -35,6 +35,7 @@ if(panel){
     el('portal').href=officialPortal;
   }
   expiry.onchange=()=>{Account.guard();if(expiry.validity.valid)localStorage.setItem(dateKey,expiry.value);refresh()};
+  el('saveLicense').onclick=()=>{Account.guard();if(!start.value||!expiry.value||start.value>expiry.value){el('fileMsg').textContent='Revisa las fechas de inicio y vencimiento antes de guardar.';return}localStorage.setItem(Account.prefix+'start',start.value);localStorage.setItem(dateKey,expiry.value);refresh();el('fileMsg').textContent='Licencia guardada en este dispositivo. Autenticidad pendiente de verificación oficial.';el('verifyLicense').hidden=false;};
   refresh();addEventListener('pageshow',refresh);setInterval(refresh,60000);
   panel.insertAdjacentHTML('afterend','<label>Apariencia <select id="appearance"><option value="auto">Automática</option><option value="light">Blanca</option><option value="dark">Oscura</option></select></label>');
   el('appearance').value=preference();
@@ -80,7 +81,7 @@ function files(){
     const file=e.target.files[0];if(!file)return;
     if(file.size>8388608||!(type==='pdf'?await file.slice(0,5).text()==='%PDF-':/^image\/(jpeg|png|webp)$/.test(file.type)))return alert('Formato incorrecto o archivo mayor de 8 MB.');
     const bytes=await file.arrayBuffer();Account.guard();const write=store().put({bytes,type:file.type},id);
-    write.transaction.oncomplete=()=>{show(file);if(type==='pdf')recognizeLicense(bytes)};write.transaction.onabort=fail;
+    write.transaction.oncomplete=()=>{show(file);if(type==='pdf'){el('verifyLicense').hidden=false;recognizeLicense(bytes)}};write.transaction.onabort=fail;
    };
   }
  };
@@ -145,6 +146,6 @@ async function recognizeLicense(bytes){
  let text='';for(let i=1;i<=Math.min(pdf.numPages,20);i++){const page=await pdf.getPage(i);text+=' '+(await page.getTextContent()).items.map(x=>x.str||'').join(' ')}await pdf.destroy();
  const dates=extractLicenseDates(text);if(!dates.start||!dates.expiry||dates.start>dates.expiry)throw Error('dates');
  msg.textContent='Fechas detectadas: '+dates.start+' a '+dates.expiry+'. Confirma que coincidan con el documento.';
- const button=document.createElement('button');button.type='button';button.textContent='Confirmar fechas';msg.append(button);button.onclick=()=>{Account.guard();el('licenseStart').value=dates.start;el('expiry').value=dates.expiry;el('licenseStart').onchange();el('expiry').onchange();msg.textContent='Fechas guardadas. Sin verificación oficial.'};
+ const button=document.createElement('button');button.type='button';button.textContent='Usar fechas detectadas';msg.append(button);button.onclick=()=>{Account.guard();el('licenseStart').value=dates.start;el('expiry').value=dates.expiry;msg.textContent='Fechas incorporadas. Presiona Guardar licencia.'};
  }catch{msg.textContent='No fue posible reconocer ambas fechas. Revisa el PDF e ingrésalas manualmente.'}
 }
