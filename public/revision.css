@@ -1,0 +1,29 @@
+#panel,.accountTools{max-width:660px;margin:12px auto;text-align:left;font:15px/1.45 system-ui}
+#panel details,.accountTools{background:#193c48;color:#f4ffff;border:1px solid #85b9b74d;padding:12px 16px;border-radius:15px;margin-bottom:8px}
+#panel summary,.accountTools summary{cursor:pointer;font-weight:600}
+#panel a,.accountTools a{color:inherit;display:inline-block;padding:6px 4px}
+#panel input,.accountTools input{max-width:100%;width:100%;box-sizing:border-box;background:white;color:#123}
+#panel small{display:block;margin-top:6px;color:inherit}
+#panel strong{color:#ffda91}
+#appearance{width:auto;font:inherit;padding:6px;border-radius:10px}
+body:not([data-page]) header .modes button{min-height:clamp(160px,34svh,360px);color:white}
+html.light body:not(.marine-open),html.light body:not(.marine-open) header{background:#edf5f3;color:#123846}
+html.light body:not(.marine-open) :is(header,footer,section) :is(p,small,a,h2,label),html.light footer{color:#174759}
+html.light #panel details,html.light .accountTools{background:white;color:#174759}
+html.light #panel strong{color:#885203}
+html.light #panel a{color:inherit}
+html.dark body{background:#102a36;color:white}
+.thumb{display:block;width:100%;height:172px;object-fit:cover;border-radius:12px;cursor:pointer}
+.risk{border-left:4px solid #efb659;background:#193c48;color:white;padding:12px;margin:10px 0;font:14px/1.45 system-ui}
+#panel [hidden]{display:none}
+#panel input[type=date]{min-width:0;appearance:none;display:block}
+html.light .risk,html.light .risk a{color:white!important}
+html.light body:not(.marine-open) article{background:#fff;color:#123846}
+#places article>button:has(.thumb){padding:0;width:100%}
+#panel summary{padding:3px 0}
+#panel details[open] summary{margin-bottom:8px}
+html.dark body:not([data-page]) :is(article,details){background:#193c48;color:#f5ffff}
+html.light body:not(.marine-open) header a{color:#174759}
+html.light body:not(.marine-open) .sol header{background:#123846;color:#fff}
+html.light body:not(.marine-open) .sol :is(small,label,p){color:inherit}
+#panel details:focus-within{outline:2px solid #4ea799}

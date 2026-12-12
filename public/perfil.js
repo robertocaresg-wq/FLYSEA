@@ -7,7 +7,7 @@ function add(parent, tag, label) {
   parent.append(el);
   return el;
 }
-let busy = false;
+let busy = false, sessionName = "";
 async function run(fn) {
   if (busy) return;
   busy = true;
@@ -46,6 +46,7 @@ async function init() {
     if ((session?.user.id || "") !== uid) return location.reload();
     if (uid) {
       const user = session.user.user_metadata;
+      if(typeof user.name==="string") sessionName=user.name;
       $("user").textContent =
         localStorage.getItem(Account.prefix + "name") || session.user.email;
       if (user.avatar_url?.startsWith("https://")) {
@@ -53,6 +54,7 @@ async function init() {
         $("avatar").hidden = false;
       }
       action(actions, "Sincronizar", sync);
+      configureDrive(actions,session.user.email);
       action(actions, "Importar registros locales", async () => {
         if (
           confirm(
@@ -149,6 +151,7 @@ async function init() {
     const profile = await Account.profile();
     if (!profile.name) {
       form.hidden = false;
+      input.value=(sessionName || "").slice(0,60);
       notice("Para empezar, ¿cómo te llamas?");
       input.focus();
       return;
@@ -157,7 +160,7 @@ async function init() {
     await sync();
   }
 }
-async function backup() {
+async function backup(returnData=false) {
   const data = Account.snapshot();
   if (uid) data.displayName = localStorage.getItem(Account.prefix + "name");
   data.photos = [];
@@ -179,6 +182,7 @@ async function backup() {
         name: pair.original.name,
       });
     }
+  if(returnData===true)return data;
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
     new Blob([JSON.stringify(data)], { type: "application/json" }),

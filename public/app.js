@@ -250,10 +250,28 @@ function render() {
       if (map) map.setView([p.lat, p.lng], 16);
     });
     if (p.photoId) {
+      const preview = new Image();
+      preview.className="thumb";
+      preview.alt="Abrir ficha de "+(p.species||p.name);
+      preview.loading="lazy";
+      const opener=document.createElement("button");
+      opener.hidden=true;
+      opener.append(preview);
+      a.prepend(opener);
+      Capture.store(p.photoId).then(item=>{
+        if(!item||!a.isConnected)return;
+        const url=URL.createObjectURL(item.card);
+        preview.onload=preview.onerror=()=>URL.revokeObjectURL(url);
+        preview.src=url;
+        opener.hidden=false;
+      }).catch(()=>{});
       button(a, "Ver fotografía y ficha", async (e) => {
         e.currentTarget.hidden = true;
+        opener.remove();
         await Capture.mediaUI(a, p);
       });
+      const detail=a.lastElementChild;
+      opener.onclick=()=>detail.click();
     }
     button(
       a,
@@ -1002,6 +1020,8 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     el.append(filters);
     const status = document.createElement("p");
     el.insertBefore(status, out);
+    const warning=document.createElement("div");
+    el.insertBefore(warning,out);
     sites.forEach((s, i) => sel.add(new Option(s[0], i)));
     date.value = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Santiago",
@@ -1032,6 +1052,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
         "Sector: " +
         sites[+sel.value][0] +
         (sea ? " · " + (sites[+sel.value][3] || "Los Ríos") : "");
+      warning.textContent="Sin avisos verificados. Consulta fuentes oficiales antes de salir.";
       out.textContent = "Consultando datos…";
       try {
         if (!day || !date.validity.valid) {
@@ -1044,7 +1065,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
           lat +
           "&longitude=" +
           lon +
-          "&hourly=temperature_2m,cloud_cover,wind_speed_10m,surface_pressure&daily=sunrise,sunset&timezone=America%2FSantiago&forecast_days=7";
+          "&hourly=temperature_2m,cloud_cover,wind_speed_10m,surface_pressure,rain,snowfall,weather_code&daily=sunrise,sunset&timezone=America%2FSantiago&forecast_days=7";
         const r = await fetch(url);
         if (!r.ok) throw Error();
         const w = await r.json();
@@ -1056,6 +1077,8 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
         const hours = w.hourly.time
           .map((t, i) => (t.startsWith(day) ? i : -1))
           .filter((i) => i >= 0);
+        warning.replaceChildren();
+        window.showRisk?.(warning,hours.map(i=>Object.fromEntries(Object.entries(w.hourly).map(([k,v])=>[k,v[i]]))));
         const sun = [w.daily.sunrise[d], w.daily.sunset[d]].map(
           (t) => +t.slice(11, 13) * 60 + Number(t.slice(14, 16)),
         );

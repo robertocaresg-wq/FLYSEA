@@ -1,0 +1,63 @@
+{
+  "revision": "2026-12-12",
+  "sources": [
+    {
+      "id": "licencia",
+      "url": "https://pescarecreativa.sernapesca.cl/",
+      "mode": "external",
+      "verifiedApi": false
+    },
+    {
+      "id": "temporadas",
+      "url": "https://www.sernapesca.cl/manuales_y_publicaciones/temporadas-de-pesca-recreativa-en-chile/",
+      "mode": "reference"
+    },
+    {
+      "id": "normativa",
+      "url": "https://www.subpesca.cl/portal/normativa/Actividades-Reguladas/Pesca-recreativa/",
+      "mode": "reference"
+    },
+    {
+      "id": "alertas",
+      "url": "https://senapred.cl/alertas/",
+      "mode": "reference"
+    },
+    {
+      "id": "medidas 2026–27",
+      "url": "https://www.sernapesca.cl/app/uploads/2026/11/medidas_de_administracion_de_pesca_recreativa_en_chile_2026-2027_v20261104.pdf",
+      "mode": "reference"
+    }
+  ],
+  "policy": {
+    "missingLegalData": "No verificado: consultar normativa oficial",
+    "missingWeatherData": "Sin datos actualizados; no implica ausencia de riesgo",
+    "licenseStatus": "Vigencia declarada por usuario; no equivale a verificación oficial",
+    "speciesStatus": "Identificación tentativa; no usar como autorización de captura",
+    "requiredLegalFields": [
+      "region",
+      "waterbody",
+      "species",
+      "effectiveFrom",
+      "effectiveTo",
+      "resolution",
+      "source",
+      "checkedAt"
+    ],
+    "requiredAlertFields": [
+      "issuer",
+      "area",
+      "severity",
+      "issuedAt",
+      "validUntil",
+      "source",
+      "checkedAt"
+    ],
+    "pending": [
+      "DMC",
+      "DGA",
+      "DIRECTEMAR",
+      "catálogo taxonómico validado",
+      "integración y pruebas"
+    ]
+  }
+}

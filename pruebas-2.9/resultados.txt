@@ -1,0 +1,25 @@
+/tmp/f27
+Actividad y perfil OK
+Offline OK
+/tmp/f28
+Google PKCE, nombre, sesión, panel y revocación simulados OK
+/tmp/f29
+chromium licencia, PDF, tema, EXIF OK
+webkit licencia, PDF, tema, EXIF OK
+/tmp/fcapture
+mar 320 captura, norma, privacidad, original y restauración OK
+mosca 390 captura, norma, privacidad, original y restauración OK
+/tmp/fmobile
+320 568 sea OK
+320 568 fly OK
+390 844 sea OK
+390 844 fly OK
+844 390 sea OK
+844 390 fly OK
+1280 800 sea OK
+1280 800 fly OK
+GPS denegado, datos parciales, reintento y selección manual OK
+/tmp/fwcapture
+mar 320 captura, norma, privacidad, original y restauración OK
+mosca 390 captura, norma, privacidad, original y restauración OK
+/tmp/fwmobile

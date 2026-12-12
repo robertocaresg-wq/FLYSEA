@@ -215,7 +215,12 @@ function actividad(el, sites, sea) {
             ["river_discharge", "Caudal modelado de la cuenca"],
           ]),
     ];
-    const values = {};
+    const values = {}, readings=[];
+    el.querySelector(".activityRisk")?.remove();
+    const warning=document.createElement("div");
+    warning.className="activityRisk";
+    warning.textContent="Avisos sin verificar. Consulta las autoridades locales.";
+    env.before(warning);
     function show() {
       if (serial === id)
         env.textContent =
@@ -240,6 +245,12 @@ function actividad(el, sites, sea) {
             "https://" + host + ".open-meteo.com/v1/" + path + "?" + q,
           )
         ).json();
+        if(step==="hourly" && serial===id){
+          for(const [key,series] of Object.entries(data.hourly))
+            series.forEach((v,i)=>{(readings[i]??={})[key]=v});
+          warning.replaceChildren();
+          window.showRisk?.(warning,readings);
+        }
         for (const key of keys.split(",")) {
           const a = data[step][key]?.filter(Number.isFinite);
           if (a?.length)
@@ -256,7 +267,7 @@ function actividad(el, sites, sea) {
     fetchModel(
       "api",
       "forecast",
-      "temperature_2m,wind_speed_10m,surface_pressure" +
+      "temperature_2m,wind_speed_10m,surface_pressure,rain,snowfall,weather_code" +
         (sea ? "" : ",shortwave_radiation"),
     );
     if (sea)

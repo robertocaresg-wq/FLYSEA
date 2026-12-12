@@ -21,6 +21,11 @@
       "id": "alertas",
       "url": "https://senapred.cl/alertas/",
       "mode": "reference"
+    },
+    {
+      "id": "medidas 2026–27",
+      "url": "https://www.sernapesca.cl/app/uploads/2026/11/medidas_de_administracion_de_pesca_recreativa_en_chile_2026-2027_v20261104.pdf",
+      "mode": "reference"
     }
   ],
   "policy": {
