@@ -45,15 +45,15 @@ function solunar(lat, lon, start, end) {
           ...sun.map((e) => 20 * Math.exp(-(((e.t - t) / hour) ** 2))),
         ),
     );
-  const bars = Array.from({ length: 24 }, (_, i) =>
-    score(+start + ((i + 0.5) * (end - start)) / 24),
+  const bars = Array.from({ length: 48 }, (_, i) =>
+    score(+start + ((i + 0.5) * (end - start)) / 48),
   );
   const peak = Math.max(...bars);
   return {
     bars,
     sun,
     events: events
-      .filter((e) => e.t >= start && e.t < end)
+      .filter((e) => e.t + e.r * hour > start && e.t - e.r * hour < end)
       .sort((a, b) => a.t - b.t),
     level: [60, 70, 80].filter((n) => peak >= n).length,
   };
@@ -83,7 +83,7 @@ function actividad(el, sites, sea) {
  .sol strong{color:#65efda;font-size:19px}
  .sol button{width:auto;padding:9px;margin:0}
  .sol svg{width:100%;display:block;max-height:60vh}
- .sol p{color:white}
+ .sol p{color:inherit}\n .sol{background:var(--fs-bg,#101010)!important;color:var(--fs-fg,#fff)!important;padding:14px;border:1px solid var(--fs-border,#444)}\n .sol strong{color:inherit!important}.sol h3{font-size:21px;margin:22px 0 12px}.solDate{font-size:13px}.solState,.solPeriod{padding:15px 0;border-block:1px solid var(--fs-border,#444);text-align:center}.solMetrics{display:flex;justify-content:space-around;align-items:center;gap:8px;text-align:center}.solMetrics b{font-size:clamp(16px,5vw,25px);font-variant-numeric:tabular-nums}.sol small{display:block;color:var(--fs-muted,#aaa)}.sol .fishGroup{display:flex;justify-content:center;align-items:center;gap:3px}.sol svg.fishMark{width:30px;height:22px;display:inline-block}.solLegend{display:grid;grid-template-columns:110px 1fr;align-items:center;padding:9px 0}.sol details{margin-top:18px;padding:12px}.sol .solChart{margin:12px 0}
  </style><h2>Actividad de los peces</h2>
  <label>Buscar sector<input type="search" placeholder="Nombre del lugar"></label><label>Lugar<select></select></label><button>Usar GPS</button><small></small>
  <label>Pronóstico · 7 días<select></select></label><div class="sol"></div>
@@ -125,7 +125,7 @@ function actividad(el, sites, sea) {
   let serial = 0,
     opened = false,
     timer;
-  const labels = ["Baja", "Moderada", "Alta", "Muy alta"];
+  const labels = ["Baja", "Media", "Alta", "Muy alta"];
   function render() {
     if (place.selectedIndex < 0) return;
     const id = ++serial,
@@ -177,16 +177,31 @@ function actividad(el, sites, sea) {
     function draw() {
       const now = Date.now(),
         current = now >= start && now < end;
-      box.innerHTML = `<header><strong>${labels[level]} ${"🐟".repeat(level + 1)}</strong><button>${box.classList.contains("full") ? "Cerrar" : "⛶ Ampliar"}</button></header>
- ${name.replaceAll("&", "&amp;").replaceAll("<", "&lt;")} · ${dates[index]} · ${zone}
- <svg viewBox="0 0 360 196" role="img" aria-label="Índice orientativo de actividad por hora">
- <defs><linearGradient id="fishGradient" x2="0" y2="1"><stop stop-color="#b28bff"/><stop offset="1" stop-color="#23e4d1"/></linearGradient></defs>
- ${[0, 25, 50, 75, 100].map((n) => `<path d="M0 ${166 - n * 1.48}h360" stroke="#ffffff24"/>`).join("")}
- ${bars.map((v, i) => `<rect x="${i * 15 + 2}" y="${166 - v * 1.48}" width="11" height="${v * 1.48}" rx="4" fill="url(#fishGradient)"><title>${clock(start + (i * (end - start)) / 24)} · ${v}/100</title></rect>${i % 3 ? "" : `<text x="${i * 15}" y="185" fill="white" font-size="12">${clock(start + (i * (end - start)) / 24).slice(0, 2)}</text>`}`).join("")}
- ${[...sun, ...(current ? [{ t: now }] : [])].map((e) => `<path d="M${(360 * (e.t - start)) / (end - start)} 10v157" stroke="${e.name ? "#ffcf68" : "white"}" stroke-width="2" stroke-dasharray="5 3"/>`).join("")}</svg>
- <span style="color:#ffcf68">${sun.map((e) => e.name + " " + clock(e.t)).join(" · ")}</span> ${current ? " · Ahora " + clock(now) : ""}
- ${events.map((e) => `<p>${e.name} · ${clock(e.t)}<br><b>${e.r === 1 ? "Mayor" : "Menor"}</b> · ${fmt(e.t - e.r * 3600000)} – ${fmt(e.t + e.r * 3600000)}</p>`).join("")}
- <small>24 intervalos del día local. Se omiten los eventos que no ocurren este día.</small>`;
+      const fish=n=>n?Array.from({length:n},()=>'<svg class="fishMark" viewBox="0 0 48 24" aria-hidden="true"><path d="M2 12Q13 -2 29 7L44 2L40 12L44 22L29 17Q13 26 2 12Z M17 5L23 1L28 6 M17 19L23 23L28 18" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="11" r="1.5" fill="currentColor"/></svg>').join(''):'—';
+      const periods=events.map(e=>({...e,a:e.t-e.r*3600000,b:e.t+e.r*3600000})).sort((a,b)=>a.a-b.a);
+      const active=current?periods.find(e=>e.a<=now&&e.b>now):null;
+      const next=current?periods.find(e=>e.a>now):null;
+      const focus=active||next;
+      const duration=t=>{const m=Math.max(0,Math.ceil(t/60000));return Math.floor(m/60)+' h '+m%60+' min'};
+      const eventName=e=>e.name==='Salida'?'Salida de la luna':e.name==='Puesta'?'Puesta de la luna':e.name;
+      const x=t=>32+320*(t-start)/(end-start);
+      const rise=sun.find(e=>e.name==='Amanecer'),set=sun.find(e=>e.name==='Atardecer');
+      box.innerHTML = `<header><strong>Actividad de los peces</strong><button>${box.classList.contains("full")?"Cerrar":"Ampliar"}</button></header>
+      <p class="solDate">${name.replaceAll("&","&amp;").replaceAll("<","&lt;")} · ${new Intl.DateTimeFormat('es-CL',{dateStyle:'full',timeZone:zone}).format(start)}</p>
+      <h3>${current?'Estado actual':'Previsión del día'}</h3>
+      <div class="solState">${focus?`<small>${active?'En curso':'Siguiente período'} · ${focus.r===1?'Mayor':'Menor'}</small><div class="solMetrics"><div><b>${fmt(focus.a)}</b><small>Inicio</small></div><div class="fishGroup">${fish(focus.r===1?2:1)}</div><div><b>${fmt(focus.b)}</b><small>Fin</small></div></div><p>${eventName(focus)} · ${duration((active?focus.b:focus.a)-now)} ${active?'para finalizar':'para comenzar'}</p>`:'<p>Consulta los períodos del día en el detalle inferior.</p>'}</div>
+      <h3>Períodos de actividad</h3><div class="solMetrics"><div><b>${rise?clock(rise.t):'—'}</b><small>Amanecer</small></div><div><b>${set?clock(set.t):'—'}</b><small>Atardecer</small></div></div>
+      <svg class="solChart" viewBox="0 0 368 210" role="img" aria-label="Índice solunar estimado en intervalos de media hora">
+      <rect x="32" y="10" width="320" height="160" rx="5" fill="currentColor" opacity=".06"/>
+      ${rise&&set?`<rect x="${x(rise.t)}" y="10" width="${x(set.t)-x(rise.t)}" height="160" fill="currentColor" opacity=".12"/>`:''}
+      ${[0,25,50,75,100].map(n=>`<path d="M32 ${170-n*1.6}h320" stroke="currentColor" opacity=".15"/>`).join('')}
+      ${bars.map((v,i)=>`<rect x="${32+i*320/bars.length}" y="${170-v*1.6}" width="${320/bars.length-1.2}" height="${v*1.6}" rx="2" fill="currentColor" opacity=".78"><title>${clock(start+i*(end-start)/bars.length)} · ${v}/100</title></rect>`).join('')}
+      ${[0,4,8,12,16,20,24].map(h=>`<text x="${32+h*320/24}" y="190" text-anchor="middle" fill="currentColor" font-size="10">${h===24?'24':clock(start+h*(end-start)/24).slice(0,2)} h</text>`).join('')}
+      <text x="2" y="18" fill="currentColor" font-size="9">máx.</text><text x="2" y="170" fill="currentColor" font-size="9">mín.</text>
+      ${current?`<path d="M${x(now)} 8v164" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/><path d="M${x(now)-4} 177h8l-4 -6Z" fill="currentColor"/>`:''}</svg>
+      <div class="solState"><div class="fishGroup">${fish(level)}</div><b>${labels[level]}</b><small>Actividad estimada del día</small></div>
+      ${periods.map((e,i)=>`<div class="solPeriod"><small>${e.t<start?'Período del día anterior':'Período '+(i+1)}</small><div class="solMetrics"><div><b>${fmt(e.a)}</b><small>Inicio</small></div><div><b>${fmt(e.b)}</b><small>Fin</small></div><div class="fishGroup">${fish(e.r===1?2:1)}</div></div><p>Período ${e.r===1?'mayor':'menor'} · ${eventName(e)}</p></div>`).join('')}
+      <details><summary>Ayuda · escala de actividad</summary>${labels.map((l,i)=>`<div class="solLegend"><span class="fishGroup">${fish(i)}</span><span>${l}</span></div>`).join('')}<p>La teoría solunar estima ventanas de actividad a partir de eventos lunares y solares. No mide peces ni garantiza capturas.</p></details>`;
       box.querySelector("button").onclick = () => {
         box.classList.toggle("full");
         draw();
@@ -195,7 +210,7 @@ function actividad(el, sites, sea) {
     draw();
     clearInterval(timer);
     timer = setInterval(() => {
-      if (!el.hidden && !box.classList.contains("full"))
+      if (!el.hidden)
         iso(Date.now()) !== dates[0] ? render() : draw();
     }, 60000);
     const fields = [
