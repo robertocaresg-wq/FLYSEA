@@ -86,7 +86,7 @@ function actividad(el, sites, sea) {
  .sol p{color:inherit}\n .sol{background:var(--fs-bg,#101010)!important;color:var(--fs-fg,#fff)!important;padding:14px;border:1px solid var(--fs-border,#444)}\n .sol strong{color:inherit!important}.sol h3{font-size:21px;margin:22px 0 12px}.solDate{font-size:13px}.solState,.solPeriod{padding:15px 0;border-block:1px solid var(--fs-border,#444);text-align:center}.solMetrics{display:flex;justify-content:space-around;align-items:center;gap:8px;text-align:center}.solMetrics b{font-size:clamp(16px,5vw,25px);font-variant-numeric:tabular-nums}.sol small{display:block;color:var(--fs-muted,#aaa)}.sol .fishGroup{display:flex;justify-content:center;align-items:center;gap:3px}.sol svg.fishMark{width:30px;height:22px;display:inline-block}.solLegend{display:grid;grid-template-columns:110px 1fr;align-items:center;padding:9px 0}.sol details{margin-top:18px;padding:12px}.sol .solChart{margin:12px 0}
  </style><h2>Actividad de los peces</h2>
  <label>Buscar sector<input type="search" placeholder="Nombre del lugar"></label><label>Lugar<select></select></label><button>Usar GPS</button><small></small>
- <label>Pronóstico · 7 días<select></select></label><div class="sol"></div>
+ <label>Fecha de actividad<select></select></label><div class="solNav" style="display:flex;gap:8px;align-items:center"><button type="button" data-prev>Anterior</button><input type="date" aria-label="Elegir día completo" style="flex:1;min-width:0"><button type="button" data-next>Siguiente</button></div><div class="sol"></div>
  <p>Estimación orientativa solunar, sin garantía científica de captura. El nivel diario resume el pico horario estimado según fase y pasos lunares, amanecer y atardecer. Los factores ambientales se muestran como contexto y no modifican el índice.</p>
  <p class="env"></p><a href="https://open-meteo.com/" target="_blank" rel="noopener">Modelos Open-Meteo</a>`;
   const [place, day] = el.querySelectorAll("select"),
@@ -94,6 +94,12 @@ function actividad(el, sites, sea) {
     note = el.querySelector("small"),
     env = el.querySelector(".env");
   const search = el.querySelector("input");
+  const calendar=el.querySelector("input[type=date]");
+  let selectedDate="";
+  calendar.onchange=()=>{if(calendar.value){selectedDate=calendar.value;render();log();}};
+  function shiftDay(n){const d=new Date((calendar.value||new Date().toISOString().slice(0,10))+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);selectedDate=d.toISOString().slice(0,10);render();log();}
+  el.querySelector("[data-prev]").onclick=()=>shiftDay(-1);
+  el.querySelector("[data-next]").onclick=()=>shiftDay(1);
   let gpsCoords=null;
   function options(keep) {
     const fold = (t) =>
@@ -145,7 +151,10 @@ function actividad(el, sites, sea) {
         minute: "2-digit",
         hourCycle: "h23",
       }).format(t);
-    const base = Date.parse(iso(new Date()) + "T12:00Z");
+    const today=iso(new Date());
+    const chosen=selectedDate||today;
+    const offset=Math.round((Date.parse(chosen)-Date.parse(today))/86400000);
+    const base = Date.parse(today + "T12:00Z")+Math.floor(offset/7)*7*86400000;
     const midnight = (date) => {
       let lo = Date.parse(date) - 43200000,
         hi = lo + 86400000;
@@ -161,7 +170,8 @@ function actividad(el, sites, sea) {
     const week = dates
       .slice(0, 7)
       .map((d, i) => solunar(lat, lon, bounds[i], bounds[i + 1]));
-    const index = +day.value || 0;
+    const index = Math.max(0,dates.indexOf(chosen));
+    calendar.value=dates[index];
     day.replaceChildren(
       ...week.map(
         (w, i) =>
@@ -219,7 +229,7 @@ function actividad(el, sites, sea) {
     clearInterval(timer);
     timer = setInterval(() => {
       if (!el.hidden)
-        iso(Date.now()) !== dates[0] ? render() : draw();
+        !selectedDate && iso(Date.now()) !== dates[0] ? render() : draw();
     }, 60000);
     const fields = [
       ["temperature_2m", "Aire"],
@@ -303,6 +313,8 @@ function actividad(el, sites, sea) {
     log();
   };
   day.onchange = () => {
+    const label=day.selectedOptions[0]?.text.split(" · ")[0];
+    if(label)selectedDate=label.split("/").reverse().join("-");
     render();
     log();
   };
