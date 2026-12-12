@@ -164,7 +164,7 @@
 <style>body>header,body>footer{position:relative;z-index:1}html body>header:has(.modes),html body>footer{background:transparent!important}html[data-sky] #initialSky{display:none}</style>
     <header style="background:transparent!important;background-color:transparent!important;position:relative;z-index:2">
       <h1>FLYSEA</h1>
-      <small>Pesca · GPS · Bitácora | 2.9-rc1</small>
+      <small>Pesca · GPS · Bitácora | 2.9-rc2</small>
       <p id="welcome">Tu próxima aventura comienza aquí</p><button hidden id="google" style="width:auto;background:white;color:#102a36">Continuar con Google</button>
       <p><a href="./perfil.html">Mi perfil</a></p>
       <p><a id="homeLicense" href="./perfil.html" style="display:inline-block;padding:8px 14px;border:1px solid currentColor;border-radius:12px;text-decoration:none">Licencia · Consultando…</a></p><p id="weatherStatus" role="status">Tiempo local pendiente de consulta</p>
@@ -181,6 +181,9 @@
         >
       </p>
     </header>
+<script>
+(()=>{const h=document.querySelector('header');const paint=()=>{const s=document.documentElement.dataset.sky;const night=document.documentElement.dataset.skyNight==='yes';const colors=night?'#101a34,#455b78':s==='rain'||s==='storm'?'#34465d,#8194a7':s==='cloud'||s==='fog'||s==='snow'?'#637b92,#c5d3df':'#347fb7,#b4d9ef';h.style.setProperty('background','radial-gradient(ellipse at 25% 12%,#ffffff66,transparent 40%),linear-gradient(160deg,'+colors+')','important');h.style.setProperty('background-color','transparent','important');h.style.setProperty('background-size','cover','important');};new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-sky','data-sky-night','class']});window.addEventListener('load',paint);setTimeout(paint,1500);paint();})();
+</script>
     <script>
       if ("serviceWorker" in navigator)
         navigator.serviceWorker
