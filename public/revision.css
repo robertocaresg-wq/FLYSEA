@@ -66,3 +66,22 @@ body:not([data-page]) .modes button:last-child{background-image:linear-gradient(
 .weatherDialog::backdrop{background:#0009}
 .weatherDialog button{width:100%}
 #portrait{width:112px;height:112px;display:block;margin:12px auto}#portrait[hidden]{display:none}
+
+/* Ambiente meteorológico exclusivamente en inicio, activado por consulta local. */
+html[data-sky] body{isolation:isolate;background:transparent!important}
+.weatherSky{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:linear-gradient(155deg,#94c8ef,#e8edf0)}
+html[data-sky] body header:has(.modes){background:transparent!important}
+html[data-sky] body :is(header,section,footer){background-color:color-mix(in srgb,var(--fs-surface) 72%,transparent)!important}
+html:is([data-sky=cloud],[data-sky=fog]) .weatherSky{background:linear-gradient(155deg,#8294a5,#d7dce1)}
+html:is([data-sky=rain],[data-sky=storm]) .weatherSky{background:linear-gradient(155deg,#465568,#8593a2)}
+html[data-sky=snow] .weatherSky{background:linear-gradient(155deg,#aebdca,#eef3f6)}
+html[data-sky-night=yes] .weatherSky{background:linear-gradient(155deg,#101827,#29384c)}
+.weatherSky i{position:absolute;inset:-25%;opacity:0}
+html:is([data-sky=cloud],[data-sky=fog],[data-sky=rain],[data-sky=storm]) .weatherSky i:first-child{opacity:.65;background:radial-gradient(ellipse at 20% 30%,#fff9,transparent 35%),radial-gradient(ellipse at 75% 20%,#fff9,transparent 40%);animation:skyDrift 28s ease-in-out infinite alternate}
+html:is([data-sky=rain],[data-sky=storm]) .weatherSky i:nth-child(2){opacity:.35;background:repeating-linear-gradient(110deg,transparent 0 28px,#fff7 29px,transparent 30px 62px);animation:skyRain 2s linear infinite}
+html[data-sky=snow] .weatherSky i:nth-child(2){opacity:.8;background:radial-gradient(circle,#fff 1.5px,transparent 2.5px) 0 0/49px 57px;animation:skySnow 12s linear infinite}
+html[data-sky=clear][data-sky-night=yes] .weatherSky i:first-child{opacity:.6;background:radial-gradient(circle,#fff 1px,transparent 1.5px) 0 0/83px 97px}
+@keyframes skyDrift{to{transform:translateX(12%)}}
+@keyframes skyRain{to{transform:translate(-62px,124px)}}
+@keyframes skySnow{to{transform:translate(49px,114px)}}
+@media(prefers-reduced-motion:reduce){.weatherSky i{animation:none!important}}
