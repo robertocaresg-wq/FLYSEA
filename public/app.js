@@ -1044,9 +1044,10 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
           render();
           return;
         }
+        const gpsRequest=request;
         navigator.geolocation.getCurrentPosition(
           (p) => {
-            if (request) return;
+            if (request!==gpsRequest) return;
             const a = p.coords.latitude,
               b = p.coords.longitude;
             let best = Infinity;
@@ -1062,7 +1063,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
             render();
           },
           () => {
-            if (request) return;
+            if (request!==gpsRequest) return;
             render();
             status.textContent +=
               " · GPS no disponible. Puedes cambiar el sector.";
@@ -1094,15 +1095,15 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
       const heading=document.createElement("div");heading.className="coast";
       heading.innerHTML='<div><small>CONDICIONES DE PESCA</small><h2></h2><span>Agua dulce · ubicación referencial, no indica acceso autorizado</span></div><button type="button">GPS</button>';
       el.querySelector("h2").replaceWith(heading);
-      heading.querySelector("button").onclick=()=>{located=false;request=0;group.open()};
+      heading.querySelector("button").onclick=()=>{search.value='';fill();located=false;group.open()};
       const search=document.createElement("input");search.type="search";search.placeholder="Buscar río, lago o sector";search.setAttribute("aria-label","Buscar lugar de pesca");
       filters.prepend(search);sel.parentElement.firstChild.textContent="Lugares destacados ";
       const fill=()=>{const old=sel.value;const q=search.value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();sel.replaceChildren();sites.forEach((s,i)=>{if(s[0].normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().includes(q))sel.add(new Option(s[0]+(s[3]?" · "+s[3]:""),i))});if([...sel.options].some(o=>o.value===old))sel.value=old;};
-      search.oninput=fill;
+      let searchTimer;search.oninput=()=>{fill();clearTimeout(searchTimer);searchTimer=setTimeout(render,350)};
       fetch("./aguas.json").then(r=>r.json()).then(rows=>{for(const [n,t,a,b] of rows){if(["Río","Estero","Lago","Laguna"].includes(t)&&Number.isFinite(a)&&Number.isFinite(b)&&!sites.some(s=>s[0]===n))sites.push([n,a,b,a< -43.8?"Aysén":""])}fill()}).catch(()=>{});
       fill();
     }
-    date.value = new Intl.DateTimeFormat("en-CA", {
+    date.value = new Intl.DateTimeFormat("sv-SE", {
       timeZone: "America/Santiago",
       year: "numeric",
       month: "2-digit",
@@ -1147,7 +1148,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
           "&longitude=" +
           lon +
           "&hourly=temperature_2m,cloud_cover,wind_speed_10m,surface_pressure,rain,snowfall,weather_code&daily=sunrise,sunset&timezone=America%2FSantiago&forecast_days=7";
-        const r = await fetch(url);
+        const r = await fetch(url,{signal:typeof AbortSignal.timeout==='function'?AbortSignal.timeout(12000):undefined});
         if (!r.ok) throw Error();
         const w = await r.json();
         if (id !== request) return;
@@ -1284,8 +1285,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
             .join("");
       } catch (e) {
         if (id !== request) return;
-        out.textContent =
-          "Datos no disponibles. Intenta nuevamente con conexión a internet.";
+        out.textContent = 'No se pudo consultar el pronóstico de este sector.';const retry=document.createElement('button');retry.textContent='Reintentar';retry.onclick=render;out.append(retry);
       }
     }
     sel.onchange = date.onchange = render;
