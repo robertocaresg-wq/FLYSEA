@@ -30,7 +30,7 @@ if(panel){
  let securityRequest=0;
  async function refreshSecurity(){
  const request=++securityRequest,status=el('securityStatus'),info=el('securityInfo');
- status.textContent='Consultando…';status.style.color='#9ca3af';info.textContent='Consultando ubicación y pronóstico.';
+ status.textContent='Consultando…';status.style.setProperty('color','#9ca3af','important');info.textContent='Consultando ubicación y pronóstico.';
  try{
  const coords=await new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(Error('Ubicación no disponible'));navigator.geolocation.getCurrentPosition(p=>resolve(p.coords),()=>reject(Error('Activa el permiso de ubicación')),{timeout:5000,maximumAge:300000});});
  const url=new URL('https://api.open-meteo.com/v1/forecast');url.search=new URLSearchParams({latitude:coords.latitude,longitude:coords.longitude,hourly:'weather_code,wind_speed_10m,wind_gusts_10m,rain,snowfall,temperature_2m',forecast_hours:'12',timezone:'auto'});
@@ -40,8 +40,8 @@ if(panel){
  if(!h?.time?.length||!fields.every(k=>Array.isArray(h[k])&&h[k].length===h.time.length&&h[k].every(Number.isFinite)))throw Error('Pronóstico incompleto');
  const risks=new Set();for(let i=0;i<h.time.length;i++){if([95,96,99].includes(h.weather_code[i]))risks.add('Posible tormenta eléctrica');if(h.wind_speed_10m[i]>=40||h.wind_gusts_10m[i]>=60)risks.add('Viento fuerte o ráfagas');if(h.rain[i]>=10)risks.add('Lluvia intensa');if(h.snowfall[i]>0)risks.add('Posible nevada');if(h.temperature_2m[i]<=0)risks.add('Posible helada');}
  if(request!==securityRequest)return;
- status.textContent=risks.size?'Precaución meteorológica':'Pronóstico consultado';status.style.color=risks.size?'#ca8a04':'#9ca3af';info.textContent=(risks.size?[...risks].join(' · '):'Sin umbrales preventivos detectados')+' · Open-Meteo · '+new Date().toLocaleString('es-CL')+' · No confirma ausencia de alertas oficiales ni seguridad para pescar.';
- }catch(e){if(request!==securityRequest)return;status.textContent='Información no disponible';status.style.color='#9ca3af';info.textContent=(e.name==='AbortError'?'Tiempo de consulta agotado':e.message)+' · Alertas oficiales no verificadas.';}
+ status.textContent=risks.size?'Precaución meteorológica':'Pronóstico consultado';status.style.setProperty('color',risks.size?'#ca8a04':'#9ca3af','important');info.textContent=(risks.size?[...risks].join(' · '):'Sin umbrales preventivos detectados')+' · Open-Meteo · '+new Date().toLocaleString('es-CL')+' · No confirma ausencia de alertas oficiales ni seguridad para pescar.';
+ }catch(e){if(request!==securityRequest)return;status.textContent='Información no disponible';status.style.setProperty('color','#9ca3af','important');info.textContent=(e.name==='AbortError'?'Tiempo de consulta agotado':e.message)+' · Alertas oficiales no verificadas.';}
  }
  el('securityRefresh').onclick=refreshSecurity;refreshSecurity();addEventListener('pageshow',e=>{if(e.persisted)refreshSecurity();});
 
@@ -56,6 +56,7 @@ if(panel){
     const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(new Date());
     const {status,officialPortal}=licenseStatus({today,start:localStorage.getItem(Account.prefix+'start'),expiry:localStorage.getItem(dateKey)});
     el('validity').textContent=exempt(today)?'Exento por edad · declarado':status[0].toUpperCase()+status.slice(1);
+    el('validity').style.setProperty('color',exempt(today)||status==='vigente'?'#16a34a':status==='vencida'?'#dc2626':status==='próxima a vencer'?'#ca8a04':'#9ca3af','important');
     el('portal').href=officialPortal;
   }
   expiry.onchange=()=>{Account.guard();if(expiry.validity.valid)localStorage.setItem(dateKey,expiry.value);refresh()};
