@@ -27,3 +27,13 @@ html.light body:not(.marine-open) header a{color:#174759}
 html.light body:not(.marine-open) .sol header{background:#123846;color:#fff}
 html.light body:not(.marine-open) .sol :is(small,label,p){color:inherit}
 #panel details:focus-within{outline:2px solid #4ea799}
+
+/* Refinamiento visual incremental */
+body:not([data-page]) header .modes{gap:12px;margin:18px auto;max-width:660px}
+body:not([data-page]) header .modes button{margin:0;min-width:0;min-height:clamp(180px,32svh,320px);padding:18px 10px;border-radius:20px;border:1px solid #ffffff35;font-size:clamp(15px,4vw,19px);line-height:1.25;box-shadow:0 6px 18px #0002;text-wrap:balance}
+body:not([data-page]) header h1{letter-spacing:.16em}
+#panel details{margin-bottom:10px}
+#panel summary{min-height:44px;align-content:center}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #56b9ae;outline-offset:3px}
+.thumb{height:clamp(160px,28vw,240px);object-position:center}
+@media(max-width:380px){body:not([data-page]) header .modes{gap:8px}body:not([data-page]) header .modes button{padding:14px 7px}}
