@@ -122,3 +122,12 @@ if(el('weatherStatus')){
  }catch{unavailable()}
  },unavailable,{timeout:10000,maximumAge:300000});
 }
+
+if(el('homeLicense')){
+ const updateLicense=()=>{
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(new Date());
+ const {status}=licenseStatus({today,expiry:localStorage.getItem(Account.prefix+'expiry')});
+ el('homeLicense').textContent='Licencia · '+status[0].toUpperCase()+status.slice(1);
+ el('homeLicense').title='Estado según fecha registrada, sin verificación oficial. Toca para gestionar en Mi perfil.';
+ };updateLicense();addEventListener('pageshow',updateLicense);setInterval(updateLicense,60000);
+}
