@@ -19,7 +19,12 @@ export function extractLicenseDates(text){
  const t=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').toLowerCase();
  const date='(\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}|\\d{4}-\\d{2}-\\d{2})';
  const read=label=>{const matches=[...t.matchAll(new RegExp('(?:'+label+')\\s*[:–-]?\\s*'+date,'g'))].map(m=>{const a=m[1].split(/[./-]/);return a[0].length===4?a.join('-'):[a[2],a[1].padStart(2,'0'),a[0].padStart(2,'0')].join('-')}).filter(validDate);const u=[...new Set(matches)];return u.length===1?u[0]:null};
- const start=read('fecha de inicio(?: de vigencia)?|inicio de vigencia|vigente desde|valida desde|vigencia desde|fecha de emision');
+ const ranges=[...t.matchAll(new RegExp('vigencia\\s*[:]?\\s*'+date+'\\s*(?:hasta|al|a)\\s*'+date,'g'))];
+ const iso=s=>{const a=s.split(/[./-]/);return a[0].length===4?a.join('-'):[a[2],a[1].padStart(2,'0'),a[0].padStart(2,'0')].join('-')};
+ const pairs=[...new Set(ranges.map(m=>iso(m[1])+'|'+iso(m[2])))];
+ if(pairs.length===1){const [start,expiry]=pairs[0].split('|');if(validDate(start)&&validDate(expiry)&&start<=expiry)return {start,expiry};}
+ if(pairs.length>1)return {start:null,expiry:null};
+ const start=read('fecha de inicio(?: de vigencia)?|inicio de vigencia|vigente desde|valida desde|vigencia desde');
  const expiry=read('fecha de vencimiento|fecha de termino(?: de vigencia)?|fecha de expiracion|vigente hasta|valida hasta|vigencia hasta|vencimiento');
  return {start,expiry};
 }
