@@ -950,7 +950,20 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
         ["Punta Arenas", -53.16, -70.91, "Magallanes"],
       ]
     : [
-        ["Lago Maihue", -40.25, -72.35],
+        ["Lago Maihue", -40.25, -72.35, "Los Ríos"],
+        ["Río Calcurrupe", -40.22, -72.36, "Los Ríos"],
+        ["Lago Riñihue", -39.85, -72.35, "Los Ríos"],
+        ["Lago Panguipulli", -39.72, -72.20, "Los Ríos"],
+        ["Lago Neltume", -39.81, -71.94, "Los Ríos"],
+        ["Lago Pirihueico", -40.00, -71.72, "Los Ríos"],
+        ["Lago Puyehue", -40.68, -72.42, "Los Lagos"],
+        ["Lago Rupanco", -40.83, -72.45, "Los Lagos"],
+        ["Río Petrohué", -41.18, -72.43, "Los Lagos"],
+        ["Lago Llanquihue", -41.13, -72.80, "Los Lagos"],
+        ["Río Futaleufú", -43.20, -71.85, "Los Lagos"],
+        ["Lago Villarrica", -39.27, -72.12, "La Araucanía"],
+        ["Río Trancura", -39.36, -71.87, "La Araucanía"],
+        ["Río Simpson", -45.60, -72.20, "Aysén"],
         ["Río San Pedro", -39.83, -72.55],
         ["Lago Ranco", -40.25, -72.4],
       ];
@@ -1023,6 +1036,18 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     const warning=document.createElement("div");
     el.insertBefore(warning,out);
     sites.forEach((s, i) => sel.add(new Option(s[0], i)));
+    if(local&&!sea){
+      const heading=document.createElement("div");heading.className="coast";
+      heading.innerHTML='<div><small>CONDICIONES DE PESCA</small><h2></h2><span>Agua dulce · referencia meteorológica</span></div><button type="button">GPS</button>';
+      el.querySelector("h2").replaceWith(heading);
+      heading.querySelector("button").onclick=()=>{located=false;request=0;group.open()};
+      const search=document.createElement("input");search.type="search";search.placeholder="Buscar río, lago o sector";search.setAttribute("aria-label","Buscar lugar de pesca");
+      filters.prepend(search);sel.parentElement.firstChild.textContent="Lugares destacados ";
+      const fill=()=>{const old=sel.value;const q=search.value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();sel.replaceChildren();sites.forEach((s,i)=>{if(s[0].normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().includes(q))sel.add(new Option(s[0]+(s[3]?" · "+s[3]:""),i))});if([...sel.options].some(o=>o.value===old))sel.value=old;};
+      search.oninput=fill;
+      fetch("./aguas.json").then(r=>r.json()).then(rows=>{for(const [n,t,a,b] of rows){if(["Río","Estero","Lago","Laguna"].includes(t)&&Number.isFinite(a)&&Number.isFinite(b)&&!sites.some(s=>s[0]===n))sites.push([n,a,b,a< -43.8?"Aysén":""])}fill()}).catch(()=>{});
+      fill();
+    }
     date.value = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Santiago",
       year: "numeric",
@@ -1036,7 +1061,9 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     let request = 0;
     async function render() {
       const id = ++request;
+      if(sel.selectedIndex<0){out.textContent="No se encontraron lugares. Cambia la búsqueda.";return;}
       const [, lat, lon] = sites[+sel.value];
+      if(local&&!sea)el.querySelector(".coast h2").textContent=sites[+sel.value][0];
       const day = date.value;
       if (day && date.validity.valid)
         try {
