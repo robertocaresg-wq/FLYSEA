@@ -738,8 +738,10 @@ function regPlaces(){
         ["Lago Ranco", -40.25, -72.4],
       ];
  const local=new Set(["Curiñanco","Calfuco","Mehuín","Niebla"]);
+ const extra={"Los Ríos":{"Mar":["Los Molinos","San Ignacio","Pilolcura","Chaihuín","Huiro","Colún","Mississippi","Pichicuyín","Bonifacio"],"Agua dulce":["Lago Panguipulli","Lago Neltume","Lago Pirihueico","Lago Pullinque","Lago Huishue","Lago Gris","Lago Ranco","Río San Pedro","Río Leufucade","Río Cruces","Río Futa","Río Collileufu","Río Iñaque","Río Quinchilca","Río Nilahue","Río Caunahue","Río Huahum"],"Estuario":["Estuario río Valdivia","Desembocadura río Chaihuín","Desembocadura río Lingue","Desembocadura río Colún"]},"Los Lagos":{"Mar":["Maullín","Carelmapu","Pucatrihue","Tril Tril","Estaquilla","Caleta Cóndor","Cucao","Dalcahue","Chonchi","Calbuco"],"Agua dulce":["Lago Llanquihue","Lago Puyehue","Lago Rupanco","Lago Chapo","Lago Tagua Tagua","Río Petrohué","Río Pescado","Río Chamiza","Río Futaleufú","Río Yelcho"],"Estuario":["Estuario de Reloncaví","Desembocadura río Maullín"]},"La Araucanía":{"Mar":["Moncul","Budi","Nehuentúe","Toltén"],"Agua dulce":["Lago Villarrica","Lago Caburgua","Lago Huilipilún","Lago Icalma","Lago Galletué","Río Toltén","Río Trancura","Río Liucura"],"Estuario":["Desembocadura río Imperial","Desembocadura río Toltén"]},"Aysén":{"Agua dulce":["Río Simpson","Río Mañihuales","Río Aysén","Río Cochrane","Lago Cochrane","Lago Elizalde","Lago Atravesado"],"Mar":["Puerto Cisnes","Melinka","Puerto Aguirre"],"Estuario":["Fiordo Aysén"]}};
  const names=sites.filter(s=>(s[3]||(local.has(s[0])?"Los Ríos":""))===region).map(s=>s[0]);
- if(water==="Estuario"&&region==="Los Ríos")names.push("Estuario río Valdivia","Desembocadura río Lingue");
+ if(water==="Estuario")names.length=0;
+ names.push(...(extra[region]?.[water]||[]));
  $("regSector").replaceChildren(new Option("Selecciona un sector",""),...Array.from(new Set(names)).sort((a,b)=>a.localeCompare(b,"es")).map(n=>new Option(n,n)),new Option("Otro sector (no catalogado)","__other"));
  $("regSector").value=names.includes(previous)?previous:"";
 }
