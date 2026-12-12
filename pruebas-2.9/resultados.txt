@@ -23,3 +23,22 @@ GPS denegado, datos parciales, reintento y selección manual OK
 mar 320 captura, norma, privacidad, original y restauración OK
 mosca 390 captura, norma, privacidad, original y restauración OK
 /tmp/fwmobile
+320 568 sea OK
+320 568 fly OK
+390 844 sea OK
+390 844 fly OK
+844 390 sea OK
+844 390 fly OK
+1280 800 sea OK
+1280 800 fly OK
+GPS denegado, datos parciales, reintento y selección manual OK
+test_sync.js
+Importación, sesión, fotos y sincronización simulada OK
+test_rules.js
+12 comprobaciones normativas OK
+test_tides.js
+Cambio de día, cuenta regresiva, mínimos, mesetas y datos ausentes OK
+test_29.mjs
+Licencias, fuentes, caducidad y riesgos OK
+test_drive.mjs
+Drive simulado: carpeta privada, reutilización y correo ajeno OK
