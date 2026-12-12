@@ -84,9 +84,9 @@ function actividad(el, sites, sea) {
  .sol button{width:auto;padding:9px;margin:0}
  .sol svg{width:100%;display:block;max-height:60vh}
  .sol p{color:inherit}\n .sol{background:var(--fs-bg,#101010)!important;color:var(--fs-fg,#fff)!important;padding:14px;border:1px solid var(--fs-border,#444)}\n .sol strong{color:inherit!important}.sol h3{font-size:21px;margin:22px 0 12px}.solDate{font-size:13px}.solState,.solPeriod{padding:15px 0;border-block:1px solid var(--fs-border,#444);text-align:center}.solMetrics{display:flex;justify-content:space-around;align-items:center;gap:8px;text-align:center}.solMetrics b{font-size:clamp(16px,5vw,25px);font-variant-numeric:tabular-nums}.sol small{display:block;color:var(--fs-muted,#aaa)}.sol .fishGroup{display:flex;justify-content:center;align-items:center;gap:3px}.sol svg.fishMark{width:30px;height:22px;display:inline-block}.solLegend{display:grid;grid-template-columns:110px 1fr;align-items:center;padding:9px 0}.sol details{margin-top:18px;padding:12px}.sol .solChart{margin:12px 0}
- .solLocation,.solWeekly,.solContext{margin:10px 0;padding:10px 0;border-bottom:1px solid var(--fs-border,#444)} .solLocation summary,.solWeekly summary,.solContext summary{cursor:pointer;font-size:14px} .solNav button{width:auto!important;padding:9px!important;margin:0!important} .sol h3{font-size:17px;margin:16px 0 8px}.solState{padding:10px 0}.solChart{max-height:230px}.solNav input{margin:0!important} </style><h2>Actividad de los peces</h2>
- <label>Lugar<select></select></label><details class="solLocation"><summary>Cambiar ubicación o buscar sector</summary><label>Buscar sector<input type="search" placeholder="Nombre del lugar"></label><button type="button">Usar GPS</button></details><small></small>
- <label hidden>Fecha de actividad<select></select></label><div class="solNav" style="display:flex;gap:8px;align-items:center"><button type="button" data-prev>Anterior</button><input type="date" aria-label="Elegir día completo" style="flex:1;min-width:0"><button type="button" data-next>Siguiente</button></div><div class="sol"></div>
+ .solLocation,.solWeekly,.solContext{margin:10px 0;padding:10px 0;border-bottom:1px solid var(--fs-border,#444)} .solLocation summary,.solWeekly summary,.solContext summary{cursor:pointer;font-size:14px} .solNav button{width:auto!important;padding:9px!important;margin:0!important} .sol h3{font-size:17px;margin:16px 0 8px}.solState{padding:10px 0}.solChart{max-height:230px}.solNav input{margin:0!important} .activity-open .sol{padding:10px!important;margin:8px 0!important}.activity-open .sol header{min-height:0!important;height:auto!important;padding:0!important;margin:0!important;background:none!important;position:static!important}.activity-open .sol header strong{font-size:15px!important}.activity-open .sol header button{font-size:12px!important;padding:6px!important}.activity-open .solPlace{margin:4px 0!important}.activity-open .solLocation{margin:3px 0!important;padding:4px 0!important}.activity-open .solNav button{font-size:24px!important;min-width:38px!important}.activity-open .solDate{margin:5px 0!important}.activity-open .sol h3{margin:10px 0 5px!important}.activity-open .solState{padding:7px 0!important} </style><h2 style="font-size:21px;margin:8px 0 12px">Actividad de los peces</h2>
+ <label class="solPlace"><select aria-label="Lugar de pesca"></select></label><details class="solLocation"><summary>Buscar otro lugar · GPS</summary><label>Buscar sector<input type="search" placeholder="Nombre del lugar"></label><button type="button">Usar GPS</button></details><small></small>
+ <label hidden>Fecha de actividad<select></select></label><div class="solNav" style="display:flex;gap:8px;align-items:center"><button type="button" data-prev aria-label="Día anterior">‹</button><input type="date" aria-label="Elegir día completo" style="flex:1;min-width:0"><button type="button" data-next aria-label="Día siguiente">›</button></div><div class="sol"></div>
  <details class="solContext"><summary>Información ambiental y metodología</summary><p>Estimación orientativa solunar, sin garantía científica de captura. El nivel diario resume el pico horario estimado según fase y pasos lunares, amanecer y atardecer. Los factores ambientales se muestran como contexto y no modifican el índice.</p>
  <p class="env"></p><a href="https://open-meteo.com/" target="_blank" rel="noopener">Modelos Open-Meteo</a></details>`;
   const [place, day] = el.querySelectorAll("select"),
@@ -204,7 +204,7 @@ function actividad(el, sites, sea) {
       const eventName=e=>e.name==='Salida'?'Salida de la luna':e.name==='Puesta'?'Puesta de la luna':e.name;
       const x=t=>32+320*(t-start)/(end-start);
       const rise=sun.find(e=>e.name==='Amanecer'),set=sun.find(e=>e.name==='Atardecer');
-      box.innerHTML = `<header><strong>Actividad de los peces</strong><button>${box.classList.contains("full")?"Cerrar":"Ampliar"}</button></header>
+      box.innerHTML = `<header><strong>Resumen diario</strong><button>${box.classList.contains("full")?"Cerrar":"Ampliar"}</button></header>
       <p class="solDate">${name.replaceAll("&","&amp;").replaceAll("<","&lt;")} · ${new Intl.DateTimeFormat('es-CL',{dateStyle:'full',timeZone:zone}).format(start)}</p>
       <h3>${current?'Estado actual':'Previsión del día'}</h3>
       <div class="solState">${focus?`<small>${active?'En curso':'Siguiente período'} · ${focus.r===1?'Mayor':'Menor'}</small><div class="solMetrics"><div><b>${fmt(focus.a)}</b><small>Inicio</small></div><div class="fishGroup">${fish(focus.r===1?2:1)}</div><div><b>${fmt(focus.b)}</b><small>Fin</small></div></div><p>${eventName(focus)} · ${duration((active?focus.b:focus.a)-now)} ${active?'para finalizar':'para comenzar'}</p>`:'<p>Consulta los períodos del día en el detalle inferior.</p>'}</div>
@@ -357,7 +357,7 @@ function actividad(el, sites, sea) {
         search.value = "";
         options(distances.indexOf(Math.min(...distances)));
         note.textContent =
-          "Sector del catálogo más cercano · aprox. " +
+          "GPS · lugar más cercano · " +
           Math.round(Math.min(...distances)) +
           " km";
         render();
