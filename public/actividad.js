@@ -172,6 +172,11 @@ function actividad(el, sites, sea) {
       ),
     );
     day.value = index;
+    let overview=el.querySelector(".solWeek");
+    if(!overview){overview=document.createElement("div");overview.className="solWeek";overview.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:12px 0";box.before(overview);}
+    overview.replaceChildren();
+    week.forEach((w,i)=>{const b=document.createElement("button");b.type="button";b.style.cssText="padding:10px 5px;margin:0;min-width:0;border:1px solid currentColor;"+(i===index?"outline:2px solid #55a99b;":"");const d=document.createElement("small");d.textContent=new Intl.DateTimeFormat("es-CL",{weekday:"short",day:"numeric",month:"numeric",timeZone:zone}).format(bounds[i]+43200000);const level=document.createElement("strong");level.textContent=labels[w.level];level.style.display="block";b.append(d,level);b.setAttribute("aria-pressed",String(i===index));b.onclick=()=>{day.value=i;day.onchange();};overview.append(b);});
+
     const start = bounds[index],
       end = bounds[index + 1],
       { sun, events, bars, level } = week[index];
