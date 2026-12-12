@@ -56,3 +56,13 @@ html:is(.light,.dark) :is(.marine,.forecast,.sol,.risk) svg{filter:grayscale(1)}
 html:is(.light,.dark) img{filter:none!important}
 html:is(.light,.dark) :is(nav button,.modes button){background-blend-mode:normal!important}
 html:is(.light,.dark) .risk{border-left-color:#d99a32!important}
+
+body:not([data-page]) header:has(.modes){padding:16px 12px;background:var(--fs-bg)!important}
+body:not([data-page]) header .modes button{min-height:clamp(260px,58svh,580px)}
+body:not([data-page]) .modes button:first-child{background-image:linear-gradient(transparent 55%,#000b),url('./mar.jpg')}
+body:not([data-page]) .modes button:last-child{background-image:linear-gradient(transparent 55%,#000b),url('./mosca.jpg')}
+#weatherStatus{font-size:12px;margin:4px 0}
+.weatherDialog{width:min(90vw,440px);border:1px solid #b66c21;border-radius:18px;padding:22px;background:var(--fs-bg);color:var(--fs-fg)}
+.weatherDialog::backdrop{background:#0009}
+.weatherDialog button{width:100%}
+#portrait{width:112px;height:112px;display:block;margin:12px auto}#portrait[hidden]{display:none}
