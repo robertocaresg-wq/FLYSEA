@@ -96,3 +96,15 @@ html[data-sky] .weatherSky{box-shadow:inset 0 0 0 100vmax #0003}
 html[data-sky] body>header{background:transparent!important;background-color:transparent!important}
 html[data-sky] body>header:has(.modes){background:transparent!important;background-color:transparent!important}
 html[data-sky] body>header #weatherStatus{background:#0005;border-radius:10px;padding:8px}
+
+/* Inicio: cielo atmosférico con capas volumétricas. */
+html[data-sky] body>.weatherSky{position:fixed;inset:0;z-index:0;background:linear-gradient(170deg,#2469a5 0%,#79b5dc 48%,#d6e7ee 100%);box-shadow:none}
+html[data-sky] body>header,html[data-sky] body>footer{z-index:1;background:transparent!important}
+html[data-sky=clear] .weatherSky:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 76% 14%,#fff 0%,#fff7cf 2%,#ffe6a477 7%,transparent 24%)}
+html:is([data-sky=cloud],[data-sky=fog],[data-sky=rain],[data-sky=storm],[data-sky=snow]) body>.weatherSky{background:linear-gradient(165deg,#384b65,#8297ac 50%,#c3cbd1)}
+html[data-sky-night=yes] body>.weatherSky{background:linear-gradient(160deg,#080e22,#243b60 65%,#526783)}
+html[data-sky-night=yes] .weatherSky:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 77% 13%,#f5f3e5 0 3%,#b7c9e333 4%,transparent 13%)}
+html:is([data-sky=cloud],[data-sky=fog],[data-sky=rain],[data-sky=storm],[data-sky=snow]) .weatherSky i:first-child{inset:-10% -45% 20%;opacity:.9;filter:blur(13px);background:radial-gradient(ellipse at 12% 30%,#eef2f5 0 7%,#b7c2ce 12%,transparent 23%),radial-gradient(ellipse at 28% 24%,#f4f6f8 0 8%,#aab7c4 17%,transparent 28%),radial-gradient(ellipse at 47% 39%,#d9e0e7 0 12%,#8796a7 23%,transparent 35%),radial-gradient(ellipse at 65% 19%,#e5ebef 0 9%,#9cabb9 18%,transparent 29%),radial-gradient(ellipse at 85% 43%,#e3e9ef 0 10%,#8393a5 22%,transparent 34%);animation:skyDrift 32s ease-in-out infinite alternate}
+html:is([data-sky=rain],[data-sky=storm]) .weatherSky i:nth-child(2){opacity:.65;background:repeating-linear-gradient(110deg,transparent 0 18px,#dceeff88 19px,transparent 20px 42px);mask-image:repeating-linear-gradient(0deg,transparent 0 40px,#000 45px 75px,transparent 80px);animation:skyRain .8s linear infinite}
+html[data-sky=storm] body>.weatherSky{background:linear-gradient(160deg,#192334,#53647a)}
+html[data-sky] body>header :is(h1,p,small,a){text-shadow:0 2px 6px #000b}
