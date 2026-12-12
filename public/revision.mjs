@@ -14,7 +14,7 @@ theme(preference());
 system.onchange=()=>theme(preference());
 const panel=el('panel');
 if(panel){
- const home=!!el('welcome');
+ const home=!!el('user');
  panel.innerHTML=(home?'<details><summary>Licencia · <strong id="validity">Consultando…</strong></summary><small>Según la fecha registrada · Sin verificación oficial. Aviso desde 30 días antes.</small><label>Vencimiento<input type="date" id="expiry"></label><label>Adjuntar PDF local (hasta 8 MB)<input type="file" id="pdf" accept="application/pdf"></label><a id="documentLink" hidden>Descargar licencia</a><div id="fileMsg" role="status"></div><a id="portal">Servicios SERNAPESCA ↗</a></details>':'')+
  '<details><summary>Seguridad · <strong>Avisos sin verificar</strong></summary>Consulta vientos, tormentas, lluvia, nieve y heladas en DMC, emergencias en SENAPRED, crecidas en DGA y oleaje o cierres en DIRECTEMAR. Sin actualización oficial disponible. <div id="sources"></div><small>Vedas y temporadas · verifica la resolución del sector antes de pescar.</small><div id="laws"></div></details>';
  function link(id,label,url){
@@ -40,7 +40,7 @@ if(panel){
   el('appearance').onchange=e=>{localStorage.setItem(key,e.target.value);theme(e.target.value)};
   if(!Account.uid){
    panel.insertAdjacentHTML('beforeend','<details><summary>Mi perfil · '+(Account.client?'Ingresar por correo':'Solo en este navegador')+'</summary><form id="access"><input id="nickname" placeholder="Nombre" required maxlength="60">'+(Account.client?'<input type="email" id="mail" placeholder="Correo" required>':'Dispositivo compartido: cualquier persona con este navegador puede ver tus datos locales. Volver a abrir conservará la información.')+'<button>'+(Account.client?'Enviar enlace de acceso':'Guardar nombre')+'</button></form><span id="response"></span></details>');
-   const greet=name=>{if(name)el('welcome').textContent='¡Hola, '+name+'! ¿Dónde pescamos hoy?'};
+   const greet=name=>{if(name)el('user').textContent='¡Hola, '+name+'! ¿Dónde pescamos hoy?'};
    if(!Account.client)greet(localStorage.getItem('flysea-nickname'));
    el('access').onsubmit=async e=>{
     e.preventDefault();const name=el('nickname').value.trim();if(!name)return;
@@ -62,12 +62,12 @@ function files(){
  req.onerror=fail;
  req.onsuccess=()=>{
   const store=()=>req.result.transaction('docs','readwrite').objectStore('docs');
-  for(const type of ['pdf','avatar']){
-   if(type==='avatar'){
-    el('panel').insertAdjacentHTML('beforeend','<details><summary>Foto de perfil local</summary><input id="avatar" type="file" accept="image/jpeg,image/png,image/webp"></details>');
-    el('welcome').insertAdjacentHTML('beforebegin','<img hidden id="portrait" width="64" height="64" style="border-radius:50%;object-fit:cover" alt="Mi perfil">');
+  for(const type of ['pdf','localAvatar']){
+   if(type==='localAvatar'){
+    el('panel').insertAdjacentHTML('beforeend','<details><summary>Foto de perfil local</summary><input id="localAvatar" type="file" accept="image/jpeg,image/png,image/webp"></details>');
+    el('user').insertAdjacentHTML('beforebegin','<img hidden id="portrait" width="64" height="64" style="border-radius:50%;object-fit:cover" alt="Mi perfil">');
    }
-   const id=Account.prefix+type, target=el(type==='pdf'?'documentLink':'portrait');
+   const id=Account.prefix+(type==='localAvatar'?'avatar':type), target=el(type==='pdf'?'documentLink':'portrait');
    function show(file){
     if(!file)return;
     const url=URL.createObjectURL(file.bytes instanceof ArrayBuffer?new Blob([file.bytes],{type:file.type}):file);
@@ -104,4 +104,21 @@ if(navigator.serviceWorker){
       }
     },{once:true});
   }
+}
+
+// Consulta preventiva al inicio, solo con permiso de ubicación.
+if(el('weatherStatus')){
+ const status=el('weatherStatus');
+ status.textContent='Consultando tiempo local…';
+ const unavailable=()=>{status.textContent='Tiempo local sin verificar';};
+ if(!navigator.geolocation)unavailable();else navigator.geolocation.getCurrentPosition(async ({coords})=>{
+ try{
+ const url=new URL('https://api.open-meteo.com/v1/forecast');
+ url.search=new URLSearchParams({latitude:coords.latitude,longitude:coords.longitude,hourly:'weather_code,wind_speed_10m,wind_gusts_10m,rain,snowfall,temperature_2m',forecast_hours:'12',timezone:'auto'});
+ const response=await fetch(url,{signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error();const {hourly:h}=await response.json();if(!h?.time?.length)throw Error();
+ const risks=new Set();for(let i=0;i<h.time.length;i++){if([95,96,99].includes(h.weather_code[i]))risks.add('Posible tormenta eléctrica');if(h.wind_speed_10m[i]>=40||h.wind_gusts_10m[i]>=60)risks.add('Viento fuerte o ráfagas');if(h.rain[i]>=10)risks.add('Lluvia intensa');if(h.snowfall[i]>0)risks.add('Posible nevada');if(h.temperature_2m[i]<=0)risks.add('Posible helada');}
+ status.textContent=risks.size?'Aviso preventivo meteorológico':'Pronóstico consultado · sin umbrales detectados';
+ if(risks.size){const d=document.createElement('dialog');d.className='weatherDialog';d.innerHTML='<h2>Aviso meteorológico</h2><p id="weatherRisks"></p><p>Estimación preventiva para las próximas 12 horas. Fuente: Open-Meteo. No es una alerta oficial. Verifica DMC y SENAPRED antes de salir.</p><p><a href="https://www.meteochile.gob.cl/" target="_blank" rel="noopener">DMC</a> · <a href="https://senapred.cl/" target="_blank" rel="noopener">SENAPRED</a></p><form method="dialog"><button>Entendido</button></form>';d.querySelector('#weatherRisks').textContent=[...risks].join(' · ');document.body.append(d);d.showModal();}
+ }catch{unavailable()}
+ },unavailable,{timeout:10000,maximumAge:300000});
 }
