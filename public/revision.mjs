@@ -1,4 +1,4 @@
-import {licenseStatus} from './licencias.mjs';
+import {licenseStatus,extractLicenseDates} from './licencias.mjs';
 import {sources,forecastRisk} from './alertas.mjs';
 const el=id=>document.getElementById(id);
 const key=Account.prefix+'appearance', system=matchMedia('(prefers-color-scheme: dark)');
@@ -15,7 +15,7 @@ system.onchange=()=>theme(preference());
 const panel=el('panel');
 if(panel){
  const home=!!el('user');
- panel.innerHTML=(home?'<details><summary>Licencia · <strong id="validity">Consultando…</strong></summary><small>Según la fecha registrada · Sin verificación oficial. Aviso desde 30 días antes.</small><label>Vencimiento<input type="date" id="expiry"></label><label>Adjuntar PDF local (hasta 8 MB)<input type="file" id="pdf" accept="application/pdf"></label><a id="documentLink" hidden>Descargar licencia</a><div id="fileMsg" role="status"></div><a id="portal">Servicios SERNAPESCA ↗</a></details>':'')+
+ panel.innerHTML=(home?'<details><summary>Licencia · <strong id="validity">Consultando…</strong></summary><small>Según la fecha registrada · Sin verificación oficial. Aviso desde 30 días antes.</small><label>Inicio de vigencia<input type="date" id="licenseStart"></label><label>Vencimiento<input type="date" id="expiry"></label><label>Adjuntar PDF local (hasta 8 MB)<input type="file" id="pdf" accept="application/pdf"></label><a id="documentLink" hidden>Descargar licencia</a><div id="fileMsg" role="status"></div><a id="portal">Servicios SERNAPESCA ↗</a></details>':'')+
  '<details><summary>Seguridad · <strong>Avisos sin verificar</strong></summary>Consulta vientos, tormentas, lluvia, nieve y heladas en DMC, emergencias en SENAPRED, crecidas en DGA y oleaje o cierres en DIRECTEMAR. Sin actualización oficial disponible. <div id="sources"></div><small>Vedas y temporadas · verifica la resolución del sector antes de pescar.</small><div id="laws"></div></details>';
  function link(id,label,url){
    const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label+' ↗';el(id).append(a);
@@ -27,9 +27,10 @@ if(panel){
  if(home){
   const expiry=el('expiry'), dateKey=Account.prefix+'expiry';
   expiry.value=localStorage.getItem(dateKey)||'';
+  const start=el('licenseStart');start.value=localStorage.getItem(Account.prefix+'start')||'';start.onchange=()=>{Account.guard();localStorage.setItem(Account.prefix+'start',start.value);refresh()};
   function refresh(){
     const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(new Date());
-    const {status,officialPortal}=licenseStatus({today,expiry:localStorage.getItem(dateKey)});
+    const {status,officialPortal}=licenseStatus({today,start:localStorage.getItem(Account.prefix+'start'),expiry:localStorage.getItem(dateKey)});
     el('validity').textContent=status[0].toUpperCase()+status.slice(1);
     el('portal').href=officialPortal;
   }
@@ -74,12 +75,12 @@ function files(){
     if(type==='pdf'){target.href=url;target.download='licencia.pdf'}else target.src=url;
     target.hidden=false;
    }
-   const read=store().get(id);read.onsuccess=()=>show(read.result);
+   const read=store().get(id);read.onsuccess=()=>{show(read.result);if(type==='pdf'&&read.result&&!localStorage.getItem(Account.prefix+'start'))recognizeLicense(read.result.bytes)};
    el(type).onchange=async e=>{
     const file=e.target.files[0];if(!file)return;
     if(file.size>8388608||!(type==='pdf'?await file.slice(0,5).text()==='%PDF-':/^image\/(jpeg|png|webp)$/.test(file.type)))return alert('Formato incorrecto o archivo mayor de 8 MB.');
     const bytes=await file.arrayBuffer();Account.guard();const write=store().put({bytes,type:file.type},id);
-    write.transaction.oncomplete=()=>show(file);write.transaction.onabort=fail;
+    write.transaction.oncomplete=()=>{show(file);if(type==='pdf')recognizeLicense(bytes)};write.transaction.onabort=fail;
    };
   }
  };
@@ -129,8 +130,21 @@ if(el('weatherStatus')){
 if(el('homeLicense')){
  const updateLicense=()=>{
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(new Date());
- const {status}=licenseStatus({today,expiry:localStorage.getItem(Account.prefix+'expiry')});
+ const {status}=licenseStatus({today,start:localStorage.getItem(Account.prefix+'start'),expiry:localStorage.getItem(Account.prefix+'expiry')});
  el('homeLicense').textContent='Licencia · '+status[0].toUpperCase()+status.slice(1);
  el('homeLicense').title='Estado según fecha registrada, sin verificación oficial. Toca para gestionar en Mi perfil.';
  };updateLicense();addEventListener('pageshow',updateLicense);setInterval(updateLicense,60000);
+}
+
+async function recognizeLicense(bytes){
+ const msg=el('fileMsg');msg.textContent='Leyendo fechas del PDF…';
+ try{
+ const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
+ pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+ const pdf=await pdfjs.getDocument({data:new Uint8Array(bytes.slice(0)),isEvalSupported:false}).promise;
+ let text='';for(let i=1;i<=Math.min(pdf.numPages,20);i++){const page=await pdf.getPage(i);text+=' '+(await page.getTextContent()).items.map(x=>x.str||'').join(' ')}await pdf.destroy();
+ const dates=extractLicenseDates(text);if(!dates.start||!dates.expiry||dates.start>dates.expiry)throw Error('dates');
+ msg.textContent='Fechas detectadas: '+dates.start+' a '+dates.expiry+'. Confirma que coincidan con el documento.';
+ const button=document.createElement('button');button.type='button';button.textContent='Confirmar fechas';msg.append(button);button.onclick=()=>{Account.guard();el('licenseStart').value=dates.start;el('expiry').value=dates.expiry;el('licenseStart').onchange();el('expiry').onchange();msg.textContent='Fechas guardadas. Sin verificación oficial.'};
+ }catch{msg.textContent='No fue posible reconocer ambas fechas. Revisa el PDF e ingrésalas manualmente.'}
 }
