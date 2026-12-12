@@ -95,6 +95,7 @@ function actividad(el, sites, sea) {
     env = el.querySelector(".env");
   const search = el.querySelector("input");
   const calendar=el.querySelector("input[type=date]");
+  const nav=el.querySelector(".solNav");
   let selectedDate="";
   calendar.onchange=()=>{if(calendar.value){selectedDate=calendar.value;render();log();}};
   function shiftDay(n){const d=new Date((calendar.value||new Date().toISOString().slice(0,10))+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);selectedDate=d.toISOString().slice(0,10);render();log();}
@@ -206,9 +207,6 @@ function actividad(el, sites, sea) {
       const rise=sun.find(e=>e.name==='Amanecer'),set=sun.find(e=>e.name==='Atardecer');
       box.innerHTML = `<header><strong>Resumen diario</strong><button>${box.classList.contains("full")?"Cerrar":"Ampliar"}</button></header>
       <p class="solDate">${name.replaceAll("&","&amp;").replaceAll("<","&lt;")} · ${new Intl.DateTimeFormat('es-CL',{dateStyle:'full',timeZone:zone}).format(start)}</p>
-      <h3>${current?'Estado actual':'Previsión del día'}</h3>
-      <div class="solState">${focus?`<small>${active?'En curso':'Siguiente período'} · ${focus.r===1?'Mayor':'Menor'}</small><div class="solMetrics"><div><b>${fmt(focus.a)}</b><small>Inicio</small></div><div class="fishGroup">${fish(focus.r===1?2:1)}</div><div><b>${fmt(focus.b)}</b><small>Fin</small></div></div><p>${eventName(focus)} · ${duration((active?focus.b:focus.a)-now)} ${active?'para finalizar':'para comenzar'}</p>`:'<p>Consulta los períodos del día en el detalle inferior.</p>'}</div>
-      <h3>Actividad del día</h3><div class="solMetrics"><div><b>${rise?clock(rise.t):'—'}</b><small>Amanecer</small></div><div><b>${set?clock(set.t):'—'}</b><small>Atardecer</small></div></div>
       <svg class="solChart" viewBox="0 0 368 210" role="img" aria-label="Índice solunar estimado en intervalos de media hora">
       <rect x="32" y="10" width="320" height="160" rx="5" fill="currentColor" opacity=".06"/>
       ${rise&&set?`<rect x="${x(rise.t)}" y="10" width="${x(set.t)-x(rise.t)}" height="160" fill="currentColor" opacity=".12"/>`:''}
@@ -217,9 +215,15 @@ function actividad(el, sites, sea) {
       ${[0,4,8,12,16,20,24].map(h=>`<text x="${32+h*320/24}" y="190" text-anchor="middle" fill="currentColor" font-size="10">${h===24?'24':clock(start+h*(end-start)/24).slice(0,2)} h</text>`).join('')}
       <text x="2" y="18" fill="currentColor" font-size="9">máx.</text><text x="2" y="170" fill="currentColor" font-size="9">mín.</text>
       ${current?`<path d="M${x(now)} 8v164" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/><path d="M${x(now)-4} 177h8l-4 -6Z" fill="currentColor"/>`:''}</svg>
+      <div class="solDateSlot"></div>
+      <h3>${current?'Estado actual':'Previsión del día'}</h3>
+      <div class="solState">${focus?`<small>${active?'En curso':'Siguiente período'} · ${focus.r===1?'Mayor':'Menor'}</small><div class="solMetrics"><div><b>${fmt(focus.a)}</b><small>Inicio</small></div><div class="fishGroup">${fish(focus.r===1?2:1)}</div><div><b>${fmt(focus.b)}</b><small>Fin</small></div></div><p>${eventName(focus)} · ${duration((active?focus.b:focus.a)-now)} ${active?'para finalizar':'para comenzar'}</p>`:'<p>Consulta los períodos del día en el detalle inferior.</p>'}</div>
+      <h3>Actividad del día</h3><div class="solMetrics"><div><b>${rise?clock(rise.t):'—'}</b><small>Amanecer</small></div><div><b>${set?clock(set.t):'—'}</b><small>Atardecer</small></div></div>
+
       <div class="solState"><div class="fishGroup">${fish(level)}</div><b>${labels[level]}</b><small>Actividad estimada del día</small></div>
       <details><summary>Horarios de todos los períodos</summary>${periods.map((e,i)=>`<div class="solPeriod"><small>${e.t<start?'Período del día anterior':'Período '+(i+1)}</small><div class="solMetrics"><div><b>${fmt(e.a)}</b><small>Inicio</small></div><div><b>${fmt(e.b)}</b><small>Fin</small></div><div class="fishGroup">${fish(e.r===1?2:1)}</div></div><p>Período ${e.r===1?'mayor':'menor'} · ${eventName(e)}</p></div>`).join('')}</details>
       <details><summary>Ayuda · escala de actividad</summary>${labels.map((l,i)=>`<div class="solLegend"><span class="fishGroup">${fish(i)}</span><span>${l}</span></div>`).join('')}<p>La teoría solunar estima ventanas de actividad a partir de eventos lunares y solares. No mide peces ni garantiza capturas.</p></details>`;
+      box.querySelector(".solDateSlot").append(nav);
       box.querySelector("button").onclick = () => {
         box.classList.toggle("full");
         draw();
