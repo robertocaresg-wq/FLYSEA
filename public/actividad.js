@@ -94,6 +94,7 @@ function actividad(el, sites, sea) {
     note = el.querySelector("small"),
     env = el.querySelector(".env");
   const search = el.querySelector("input");
+  let gpsCoords=null;
   function options(keep) {
     const fold = (t) =>
       t
@@ -102,10 +103,12 @@ function actividad(el, sites, sea) {
         .replace(/[\u0300-\u036f]/g, "");
     const q = fold(search.value),
       list = [];
-    sites.forEach(([n, a, b], i) => {
+    const distance=([,a,b])=>gpsCoords?111*Math.hypot(a-gpsCoords.latitude,(b-gpsCoords.longitude)*Math.cos(gpsCoords.latitude*Math.PI/180)):0;
+    const ranked=sites.map((s,i)=>({s,i})).sort((a,b)=>distance(a.s)-distance(b.s));
+    ranked.forEach(({s:[n,a,b],i}) => {
       if (i === keep || (list.length < 100 && fold(n).includes(q)))
         list.push(
-          new Option(n + " · " + a.toFixed(3) + ", " + b.toFixed(3), i),
+          new Option(n + (gpsCoords?" · "+Math.round(distance(sites[i]))+" km":""), i),
         );
     });
     place.replaceChildren(...list);
@@ -319,6 +322,7 @@ function actividad(el, sites, sea) {
       if (id === serial)
         note.textContent =
           "GPS no disponible. Selecciona el sector manualmente.";
+      if(id===serial)render();
     };
     if (!navigator.geolocation) return fail();
     navigator.geolocation.getCurrentPosition(
@@ -332,6 +336,7 @@ function actividad(el, sites, sea) {
               (b - c.longitude) * Math.cos((c.latitude * Math.PI) / 180),
             ),
         );
+        gpsCoords=c;
         search.value = "";
         options(distances.indexOf(Math.min(...distances)));
         note.textContent =
@@ -347,8 +352,6 @@ function actividad(el, sites, sea) {
   }
   el.querySelector("button").onclick = gps;
   return () => {
-    render();
-    if (!opened) gps();
-    opened = true;
+    if (!opened) {opened=true; gps();} else render();
   };
 }
