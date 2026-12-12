@@ -1434,7 +1434,9 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
       g?.nodes.some((n) => n.matches(".marine,.forecast")) || false;
     document.body.classList.toggle("marine-open", marineOpen);
     const capture = !!g?.nodes.includes($("entry"));
-    $("status").hidden = !g || marineOpen || capture;
+    $("status").hidden = g !== mapGroup;
+    $("status").style.display = g === mapGroup ? "" : "none";
+    document.body.classList.toggle("activity-open",g?.nodes.includes(activity)||false);
     document.body.classList.toggle("catch-open", capture);
     if (capture) document.dispatchEvent(new Event("capture-open"));
     for (const item of groups)
