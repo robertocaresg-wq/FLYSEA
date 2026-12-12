@@ -23,6 +23,10 @@ if(panel){
    const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label+' ↗';el(id).append(a);
  }
  for(const [label,url] of Object.entries(sources)) link('sources',label,url);
+  link('sources','DMC · Canal oficial RSS','https://archivos.meteochile.gob.cl/portaldmc/rss/rss.php');
+  link('sources','SENAPRED · Alertas vigentes','https://senapred.cl/alertas/');
+  link('sources','Armada · Avisos de temporal y marejadas','https://meteoarmada.directemar.cl/meteo/site/edic/base/port/inicio_liviana.html');
+  link('sources','DIRECTEMAR · Situación portuaria','https://sitport.directemar.cl/#/general');
  let securityRequest=0;
  async function refreshSecurity(){
  const request=++securityRequest,status=el('securityStatus'),info=el('securityInfo');
