@@ -1,4 +1,4 @@
-const cacheName = "flysea-shell-2.9-rc1-03";
+const cacheName = "flysea-shell-2.9-rc1-04";
 const shell = [
   "revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
@@ -59,8 +59,12 @@ self.addEventListener("fetch", (e) => {
   )
     return;
   e.respondWith(
-    fetch(e.request, { cache: "no-cache" }).catch(() =>
-      caches.open(cacheName).then(c=>c.match(url.pathname)),
-    ),
+    fetch(e.request, { cache: "no-cache" }).then(response => {
+      if (!response.ok) throw new Error("Recurso no disponible");
+      return response;
+    }).catch(async () => {
+      const cache = await caches.open(cacheName);
+      return (await cache.match(url.pathname)) || Response.error();
+    }),
   );
 });
