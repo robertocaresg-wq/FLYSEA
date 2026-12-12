@@ -624,6 +624,7 @@ function regCatalog() {
   $("regSpecies").replaceChildren(...list.map((x) => new Option(x, x)));
   regResult();
 }
+let regPosition=null, regNearest=null;
 function regPlaces(){
  const water=$("regWater").value, region=$("regRegion").value, previous=$("regSector").value;
    const sites = water === 'Mar' || water === 'Estuario'
@@ -742,13 +743,18 @@ function regPlaces(){
  const names=sites.filter(s=>(s[3]||(local.has(s[0])?"Los Ríos":""))===region).map(s=>s[0]);
  if(water==="Estuario")names.length=0;
  names.push(...(extra[region]?.[water]||[]));
- $("regSector").replaceChildren(new Option("Selecciona un sector",""),...Array.from(new Set(names)).sort((a,b)=>a.localeCompare(b,"es")).map(n=>new Option(n,n)),new Option("Otro sector (no catalogado)","__other"));
+ const distance=s=>{const rad=Math.PI/180,lat=regPosition.latitude*rad,dlat=(s[1]-regPosition.latitude)*rad,dlon=(s[2]-regPosition.longitude)*rad;return 6371*2*Math.asin(Math.sqrt(Math.min(1,Math.sin(dlat/2)**2+Math.cos(lat)*Math.cos(s[1]*rad)*Math.sin(dlon/2)**2)));};
+ const ranked=regPosition?sites.filter(s=>names.includes(s[0])&&Number.isFinite(s[1])&&Number.isFinite(s[2])).sort((a,b)=>distance(a)-distance(b)):[];
+ regNearest=ranked[0]?.[0]||null;
+ const ordered=Array.from(new Set(names)).sort((a,b)=>a.localeCompare(b,"es"));
+ if(regNearest){ordered.splice(ordered.indexOf(regNearest),1);ordered.unshift(regNearest);}
+ $("regSector").replaceChildren(new Option("Selecciona un sector",""),...ordered.map(n=>new Option(n===regNearest?n+" · Más cercano ("+Math.round(distance(ranked[0]))+" km en línea recta)":n,n)),new Option("Otro sector (no catalogado)","__other"));
  $("regSector").value=names.includes(previous)?previous:"";
 }
 function regResult(){
  const a=$("regResult");a.replaceChildren();
  const heading=document.createElement("h3");heading.textContent=$("regSpecies").value||"Selecciona una especie";a.append(heading);
- text(a,[$("regRegion").value,$("regSector").selectedOptions[0]?.textContent,$("regDate").value].filter(Boolean).join(" · "));
+ text(a,[$("regRegion").value,$("regSector").value==="__other"?"Otro sector (no catalogado)":$("regSector").value||"Selecciona un sector",$("regDate").value].filter(Boolean).join(" · "));
  const status=document.createElement("strong");status.textContent="Normativa sin verificar";status.style.setProperty("color","#ca8a04","important");a.append(status);
  const grid=document.createElement("dl");grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0";
  for(const x of ["Inicio de temporada","Fin de temporada","Veda","Talla mínima","Límite de captura","Restricciones territoriales","Devolución obligatoria","Aparejos autorizados","Licencia requerida"]){
@@ -764,6 +770,7 @@ $("regWater").onchange=()=>{regPlaces();regCatalog();};
 $("regRegion").onchange=()=>{regPlaces();regResult();};
 for(const id of ["regSpecies","regSector","regDate"])$(id).onchange=regResult;
 regPlaces();
+if(navigator.geolocation)navigator.geolocation.getCurrentPosition(({coords})=>{regPosition=coords;const previous=$("regSector").value;regPlaces();if(!previous&&regNearest)$("regSector").value=regNearest;regResult();},()=>{}, {timeout:7000,maximumAge:300000});
 function pointMode(p) {
   return p.mode || (String(p.water || "").startsWith("Mar") ? "sea" : "fly");
 }
