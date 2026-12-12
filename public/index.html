@@ -170,7 +170,7 @@ html[data-sky=snow] .rainLayer{opacity:.85;background:radial-gradient(circle,#ff
 @keyframes cloudTravel{from{transform:translate(-9%,0) scale(1.08)}to{transform:translate(13%,3%) scale(1.2)}}
 @keyframes rainTravel{to{transform:translate(-48px,96px)}}
 @media(prefers-reduced-motion:reduce){.skyMotion *{animation:none!important}}
-html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,300px)!important;max-height:300px!important;font-size:16px!important;border-radius:14px!important} html body>header #weatherStatus{margin:12px 0 8px!important;padding:7px 10px!important;font-size:12px!important} </style></head>
+html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,300px)!important;max-height:300px!important;font-size:16px!important;border-radius:14px!important} html body>header #weatherStatus{margin:12px 0 8px!important;padding:7px 10px!important;font-size:12px!important} body>header .skyMotion svg,body>header .skyMotion .rainLayer{animation:none!important} body>.weatherSky{display:none!important} html body>header #weatherStatus{animation:none!important;opacity:1!important;visibility:visible!important;position:static!important} </style></head>
   <body>
 <div id="initialSky" aria-hidden="true" style="position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(165deg,#788b9f,#c8d4df)"></div>
 <style>body>header,body>footer{position:relative;z-index:1}html body>header:has(.modes),html body>footer{background:transparent!important}html[data-sky] #initialSky{display:none}</style>
@@ -195,7 +195,7 @@ html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,30
       </p>
     </header>
 <script>
-(()=>{const h=document.querySelector('header');const paint=()=>{const s=document.documentElement.dataset.sky;const night=document.documentElement.dataset.skyNight==='yes';const colors=night?'#101a34,#455b78':s==='rain'||s==='storm'?'#34465d,#8194a7':s==='cloud'||s==='fog'||s==='snow'?'#637b92,#c5d3df':'#347fb7,#b4d9ef';h.style.setProperty('background','radial-gradient(ellipse at 25% 12%,#ffffff66,transparent 40%),linear-gradient(160deg,'+colors+')','important');h.style.setProperty('background-color','transparent','important');h.style.setProperty('background-size','cover','important');};new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-sky','data-sky-night','class']});window.addEventListener('load',paint);document.addEventListener('close',paint,true);document.addEventListener('click',()=>requestAnimationFrame(paint));new MutationObserver(()=>{if(!h.style.backgroundImage||h.style.backgroundImage==='none')paint()}).observe(h,{attributes:true,attributeFilter:['style']});setTimeout(paint,1500);paint();})();
+(()=>{const h=document.querySelector('header');const paint=()=>{const s=document.documentElement.dataset.sky;const night=document.documentElement.dataset.skyNight==='yes';const colors=night?'#101a34,#455b78':s==='rain'||s==='storm'?'#34465d,#8194a7':s==='cloud'||s==='fog'||s==='snow'?'#637b92,#c5d3df':'#347fb7,#b4d9ef';h.style.setProperty('background','linear-gradient(160deg,'+colors+')','important');};new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-sky','data-sky-night']});paint();})();
 </script>
     <script>
       if ("serviceWorker" in navigator)
