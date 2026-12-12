@@ -84,11 +84,11 @@ function actividad(el, sites, sea) {
  .sol button{width:auto;padding:9px;margin:0}
  .sol svg{width:100%;display:block;max-height:60vh}
  .sol p{color:inherit}\n .sol{background:var(--fs-bg,#101010)!important;color:var(--fs-fg,#fff)!important;padding:14px;border:1px solid var(--fs-border,#444)}\n .sol strong{color:inherit!important}.sol h3{font-size:21px;margin:22px 0 12px}.solDate{font-size:13px}.solState,.solPeriod{padding:15px 0;border-block:1px solid var(--fs-border,#444);text-align:center}.solMetrics{display:flex;justify-content:space-around;align-items:center;gap:8px;text-align:center}.solMetrics b{font-size:clamp(16px,5vw,25px);font-variant-numeric:tabular-nums}.sol small{display:block;color:var(--fs-muted,#aaa)}.sol .fishGroup{display:flex;justify-content:center;align-items:center;gap:3px}.sol svg.fishMark{width:30px;height:22px;display:inline-block}.solLegend{display:grid;grid-template-columns:110px 1fr;align-items:center;padding:9px 0}.sol details{margin-top:18px;padding:12px}.sol .solChart{margin:12px 0}
- </style><h2>Actividad de los peces</h2>
- <label>Buscar sector<input type="search" placeholder="Nombre del lugar"></label><label>Lugar<select></select></label><button>Usar GPS</button><small></small>
- <label>Fecha de actividad<select></select></label><div class="solNav" style="display:flex;gap:8px;align-items:center"><button type="button" data-prev>Anterior</button><input type="date" aria-label="Elegir día completo" style="flex:1;min-width:0"><button type="button" data-next>Siguiente</button></div><div class="sol"></div>
- <p>Estimación orientativa solunar, sin garantía científica de captura. El nivel diario resume el pico horario estimado según fase y pasos lunares, amanecer y atardecer. Los factores ambientales se muestran como contexto y no modifican el índice.</p>
- <p class="env"></p><a href="https://open-meteo.com/" target="_blank" rel="noopener">Modelos Open-Meteo</a>`;
+ .solLocation,.solWeekly,.solContext{margin:10px 0;padding:10px 0;border-bottom:1px solid var(--fs-border,#444)} .solLocation summary,.solWeekly summary,.solContext summary{cursor:pointer;font-size:14px} .solNav button{width:auto!important;padding:9px!important;margin:0!important} .sol h3{font-size:17px;margin:16px 0 8px}.solState{padding:10px 0}.solChart{max-height:230px}.solNav input{margin:0!important} </style><h2>Actividad de los peces</h2>
+ <label>Lugar<select></select></label><details class="solLocation"><summary>Cambiar ubicación o buscar sector</summary><label>Buscar sector<input type="search" placeholder="Nombre del lugar"></label><button type="button">Usar GPS</button></details><small></small>
+ <label hidden>Fecha de actividad<select></select></label><div class="solNav" style="display:flex;gap:8px;align-items:center"><button type="button" data-prev>Anterior</button><input type="date" aria-label="Elegir día completo" style="flex:1;min-width:0"><button type="button" data-next>Siguiente</button></div><div class="sol"></div>
+ <details class="solContext"><summary>Información ambiental y metodología</summary><p>Estimación orientativa solunar, sin garantía científica de captura. El nivel diario resume el pico horario estimado según fase y pasos lunares, amanecer y atardecer. Los factores ambientales se muestran como contexto y no modifican el índice.</p>
+ <p class="env"></p><a href="https://open-meteo.com/" target="_blank" rel="noopener">Modelos Open-Meteo</a></details>`;
   const [place, day] = el.querySelectorAll("select"),
     box = el.querySelector(".sol"),
     note = el.querySelector("small"),
@@ -183,7 +183,7 @@ function actividad(el, sites, sea) {
     );
     day.value = index;
     let overview=el.querySelector(".solWeek");
-    if(!overview){overview=document.createElement("div");overview.className="solWeek";overview.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:12px 0";box.before(overview);}
+    if(!overview){overview=document.createElement("div");overview.className="solWeek";overview.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:12px 0";const weekly=document.createElement("details");weekly.className="solWeekly";const summary=document.createElement("summary");summary.textContent="Ver actividad de los 7 días";weekly.append(summary,overview);box.after(weekly);}
     overview.replaceChildren();
     week.forEach((w,i)=>{const b=document.createElement("button");b.type="button";b.style.cssText="padding:10px 5px;margin:0;min-width:0;border:1px solid currentColor;"+(i===index?"outline:2px solid #55a99b;":"");const d=document.createElement("small");d.textContent=new Intl.DateTimeFormat("es-CL",{weekday:"short",day:"numeric",month:"numeric",timeZone:zone}).format(bounds[i]+43200000);const level=document.createElement("strong");level.textContent=labels[w.level];level.style.display="block";b.append(d,level);b.setAttribute("aria-pressed",String(i===index));b.onclick=()=>{day.value=i;day.onchange();};overview.append(b);});
 
@@ -208,7 +208,7 @@ function actividad(el, sites, sea) {
       <p class="solDate">${name.replaceAll("&","&amp;").replaceAll("<","&lt;")} · ${new Intl.DateTimeFormat('es-CL',{dateStyle:'full',timeZone:zone}).format(start)}</p>
       <h3>${current?'Estado actual':'Previsión del día'}</h3>
       <div class="solState">${focus?`<small>${active?'En curso':'Siguiente período'} · ${focus.r===1?'Mayor':'Menor'}</small><div class="solMetrics"><div><b>${fmt(focus.a)}</b><small>Inicio</small></div><div class="fishGroup">${fish(focus.r===1?2:1)}</div><div><b>${fmt(focus.b)}</b><small>Fin</small></div></div><p>${eventName(focus)} · ${duration((active?focus.b:focus.a)-now)} ${active?'para finalizar':'para comenzar'}</p>`:'<p>Consulta los períodos del día en el detalle inferior.</p>'}</div>
-      <h3>Períodos de actividad</h3><div class="solMetrics"><div><b>${rise?clock(rise.t):'—'}</b><small>Amanecer</small></div><div><b>${set?clock(set.t):'—'}</b><small>Atardecer</small></div></div>
+      <h3>Actividad del día</h3><div class="solMetrics"><div><b>${rise?clock(rise.t):'—'}</b><small>Amanecer</small></div><div><b>${set?clock(set.t):'—'}</b><small>Atardecer</small></div></div>
       <svg class="solChart" viewBox="0 0 368 210" role="img" aria-label="Índice solunar estimado en intervalos de media hora">
       <rect x="32" y="10" width="320" height="160" rx="5" fill="currentColor" opacity=".06"/>
       ${rise&&set?`<rect x="${x(rise.t)}" y="10" width="${x(set.t)-x(rise.t)}" height="160" fill="currentColor" opacity=".12"/>`:''}
@@ -218,7 +218,7 @@ function actividad(el, sites, sea) {
       <text x="2" y="18" fill="currentColor" font-size="9">máx.</text><text x="2" y="170" fill="currentColor" font-size="9">mín.</text>
       ${current?`<path d="M${x(now)} 8v164" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/><path d="M${x(now)-4} 177h8l-4 -6Z" fill="currentColor"/>`:''}</svg>
       <div class="solState"><div class="fishGroup">${fish(level)}</div><b>${labels[level]}</b><small>Actividad estimada del día</small></div>
-      ${periods.map((e,i)=>`<div class="solPeriod"><small>${e.t<start?'Período del día anterior':'Período '+(i+1)}</small><div class="solMetrics"><div><b>${fmt(e.a)}</b><small>Inicio</small></div><div><b>${fmt(e.b)}</b><small>Fin</small></div><div class="fishGroup">${fish(e.r===1?2:1)}</div></div><p>Período ${e.r===1?'mayor':'menor'} · ${eventName(e)}</p></div>`).join('')}
+      <details><summary>Horarios de todos los períodos</summary>${periods.map((e,i)=>`<div class="solPeriod"><small>${e.t<start?'Período del día anterior':'Período '+(i+1)}</small><div class="solMetrics"><div><b>${fmt(e.a)}</b><small>Inicio</small></div><div><b>${fmt(e.b)}</b><small>Fin</small></div><div class="fishGroup">${fish(e.r===1?2:1)}</div></div><p>Período ${e.r===1?'mayor':'menor'} · ${eventName(e)}</p></div>`).join('')}</details>
       <details><summary>Ayuda · escala de actividad</summary>${labels.map((l,i)=>`<div class="solLegend"><span class="fishGroup">${fish(i)}</span><span>${l}</span></div>`).join('')}<p>La teoría solunar estima ventanas de actividad a partir de eventos lunares y solares. No mide peces ni garantiza capturas.</p></details>`;
       box.querySelector("button").onclick = () => {
         box.classList.toggle("full");
@@ -367,7 +367,7 @@ function actividad(el, sites, sea) {
       { timeout: 9000 },
     );
   }
-  el.querySelector("button").onclick = gps;
+  el.querySelector(".solLocation button").onclick = gps;
   return () => {
     if (!opened) {opened=true; gps();} else render();
   };
