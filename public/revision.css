@@ -47,7 +47,12 @@ html:is(.light,.dark) :is(header,.coast,.filters,.plotbox,.canvas,.scale){backgr
 html:is(.light,.dark) :is(p,small,label,a,summary,strong,.source,.hint,.coast span,.plothead output,.dial small,.hours i,.high,.low){color:var(--fs-fg)!important}
 html:is(.light,.dark) :is(button,input,select,textarea){background-color:var(--fs-button)!important;color:var(--fs-fg)!important;border-color:var(--fs-border)!important}
 html:is(.light,.dark) button[aria-pressed=true],html:is(.light,.dark) .hours tr.now{background:var(--fs-active)!important;color:var(--fs-active-text)!important}
-html:is(.light,.dark) :is(nav button,.modes button){color:white!important;background-color:#333!important;background-blend-mode:luminosity;border-color:var(--fs-border)!important}
+html:is(.light,.dark) :is(nav button,.modes button){color:white!important;background-color:#333!important;background-blend-mode:normal;border-color:var(--fs-border)!important}
 html:is(.light,.dark) :is(button,a,summary):focus-visible{outline-color:var(--fs-fg)!important}
 html:is(.light,.dark) #panel details:focus-within{outline-color:var(--fs-fg)!important}
 html:is(.light,.dark) :is(.marine,.forecast,.sol,.risk) svg{filter:grayscale(1)}
+
+/* Fotografías originales a color; interfaz neutra */
+html:is(.light,.dark) img{filter:none!important}
+html:is(.light,.dark) :is(nav button,.modes button){background-blend-mode:normal!important}
+html:is(.light,.dark) .risk{border-left-color:#d99a32!important}
