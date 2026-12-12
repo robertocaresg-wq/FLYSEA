@@ -68,7 +68,7 @@ function files(){
    const id=Account.prefix+type, target=el(type==='pdf'?'documentLink':'portrait');
    function show(file){
     if(!file)return;
-    const url=URL.createObjectURL(file.bytes?new Blob([file.bytes],{type:file.type}):file);
+    const url=URL.createObjectURL(file.bytes instanceof ArrayBuffer?new Blob([file.bytes],{type:file.type}):file);
     if(type==='pdf'){target.href=url;target.download='licencia.pdf'}else target.src=url;
     target.hidden=false;
    }

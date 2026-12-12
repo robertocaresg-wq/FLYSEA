@@ -42,3 +42,9 @@ test_29.mjs
 Licencias, fuentes, caducidad y riesgos OK
 test_drive.mjs
 Drive simulado: carpeta privada, reutilización y correo ajeno OK
+Pixel 5 avatar y bienvenida OK
+Pixel 5 offline y consentimiento GPS EXIF OK
+iPhone 13 avatar y bienvenida OK
+iPhone 13 offline y consentimiento GPS EXIF OK
+chromium licencia, PDF, tema, EXIF OK
+webkit licencia, PDF, tema, EXIF OK

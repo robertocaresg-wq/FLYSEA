@@ -43,3 +43,7 @@ Informe nuevo basado en la lista recibida. El historial Git, el espacio de traba
 Ejecutar python3 check.py, node test_rules.js, node test_tides.js, node test_sync.js, node test_29.mjs y node test_drive.mjs. Ejecutar test_mobile.py y test_capture.py en Python con Playwright, primero Chromium y después ENGINE=webkit con BROWSER_PATH apuntando al ejecutable WebKit. Ejecutar también test_27.py, test_28.py y test_29.py (Pillow y Playwright, WEBKIT_PATH si se requiere). Los datos de GPS, identidad, mareas, pronóstico y archivos usados en las simulaciones son sintéticos. Las capturas de pruebas no representan un aviso ni licencia reales.
 
 Ver [configuración, límites y reversión](CONFIGURACION-2.9.md).
+
+### Comprobación adicional de 2.9-rc1
+
+test_private.py confirmó foto de perfil y bienvenida tras recarga, apertura de mosca sin red y consentimiento del GPS EXIF con JPEG sintético en ambos motores. En Chromium se utilizó el modo offline. En WebKit el modo offline de Playwright devolvió error interno de navegación, por lo que se detuvo el servidor HTTP de prueba después de completar la precarga. test_29.py también verifica los bytes del adjunto de prueba antes y después de recargar. Se corrigió una colisión entre el método bytes() de File y el campo bytes de los objetos de IndexedDB. No se comprobó la instalación en un iPhone real.
