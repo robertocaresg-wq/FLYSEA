@@ -1,3 +1,4 @@
+const profileRedirect = "https://flysea.onrender.com/perfil.html";
 const Account = (() => {
   const client =
     flyConfig.url && flyConfig.key
@@ -223,7 +224,7 @@ const Account = (() => {
     await check(
       client.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: location.origin + "/perfil.html" },
+        options: { redirectTo: profileRedirect },
       }),
     );
   }
@@ -267,6 +268,11 @@ function emailAccess(anchor) {
   for(const el of [email,token,send,verify])
     el.style.cssText="display:block;width:100%;box-sizing:border-box;padding:10px;border-radius:10px;margin:6px 0;background:white;color:#123849;font:inherit";
   anchor.before(form);
+  const callback = new URL(location.href);
+  if (callback.searchParams.has("error") || /[#&]error=/.test(callback.hash)) {
+    status.textContent="Enlace vencido o inválido. Solicita uno nuevo en este navegador.";
+    history.replaceState(history.state,"",callback.pathname);
+  }
   async function submit(check) {
     send.disabled=verify.disabled=true;
     status.textContent="Un momento…";
@@ -274,15 +280,27 @@ function emailAccess(anchor) {
       const auth=Account.client.auth;
       const address=email.value.trim();
       if (!check) {
-        const {error}=await auth.signInWithOtp({email:address,options:{emailRedirectTo:location.origin+"/perfil.html"}});
+        if(location.origin!==new URL(profileRedirect).origin) {
+          status.textContent="Solicita el enlace desde "+profileRedirect;
+          return;
+        }
+        const {error}=await auth.signInWithOtp({email:address,options:{emailRedirectTo:profileRedirect}});
         if(error) throw error;
-        status.textContent="Revisa tu correo. Abre el enlace en este navegador o copia su dirección sin abrirlo y verifícala aquí.";
+        status.textContent="Revisa tu correo. Abre el enlace en este navegador. Si aparece localhost, copia la dirección completa de la barra y pégala en «Usar código o enlace recibido». También puedes pegar el enlace original sin abrirlo.";
       } else {
         const value=token.value.trim();
         token.value="";
         let args={email:address,token:value,type:"email"};
         if (!/^\d{6,10}$/.test(value)) {
           const url=new URL(value);
+          // Canjear solo en el cliente PKCE original, sin navegar a la URL pegada.
+          if (["http://localhost:3000",new URL(profileRedirect).origin].includes(url.origin)
+              && ["/","/perfil.html"].includes(url.pathname) && url.searchParams.get("code")) {
+            const {data,error}=await auth.exchangeCodeForSession(url.searchParams.get("code"));
+            if(error || !data?.session) throw Error();
+            location.replace("./perfil.html");
+            return;
+          }
           if(url.origin!==flyConfig.url || url.pathname!=="/auth/v1/verify" || !["signup","magiclink","email"].includes(url.searchParams.get("type"))) throw Error();
           args={token_hash:url.searchParams.get("token"),type:"email"};
         }
@@ -294,6 +312,8 @@ function emailAccess(anchor) {
       status.textContent=check?"Código o enlace inválido o vencido.":e.status===429?"Espera antes de volver a solicitar el correo.":"No se pudo enviar el correo. Comprueba la dirección o consulta al administrador.";
     } finally {send.disabled=verify.disabled=false;}
   }
+  email.required=!token.value;
+  token.oninput=()=>{email.required=!token.value || /^\d+$/.test(token.value.trim())};
   form.onsubmit=e=>{e.preventDefault();submit(!!token.value)};
   verify.onclick=()=>submit(true);
 }
