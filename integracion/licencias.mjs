@@ -28,3 +28,13 @@ export function extractLicenseDates(text){
  const expiry=read('fecha de vencimiento|fecha de termino(?: de vigencia)?|fecha de expiracion|vigente hasta|valida hasta|vigencia hasta|vencimiento');
  return {start,expiry};
 }
+
+// Solo propone la selección. La persona confirma la cobertura al guardar.
+export function suggestsBothWaters(text){
+ const s=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ");
+ const sea="(?:aguas? )?(?:maritimas?|marinas?|mar|de mar)";
+ const inland="(?:aguas? )?(?:continentales?|dulces?|rios? y lagos?)";
+ const join=" *(?:y|e|/|\\+|,|-) *";
+ if(/\b(no valida|excluye|excepto|sin cobertura|solo|unicamente)\b/.test(s))return false;
+ return new RegExp("\\b(?:"+sea+join+inland+"|"+inland+join+sea+")\\b").test(s);
+}

@@ -1,4 +1,4 @@
-import {licenseStatus,extractLicenseDates} from './licencias.mjs';
+import {licenseStatus,extractLicenseDates,suggestsBothWaters} from './licencias.mjs';
 import {sources,forecastRisk} from './alertas.mjs';
 const el=id=>document.getElementById(id);
 const key=Account.prefix+'appearance', system=matchMedia('(prefers-color-scheme: dark)');
@@ -20,6 +20,8 @@ system.onchange=()=>theme(preference());
 function ageExemption(today,birth,resident){if(!resident||!/^\d{4}-\d{2}-\d{2}$/.test(birth||'')||birth>today)return false;const d=new Date(birth+'T00:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==birth)return false;const age=+today.slice(0,4)-+birth.slice(0,4)-(today.slice(5)<birth.slice(5)?1:0);return age<12||age>65;}
 const exempt=today=>ageExemption(today,localStorage.getItem(Account.prefix+'birth'),localStorage.getItem(Account.prefix+'resident')==='yes');
 const waters={sea:"Mar",inland:"Ríos y lagos"};
+const sharedKey=Account.prefix+"sharedLicense";
+const sharedWater=()=>["sea","inland"].find(w=>w===localStorage.getItem(sharedKey));
 const legacyKey=Account.prefix+"licenseWater";
 // Una licencia anterior conserva sus claves y su PDF al asignarle un ambiente.
 function licensePrefix(water){
@@ -27,16 +29,23 @@ function licensePrefix(water){
 }
 const localDay=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Santiago"}).format(new Date());
 function statusFor(water){
- const prefix=licensePrefix(water),today=localDay();
+ const prefix=licensePrefix(sharedWater()||water),today=localDay();
  const expiry=localStorage.getItem(prefix+"expiry");
  const {status}=licenseStatus({today,start:localStorage.getItem(prefix+"start"),expiry});
  const label=status[0].toUpperCase()+status.slice(1);
- return exempt(today)?"Exención por edad declarada":label+(expiry?" · "+expiry.split("-").reverse().join("/"):"");
+ return exempt(today)?"Exención por edad declarada":label+(expiry?" · "+expiry.split("-").reverse().join("/"):"")+(sharedWater()?" · Ambas modalidades":"");
 }
 function licenseForm(water){
  const suffix=water==="sea"?"":"Inland";
  return `<details class="waterLicense" id="licencia-${water}">
   <summary>${waters[water]}<span id="validity${suffix}"></span></summary>
+  <button type="button" hidden id="linked${suffix}">Ver y editar la licencia compartida</button>
+  <div id="editor${suffix}">
+  <label>Cobertura de la licencia<select id="coverage${suffix}">
+   <option value="single">Solo ${waters[water].toLowerCase()}</option>
+   <option value="both">Mar y aguas continentales</option>
+  </select></label>
+  <small id="suggestion${suffix}" role="status"></small>
   <label>Inicio de vigencia<input type="date" id="licenseStart${suffix}"></label>
   <label>Vencimiento<input type="date" id="expiry${suffix}"></label>
   <label>Adjuntar PDF local (hasta 8 MB)<input type="file" id="pdf${suffix}" accept="application/pdf" disabled></label>
@@ -44,10 +53,11 @@ function licenseForm(water){
   <div id="fileMsg${suffix}" role="status"></div>
   <button type="button" id="saveLicense${suffix}">Guardar licencia de ${waters[water].toLowerCase()}</button>
   <div id="verifyLicense${suffix}" hidden><small>Autenticidad pendiente de confirmación oficial.</small><a href="https://pescarecreativa.sernapesca.cl/validate-lic" target="_blank" rel="noopener noreferrer">Verificar en SERNAPESCA</a></div>
+  </div>
  </details>`;
 }
 const licenseForms=`<div id="licenses"><b>Licencias de pesca</b>
- <small>Elige el ambiente que indica tu documento. Fechas declaradas en este dispositivo, sin verificación oficial. Aviso desde 30 días antes.</small>
+ <small>Si tu licencia cubre mar y aguas continentales, abre una ficha y selecciona ambos ambientes en Cobertura. Fechas declaradas en este dispositivo, sin verificación oficial. Aviso desde 30 días antes.</small>
  <div id="legacyLicense" hidden></div>
  ${licenseForm("sea")}${licenseForm("inland")}`;
 const panel=el('panel');
@@ -86,6 +96,18 @@ if(panel){
  }).catch(()=>link('laws','SUBPESCA','https://www.subpesca.cl/'));
  if(home){
   function refresh(){
+    const source=sharedWater();
+    for(const water of Object.keys(waters)){
+      const suffix=water==="sea"?"":"Inland";
+      const linked=!!source&&source!==water;
+      el("editor"+suffix).hidden=linked;
+      el("linked"+suffix).hidden=!linked;
+      el("linked"+suffix).onclick=()=>{
+        const target=el("licencia-"+sharedWater());
+        target.open=true;
+        target.scrollIntoView();
+      };
+    }
     el("validity").textContent=statusFor("sea");
     el("validityInland").textContent=statusFor("inland");
   }
@@ -94,6 +116,11 @@ if(panel){
     const field=name=>el(name+(water==="sea"?"":"Inland"));
     const prefix=licensePrefix(water);
     const start=field("licenseStart"),expiry=field("expiry"),msg=field("fileMsg");
+    const coverage=field("coverage");
+    coverage.value=sharedWater()===water?"both":"single";
+    const updateLabel=()=>field("saveLicense").textContent=coverage.value==="both"?"Guardar para ambas modalidades":"Guardar licencia de "+waters[water].toLowerCase();
+    coverage.onchange=updateLabel;
+    updateLabel();
     start.value=localStorage.getItem(prefix+"start")||"";
     expiry.value=localStorage.getItem(prefix+"expiry")||"";
     field("verifyLicense").hidden=!expiry.value;
@@ -103,10 +130,21 @@ if(panel){
         msg.textContent="Revisa las fechas de inicio y vencimiento antes de guardar.";
         return;
       }
+      coverage.readToken=null;
+      const both=coverage.value==="both";
+      if(both&&sharedWater()!==water){
+        const other=water==="sea"?"inland":"sea";
+        const existing=localStorage.getItem(licensePrefix(other)+"expiry");
+        if(!confirm("¿Confirmas que esta licencia cubre mar y aguas continentales?"+(existing?" La otra ficha se conservará y volverá a mostrarse si eliges una sola modalidad.":"")))return;
+      }
+      if(both)localStorage.setItem(sharedKey,water);
+      else if(sharedWater()===water)localStorage.removeItem(sharedKey);
+      field("suggestion").textContent="";
       localStorage.setItem(prefix+"start",start.value);
       localStorage.setItem(prefix+"expiry",expiry.value);
+      localStorage.setItem(prefix+"reviewed","yes");
       refresh();
-      msg.textContent="Licencia de "+waters[water].toLowerCase()+" guardada en este dispositivo.";
+      msg.textContent=both?"Licencia guardada para mar y aguas continentales.":"Licencia de "+waters[water].toLowerCase()+" guardada en este dispositivo.";
       field("verifyLicense").hidden=false;
     };
     const details=el("licencia-"+water);
@@ -160,10 +198,10 @@ if(panel){
   panel.insertAdjacentHTML('afterend','<label>Apariencia <select id="appearance"><option value="auto">Automática</option><option value="light">Blanca</option><option value="dark">Oscura</option></select></label>');
   el('appearance').value=preference();
   el('appearance').onchange=e=>{localStorage.setItem(key,e.target.value);localStorage.setItem('flysea-appearance',e.target.value);theme(e.target.value)};
-  files(legacy);
+  files(legacy,refresh);
  }
 }
-function files(legacy){
+function files(legacy,refreshProfile){
  const req=indexedDB.open('flysea-documents',1);
  req.onupgradeneeded=()=>req.result.createObjectStore('docs');
  const fail=(target=el)=>target('fileMsg').textContent='No se pudo acceder al archivo local.';
@@ -202,7 +240,7 @@ function files(legacy){
      show(read.result);
      if(isPDF){
        field("pdf").disabled=false;
-       if(read.result?.bytes&&!localStorage.getItem(prefix+"start"))recognizeLicense(read.result.bytes,field);
+       if(read.result?.bytes&&!sharedWater()&&!localStorage.getItem(prefix+"reviewed"))recognizeLicense(read.result.bytes,field,true);
      }
    };
    el(type).onchange=async e=>{
@@ -221,7 +259,14 @@ function files(legacy){
       }catch{return alert('No se pudo guardar la foto. Revisa el formato y la conexión.')}
     }
     const bytes=await file.arrayBuffer();Account.guard();const write=store().put({bytes,type:file.type},id);
-    write.transaction.oncomplete=()=>{show(file);if(isPDF)recognizeLicense(bytes,field)};write.transaction.onabort=()=>fail(field);
+    write.transaction.oncomplete=()=>{show(file);if(isPDF){
+      localStorage.removeItem(prefix+"reviewed");
+      if(sharedWater()===water)field("coverage").value="single";
+      field("coverage").onchange();
+      field("suggestion").textContent="";
+      if(sharedWater()===water){localStorage.removeItem(sharedKey);refreshProfile();}
+      recognizeLicense(bytes,field);
+    }};write.transaction.onabort=()=>fail(field);
    };
   }
  };
@@ -327,15 +372,26 @@ if(currentWater){
  const update=()=>currentWater.textContent="Licencia de "+waters[water].toLowerCase()+" · "+statusFor(water);
  update();addEventListener("pageshow",update);
 }
-async function recognizeLicense(bytes,field){
- const msg=field('fileMsg');msg.textContent='Leyendo fechas del PDF…';
+async function recognizeLicense(bytes,field,stored=false){
+ const coverage=field("coverage"),token=Symbol();
+ coverage.readToken=token;
+ const saved=stored&&field("licenseStart").value;
+ coverage.oninput=()=>{coverage.readToken=null;if(msg.textContent.startsWith("Leyendo"))msg.textContent="Revisa las fechas antes de guardar."};
+ const msg=field('fileMsg');if(!saved)msg.textContent='Leyendo fechas del PDF…';
  try{
  const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
  pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
  const pdf=await pdfjs.getDocument({data:new Uint8Array(bytes.slice(0)),isEvalSupported:false}).promise;
  let text='';for(let i=1;i<=Math.min(pdf.numPages,20);i++){const page=await pdf.getPage(i);text+=' '+(await page.getTextContent()).items.map(x=>x.str||'').join(' ')}await pdf.destroy();
+ if(coverage.readToken!==token)return;
+ if(suggestsBothWaters(text)){
+   coverage.value="both";
+   coverage.onchange();
+   field("suggestion").textContent="El PDF menciona ambos ambientes. Revisa la cobertura y guarda para confirmarla.";
+ }
+ if(saved)return;
  const dates=extractLicenseDates(text);if(!dates.start||!dates.expiry||dates.start>dates.expiry)throw Error('dates');
  msg.textContent='Fechas detectadas: '+dates.start+' a '+dates.expiry+'. Confirma que coincidan con el documento.';
  const button=document.createElement('button');button.type='button';button.textContent='Usar fechas detectadas';msg.append(button);button.onclick=()=>{Account.guard();field('licenseStart').value=dates.start;field('expiry').value=dates.expiry;msg.textContent='Fechas incorporadas. Presiona Guardar licencia.'};
- }catch{msg.textContent='No fue posible reconocer ambas fechas. Revisa el PDF e ingrésalas manualmente.'}
+ }catch{if(!saved&&coverage.readToken===token)msg.textContent='No fue posible reconocer ambas fechas. Revisa el PDF e ingrésalas manualmente.'}
 }

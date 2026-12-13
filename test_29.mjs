@@ -15,3 +15,7 @@ assert.match(forecastRisk([]),/Información parcial/);
 for(const hazard of ['tormenta','Viento','Oleaje','Lluvia','Nevada','helada'])
  assert.ok(forecastRisk([{wind_speed_10m:41,weather_code:95,wave_height:2,rain:10,snowfall:1,temperature_2m:-1}]).includes(hazard));
 console.log('Licencias, fuentes, caducidad y riesgos OK');
+
+import {suggestsBothWaters} from './integracion/licencias.mjs';
+for(const label of ["Mar y aguas continentales","Aguas continentales y marítimas","MAR / RÍOS Y LAGOS","Aguas marinas y continentales"])assert(suggestsBothWaters(label));
+for(const label of ["Mar","Aguas continentales","No válida para mar y aguas continentales","Mar o aguas continentales",""])assert(!suggestsBothWaters(label));
