@@ -15,8 +15,21 @@ if(loginChoice && Account.uid){
  localStorage.removeItem('flysea-login-theme');
 }
 const preference=()=>localStorage.getItem(key)||localStorage.getItem('flysea-appearance')||'auto';
-theme(preference());
-system.onchange=()=>theme(preference());
+const appearance=el("appearance");
+function syncTheme(){
+ const value=preference();
+ if(appearance)appearance.value=value;
+ theme(value);
+}
+if(appearance)appearance.onchange=()=>{
+ localStorage.setItem(key,appearance.value);
+ localStorage.setItem("flysea-appearance",appearance.value);
+ syncTheme();
+};
+syncTheme();
+system.onchange=syncTheme;
+addEventListener("pageshow",syncTheme);
+addEventListener("storage",e=>{if(e.key===key)syncTheme()});
 function ageExemption(today,birth,resident){if(!resident||!/^\d{4}-\d{2}-\d{2}$/.test(birth||'')||birth>today)return false;const d=new Date(birth+'T00:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==birth)return false;const age=+today.slice(0,4)-+birth.slice(0,4)-(today.slice(5)<birth.slice(5)?1:0);return age<12||age>65;}
 const exempt=today=>ageExemption(today,localStorage.getItem(Account.prefix+'birth'),localStorage.getItem(Account.prefix+'resident')==='yes');
 const waters={sea:"Mar",inland:"Aguas continentales"};
@@ -245,23 +258,6 @@ if(panel){
   el('saveExemption').onclick=()=>{Account.guard();const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(new Date());if(!ageExemption(today,birth.value,resident.checked)){im.textContent='No cumple los requisitos de exención por edad o faltan datos.';return;}localStorage.setItem(Account.prefix+'birth',birth.value);localStorage.setItem(Account.prefix+'resident','yes');im.textContent='Exención declarada guardada. Identidad sin verificación oficial.';refresh();};
   el('removeExemption').onclick=()=>{Account.guard();localStorage.removeItem(Account.prefix+'birth');localStorage.removeItem(Account.prefix+'resident');birth.value='';resident.checked=false;im.textContent='Exención eliminada.';refresh();};
   refresh();addEventListener('pageshow',refresh);setInterval(refresh,60000);
-  panel.insertAdjacentHTML('afterend','<label>Apariencia <select id="appearance"><option value="auto">Automática</option><option value="light">Blanca</option><option value="dark">Oscura</option></select></label>');
-  el('appearance').value=preference();
-  el('appearance').onchange=e=>{localStorage.setItem(key,e.target.value);localStorage.setItem('flysea-appearance',e.target.value);theme(e.target.value)};
-  async function readSingle(detect=true){
-    const input=el("singlePDF"),notice=el("singleNotice");
-    const result=await readDocument(input,notice);
-    if(!result)return;
-    if(detect&&result.water){
-      restore(primary);
-      choice.value=result.water;
-      if(result.water!=="both")primary=result.water;
-      layout();
-    }
-    notice.textContent=detect&&result.water?"Cobertura detectada. Confírmala antes de guardar.":"Revisa la cobertura indicada en tu licencia.";
-    fillDates(fieldFor(primary),result);
-  }
-  el("singlePDF").onchange=()=>readSingle();
   files(legacy);
  }
 }
