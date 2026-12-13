@@ -125,24 +125,58 @@ function files(){
 window.showRisk=(host,rows)=>{
  const box=document.createElement('div');box.className='risk';box.textContent=forecastRisk(rows);host.prepend(box);
 };
-if(navigator.serviceWorker){
-  const checkUpdate=async()=>{
-    if(document.visibilityState!=="visible"||!navigator.onLine)return;
-    try{await (await navigator.serviceWorker.getRegistration())?.update()}catch{}
-  };
-  document.addEventListener("visibilitychange",checkUpdate);
-  if(navigator.serviceWorker.controller){
-    navigator.serviceWorker.addEventListener("controllerchange",()=>{
-      if(el("welcome"))return;
-      else{
-        const update=document.createElement("button");
-        update.textContent="Nueva versión · Guardar cambios antes de recargar";
-        update.onclick=()=>location.reload();
-        document.body.prepend(update);
-      }
-    },{once:true});
+const worker=navigator.serviceWorker;
+const buildVersion=new URL(import.meta.url).searchParams.get("v");
+const refreshVersion=el("refreshVersion");
+function offerRefresh(){
+  if(el("versionNotice"))return;
+  const notice=document.createElement("div");
+  notice.id="versionNotice";
+  notice.style.cssText="position:fixed;z-index:20000;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;align-items:center;justify-content:center;gap:12px;background:#14243c;color:white;padding:12px;font:15px system-ui";
+  notice.textContent="Nueva versión disponible. Guarda tus cambios antes de recargar.";
+  for(const label of ["Recargar","Luego"]){
+    const button=document.createElement("button");
+    button.type="button";
+    button.style.cssText="width:auto;margin:0;padding:8px;font-size:14px";
+    button.textContent=label;
+    button.onclick=()=>label==="Luego"?notice.remove():location.reload();
+    notice.append(button);
   }
+  document.body.append(notice);
 }
+if(worker){
+  const askVersion=()=>worker.controller?.postMessage("flysea-version");
+  worker.addEventListener("message",event=>{
+    if(event.source===worker.controller && event.data?.type==="flysea-version" &&
+       event.data.cacheName!=="flysea-shell-"+buildVersion.replace(/\.(\d+)$/,"-$1"))offerRefresh();
+  });
+  worker.addEventListener("controllerchange",askVersion);
+  async function checkUpdate(){
+    if(document.visibilityState!=="visible")return;
+    askVersion();
+    if(navigator.onLine){
+      try{await (await worker.getRegistration())?.update()}catch{}
+    }
+  }
+  document.addEventListener("visibilitychange",checkUpdate);
+  window.addEventListener("pageshow",checkUpdate);
+  askVersion();
+}
+if(refreshVersion)refreshVersion.onclick=async()=>{
+  refreshVersion.disabled=true;
+  refreshVersion.textContent="Comprobando…";
+  try{
+    const response=await fetch("./index.html?check=version",{cache:"no-store"});
+    if(!response.ok)throw Error();
+    const html=await response.text();
+    if(!navigator.onLine || !html.includes("revision.mjs?v="))throw Error();
+    if(!html.includes("revision.mjs?v="+buildVersion+'"'))return location.reload();
+    refreshVersion.textContent="Versión "+buildVersion+" al día";
+    await (await worker?.getRegistration())?.update();
+  }catch{
+    refreshVersion.textContent="Sin verificar · Reintentar";
+  }finally{refreshVersion.disabled=false}
+};
 
 // Consulta preventiva al inicio, solo con permiso de ubicación.
 if(el('weatherStatus')){

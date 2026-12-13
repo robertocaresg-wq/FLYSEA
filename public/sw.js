@@ -1,4 +1,4 @@
-const cacheName = "flysea-shell-3.4-10";
+const cacheName = "flysea-shell-3.4-11";
 const shell = ["private.js","private.css",
   "revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
@@ -55,6 +55,7 @@ self.addEventListener("fetch", (e) => {
   if (
     e.request.method !== "GET" ||
     url.origin !== location.origin ||
+    url.searchParams.get("check") === "version" ||
     !paths.has(url.pathname)
   )
     return;
@@ -67,4 +68,10 @@ self.addEventListener("fetch", (e) => {
       return (await cache.match(url.pathname)) || Response.error();
     }),
   );
+});
+
+// Una página restaurada puede seguir mostrando recursos de la versión anterior.
+self.addEventListener("message", event => {
+  if (event.data === "flysea-version")
+    event.source?.postMessage({type:"flysea-version",cacheName});
 });
