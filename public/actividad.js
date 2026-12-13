@@ -97,6 +97,9 @@ function actividad(el, sites, sea) {
  .fishActivity .solNav{position:fixed;bottom:0;left:0;right:0;z-index:999;margin:auto;max-width:680px;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;padding:6px 14px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #0003;box-sizing:border-box}
  .fishActivity .solPlace{grid-column:1/-1;margin:0}
  .fishActivity .solNav :is(button,input,select){box-sizing:border-box;margin:0!important;width:100%!important;min-width:0;height:44px;padding:4px 10px!important;font-size:16px!important;color:white!important;background:#203650!important;border:0!important;text-align:center}
+ .fishActivity .solNav .solPlace select{-webkit-appearance:none;appearance:none;border-radius:6px;padding-right:36px!important}
+ .fishActivity .solNav .solPlace{position:relative}
+ .fishActivity .solNav .solPlace::after{content:"▾";position:absolute;right:14px;top:10px;color:#b6c9e0;pointer-events:none}
  .fishActivity .solNav button{font-size:26px!important}
  .solContext,.solWeekly,.solLocation{padding:12px 0;border-bottom:1px solid #8886}
  .activity-open body>header,.activity-open>header{padding:8px 16px!important;min-height:0!important;position:static!important}.activity-open>header h1,.activity-open>header h2,.activity-open>header p,.activity-open>header a{display:none!important}.activity-open>header button{margin:0!important;padding:6px 12px!important;font-size:14px!important}.activity-open #panel{padding:0!important;margin:8px 0!important}.activity-open #panel details{padding:8px!important;margin:0!important;border-radius:8px!important}.activity-open #panel summary{font-size:12px!important}.activity-open .sol header{display:none!important}.activity-open .solDate{font-size:12px!important} </style><h2 style="font-size:21px;margin:8px 0 12px">Actividad de los peces</h2>
