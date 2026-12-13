@@ -13,7 +13,15 @@ with sync_playwright() as pw:
         p.goto(site+path)
         p.wait_for_selector('#fsLogin form')
         assert p.locator('input').count()==2
+        if path=='admin.html':
+            assert p.locator('input[type=password]').count()==1
+        else:
+            assert p.locator('input[type=password]').count()==0
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),path
+    p.fill('[name=mail]','roberto.caresg@gmail.com')
+    p.get_by_text('Acceso de administrador',exact=True).click()
+    p.wait_for_selector('input[type=password]')
+    p.goto(site)
     if os.getenv('LIVE_ONLY'):
         assert not errors,errors
         b.close()
@@ -29,7 +37,14 @@ with sync_playwright() as pw:
     p.fill('[name=mail]',user['email'])
     p.click('#fsLogin button')
     p.get_by_text('Sin acceso autorizado.',exact=False).wait_for()
-    p.evaluate("s=>localStorage.setItem('flysea-auth',JSON.stringify(s))",session)
+    p.goto(site+'admin.html')
+    p.route('**/auth/v1/token?grant_type=password',lambda route: route.fulfill(json=dict(session,expires_in=3600,token_type='bearer',user={**user,'email':'roberto.caresg@gmail.com'})))
+    p.fill('[name=email]','roberto.caresg@gmail.com')
+    p.fill('[name=password]','simulated-only')
+    p.click('#fsLogin button')
+    p.get_by_text('Autorizar',exact=True).wait_for()
+    p.reload()
+    p.get_by_text('Autorizar',exact=True).wait_for()
     for path in ['','perfil.html','admin.html','mar.html','mosca.html']:
         p.goto(site+path)
         p.wait_for_selector('html:not(.locked)')
