@@ -170,16 +170,87 @@ html[data-sky=snow] .rainLayer{opacity:.85;background:radial-gradient(circle,#ff
 @keyframes cloudTravel{from{transform:translate(-9%,0) scale(1.08)}to{transform:translate(13%,3%) scale(1.2)}}
 @keyframes rainTravel{to{transform:translate(-48px,96px)}}
 @media(prefers-reduced-motion:reduce){.skyMotion *{animation:none!important}}
-html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,300px)!important;max-height:300px!important;font-size:16px!important;border-radius:14px!important} html body>header #weatherStatus{margin:12px 0 8px!important;padding:12px 10px!important;font-size:18px!important;line-height:1.45!important;font-weight:650!important} body>header .skyMotion svg,body>header .skyMotion .rainLayer{animation:none!important} body>.weatherSky{display:none!important} html body>header #weatherStatus{animation:none!important;opacity:1!important;visibility:visible!important;position:static!important} html body>header .skyMotion,html body>.weatherSky,html body>#initialSky{display:none!important} html body>header:has(.modes){background:#243b4b!important} html body>header *{animation:none!important;transition:none!important} </style></head>
-  <body>
+html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,300px)!important;max-height:300px!important;font-size:16px!important;border-radius:14px!important} html body>header #weatherStatus{margin:12px 0 8px!important;padding:12px 10px!important;font-size:18px!important;line-height:1.45!important;font-weight:650!important} body>header .skyMotion svg,body>header .skyMotion .rainLayer{animation:none!important} body>.weatherSky{display:none!important} html body>header #weatherStatus{animation:none!important;opacity:1!important;visibility:visible!important;position:static!important} html body>header .skyMotion,html body>.weatherSky,html body>#initialSky{display:none!important} html body>header:has(.modes){background:#243b4b!important} html body>header *{animation:none!important;transition:none!important} </style>    <style>
+      @media(min-width:951px) and (min-height:601px){.home .forecastNotice{margin:16px 0;padding:16px;border:1px solid #8799a8;border-radius:12px;text-align:left}.home .homeTools a{display:block;margin:10px}}
+      /* Inicio se ajusta a la altura visible, incluida la barra del navegador. */
+      @media(max-width:950px), (max-height:600px) {
+        html:not(.locked) body.home {
+          --space:clamp(4px,calc(3dvh - 14px),14px);
+          display:flex;flex-direction:column;min-height:100svh;min-height:100dvh;
+          padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+          font-size:clamp(14px,2dvh,16px);line-height:1.22;
+        }
+        html body.home>header:has(.modes) {
+          flex:1;display:flex;flex-direction:column;gap:var(--space);
+          width:100%;max-width:600px;margin:0 auto;padding:var(--space) 10px 0;
+          overflow:visible;
+        }
+        .home header p,.home header h1{margin:0}
+        .home header h1{font-size:clamp(24px,4dvh,34px)}
+        .home .intro,.home .homeTools{display:flex;align-items:center;justify-content:space-between;gap:6px}
+        .home .intro small{font-size:clamp(11px,3.2vw,14px)}
+        .home .homeTools a{padding:8px;white-space:nowrap}
+        .home #refreshVersion{font-size:13px;padding:7px 12px;margin:0;min-height:36px}
+        .home #welcome{font-weight:600}
+        .home #homeLicense{width:100%;margin:0;padding:clamp(7px,1.3dvh,12px) 12px}
+        .home #homeLicense #licenseSummary{line-height:1.22;padding:0 14px 4px 0}
+        .home #licenseHeadline{font-size:1.12em}
+        .home #homeLicense small{padding-top:3px}
+        .home #homeLicense+a{margin:0!important;font-size:13px;padding:4px 0}
+        html body.home>header .modes{width:100%;margin:0;flex:1;gap:10px;min-height:86px}
+        html body.home>header .modes button{height:auto!important;max-height:none!important;gap:6px!important;padding:6px;font-size:clamp(14px,4vw,17px)!important;line-height:1.2}
+        html body.home>header .modes button svg{width:clamp(32px,6dvh,64px);height:clamp(32px,6dvh,64px)}
+        .home .forecastNotice{border:1px solid #8799a8;border-radius:12px;text-align:left;padding:var(--space) 10px}
+        .home .forecastNotice small{display:block;font-size:12px}
+        html body.home>header #weatherStatus{background:#10223be6;color:white;margin:4px 0!important;padding:6px!important;font-size:14px!important;line-height:1.2!important;border-radius:7px}
+        .home #weatherStatus>span{margin:1px 4px 1px 0!important;gap:2px!important;font-size:12px}
+        .home #weatherStatus span span{font-size:15px!important}
+        .home .forecastNotice details{font-size:13px;margin-top:4px}
+        .home .magazine a{display:inline-block;padding:6px}
+        body.home>footer{margin:0 auto;padding:2px;line-height:1.2}
+        body.home>details{width:min(96%,600px);margin:4px auto!important;padding:7px 10px!important;font-size:13px!important}
+        body.home>details[open]{position:fixed!important;inset:auto 0 env(safe-area-inset-bottom);max-height:88dvh;overflow:auto;box-shadow:0 0 0 100vmax #0008}
+      }
+        @media(max-width:950px), (max-height:600px){
+          html body.home>details{background:var(--fs-surface)!important;color:var(--fs-fg)!important}
+          html body.home>header::before{content:"";position:absolute;inset:0;background:#061b3480;z-index:-1;pointer-events:none}
+          html body.home>header :is(h1,a,p:not(#weatherStatus),small,strong,summary){color:#fff!important}
+          html body.home>header #weatherStatus{color:#fff}
+          html body.home>footer{color:var(--fs-fg)!important;text-shadow:none!important}
+        }
+      @media(max-height:700px){
+        .home .forecastNotice small,.home #homeLicense small{font-size:11px}
+        .home .magazine a{padding:3px}
+        html body.home>header .modes{min-height:64px}
+        html body.home>header .modes button{font-size:14px!important;gap:3px!important}
+        html body.home>header .modes button svg{width:30px;height:30px}
+        .home .forecastNotice{font-size:13px}
+        html body.home>header #weatherStatus{font-size:12px!important;padding:3px!important}
+      }
+      @media(orientation:landscape) and (max-height:540px) {
+        html body.home>header:has(.modes){display:grid;max-width:900px;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto 1fr auto;column-gap:14px;align-items:center}
+        .home .intro,.home .homeTools,.home #welcome,.home #homeLicense,.home #homeLicense+a{grid-column:1}
+        .home .modes{grid-area:1/2/4/3;align-self:stretch}
+        .home .forecastNotice{grid-area:4/2}
+        .home .magazine{grid-area:5/2}
+        .home .intro small{font-size:11px}
+        .home header h1{font-size:21px}
+        html body.home>header:has(.modes){gap:2px 12px}
+        body.home>details{margin:2px auto!important;padding:4px 10px!important}
+        .home #homeLicense+a,.home .magazine a{padding:1px 0}
+        .home .homeTools a{padding:4px}
+        .home #refreshVersion{min-height:32px;padding:4px 7px}
+      }
+    </style>
+</head>
+  <body class="home">
 <div id="initialSky" aria-hidden="true" style="position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(165deg,#788b9f,#c8d4df)"></div>
 <style>body>header,body>footer{position:relative;z-index:1}html body>header:has(.modes),html body>footer{background:transparent!important}html[data-sky] #initialSky{display:none}</style>
     <header style="background:transparent!important;background-color:transparent!important;position:relative;z-index:2">
-      <div class="skyMotion" aria-hidden="true"><svg viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice"><defs><filter id="cloudTexture" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".012 .024" numOctaves="4" seed="8"/><feColorMatrix type="matrix" values="0 0 0 0 .86 0 0 0 0 .9 0 0 0 0 .96 0 0 0 3 -1.1"/><feGaussianBlur stdDeviation="1.5"/></filter><radialGradient id="cloudFade"><stop stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient><mask id="cloudMask"><ellipse cx="300" cy="180" rx="340" ry="230" fill="url(#cloudFade)"/><ellipse cx="100" cy="430" rx="300" ry="200" fill="url(#cloudFade)"/><ellipse cx="490" cy="550" rx="300" ry="210" fill="url(#cloudFade)"/></mask></defs><rect width="600" height="900" filter="url(#cloudTexture)" mask="url(#cloudMask)"/></svg><div class="rainLayer"></div></div><h1>FLYSEA</h1>
-      <small>Pesca · GPS · Bitácora | 3.4.15</small>
-      <button id="refreshVersion" type="button" style="display:block;margin:6px auto;width:auto;padding:8px 14px;font-size:14px">Comprobar actualización</button>
+      <div class="skyMotion" aria-hidden="true"><svg viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice"><defs><filter id="cloudTexture" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".012 .024" numOctaves="4" seed="8"/><feColorMatrix type="matrix" values="0 0 0 0 .86 0 0 0 0 .9 0 0 0 0 .96 0 0 0 3 -1.1"/><feGaussianBlur stdDeviation="1.5"/></filter><radialGradient id="cloudFade"><stop stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient><mask id="cloudMask"><ellipse cx="300" cy="180" rx="340" ry="230" fill="url(#cloudFade)"/><ellipse cx="100" cy="430" rx="300" ry="200" fill="url(#cloudFade)"/><ellipse cx="490" cy="550" rx="300" ry="210" fill="url(#cloudFade)"/></mask></defs><rect width="600" height="900" filter="url(#cloudTexture)" mask="url(#cloudMask)"/></svg><div class="rainLayer"></div></div><div class="intro"><h1>FLYSEA</h1>
+      <small>Pesca · GPS · Bitácora | 3.4.16</small></div>
+      <div class="homeTools"><button id="refreshVersion" type="button" >Comprobar actualización</button><a href="./perfil.html">Mi perfil</a></div>
       <p id="welcome">Tu próxima aventura comienza aquí</p><button hidden id="google" style="width:auto;background:white;color:#102a36">Continuar con Google</button>
-      <p><a href="./perfil.html">Mi perfil</a></p>
       <div id="homeLicense">
         <a id="licenseSummary" href="./perfil.html#licenses"><b id="licenseHeadline">Licencia de pesca</b><span id="licenseScope"></span><small id="licenseDates"></small></a>
         <small>Según tus registros en este dispositivo</small>
@@ -188,8 +259,8 @@ html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,30
         <button onclick="location.href = './mar.html'"><svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 39c12 0 13-23 29-23 10 0 15 7 15 13-8-5-14-1-14 5 0 8 12 10 24 5M5 48c8 0 10-4 16-4s10 4 16 4 10-4 16-4h6"/></svg><span>Pesca en mar</span></button
         ><button onclick="location.href = './mosca.html'"><svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16c13-9 31-7 40 4M13 27l27 11v8a9 9 0 0 1-18 0v-3l5 4M16 19l24 19M23 19l2 11M31 23l1 11M13 31l14 1"/><circle cx="43" cy="36" r="3"/></svg><span>Pesca con mosca</span></button>
       </div>
-      <div style="margin:16px 0;padding:16px;border:1px solid #8799a8;border-radius:12px;text-align:left"><strong style="font-size:17px">Aviso preventivo · próximas 12 horas</strong><p id="weatherStatus" role="status" style="color:#cbd5e1">◷ Consultando condiciones locales…</p><small style="font-size:12px">Pronóstico preventivo · no reemplaza alertas oficiales</small></div>
-      <p>
+      <div class="forecastNotice"><strong>Aviso preventivo · próximas 12 horas</strong><p id="weatherStatus" role="status" style="color:#cbd5e1">◷ Consultando condiciones locales…</p><small style="font-size:12px">Pronóstico preventivo · no reemplaza alertas oficiales</small></div>
+      <p class="magazine">
         <a
           href="https://drive.google.com/drive/folders/1IpEs0B4nBtxzA-ctKAsguqnnUqQyiC9Q"
           >Revista FLYSEA</a
@@ -210,5 +281,5 @@ html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,30
     <footer>Roberto Cares Guarda</footer>
   <style>html body>header .modes button{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:14px!important;background-image:none!important;text-shadow:none!important;color:#fff!important;border:1px solid #ffffff25!important}html body>header .modes button:first-child{background:#163e58!important}html body>header .modes button:last-child{background:#43553e!important}html body>header .modes button svg{width:64px;height:64px;flex:none;display:block}html body>header .modes button span{display:block;text-align:center}</style>
 </body>
-  <link rel="stylesheet" href="./revision.css?v=3.4.15"><script data-private="./revision.mjs?v=3.4.15"></script>
+  <link rel="stylesheet" href="./revision.css?v=3.4.16"><script data-private="./revision.mjs?v=3.4.16"></script>
 <script data-private="./visitas.js?v=34"></script><script src="./private.js?v=sol-42"></script></html>
