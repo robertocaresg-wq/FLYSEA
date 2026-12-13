@@ -170,7 +170,7 @@ html[data-sky=snow] .rainLayer{opacity:.85;background:radial-gradient(circle,#ff
 @keyframes cloudTravel{from{transform:translate(-9%,0) scale(1.08)}to{transform:translate(13%,3%) scale(1.2)}}
 @keyframes rainTravel{to{transform:translate(-48px,96px)}}
 @media(prefers-reduced-motion:reduce){.skyMotion *{animation:none!important}}
-html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,300px)!important;max-height:300px!important;font-size:16px!important;border-radius:14px!important} html body>header #weatherStatus{margin:12px 0 8px!important;padding:12px 10px!important;font-size:18px!important;line-height:1.45!important;font-weight:650!important} body>header .skyMotion svg,body>header .skyMotion .rainLayer{animation:none!important} body>.weatherSky{display:none!important} html body>header #weatherStatus{animation:none!important;opacity:1!important;visibility:visible!important;position:static!important} html body>header .skyMotion,html body>.weatherSky,html body>#initialSky{display:none!important} html body>header:has(.modes){background:#243b4b!important} html body>header *{animation:none!important;transition:none!important} </style>    <style>
+html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,300px)!important;max-height:300px!important;font-size:16px!important;border-radius:14px!important} html body>header #weatherStatus{margin:12px 0 8px!important;padding:12px 10px!important;font-size:18px!important;line-height:1.45!important;font-weight:650!important}   html body>header #weatherStatus{animation:none!important;opacity:1!important;visibility:visible!important;position:static!important}    </style>    <style>
       @media(min-width:951px) and (min-height:601px){.home .forecastNotice{margin:16px 0;padding:16px;border:1px solid #8799a8;border-radius:12px;text-align:left}.home .homeTools a{display:block;margin:10px}}
       /* Inicio se ajusta a la altura visible, incluida la barra del navegador. */
       @media(max-width:950px), (max-height:600px) {
@@ -242,7 +242,14 @@ html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,30
         .home #refreshVersion{min-height:32px;padding:4px 7px}
       }
     </style>
-</head>
+<style>
+html body.home>header:has(.modes){background:transparent!important;background-color:transparent!important}
+html body.home>header>.skyMotion{display:none}
+html[data-sky] body.home>.weatherSky{display:block!important}
+html:not([data-sky]) body.home>#initialSky{display:block!important}
+html[data-sky] body.home>#initialSky{display:none!important}
+html body.home>header::before{background:#061b3426}
+</style></head>
   <body class="home">
 <div id="initialSky" aria-hidden="true" style="position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(165deg,#788b9f,#c8d4df)"></div>
 <style>body>header,body>footer{position:relative;z-index:1}html body>header:has(.modes),html body>footer{background:transparent!important}html[data-sky] #initialSky{display:none}</style>
@@ -267,9 +274,7 @@ html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,30
         >
       </p>
     </header>
-<script>
-(()=>{const h=document.querySelector('header');const paint=()=>{const s=document.documentElement.dataset.sky;const night=document.documentElement.dataset.skyNight==='yes';const colors=night?'#101a34,#455b78':s==='rain'||s==='storm'?'#34465d,#8194a7':s==='cloud'||s==='fog'||s==='snow'?'#637b92,#c5d3df':'#347fb7,#b4d9ef';h.style.setProperty('background','linear-gradient(160deg,'+colors+')','important');};new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-sky','data-sky-night']});paint();})();
-</script>
+
     <script defer src="./config.js"></script><script defer src="./supabase.js"></script><script defer src="./cuenta.js?v=31"></script><script data-private="./inicio.js?v=34"></script>
     <footer>Roberto Cares</footer>
   <style>html body>header .modes button{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:14px!important;background-image:none!important;text-shadow:none!important;color:#fff!important;border:1px solid #ffffff25!important}html body>header .modes button:first-child{background:#163e58!important}html body>header .modes button:last-child{background:#43553e!important}html body>header .modes button svg{width:64px;height:64px;flex:none;display:block}html body>header .modes button span{display:block;text-align:center}</style>
