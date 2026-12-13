@@ -72,21 +72,36 @@ function actividad(el, sites, sea) {
           continue;
         if (lon < -80 || !Number.isFinite(lat) || !Number.isFinite(lon))
           continue;
-        sites.push([name, lat, lon, lat < -43.8 ? "Aysén" : ""]);
+        sites.push([name, lat, lon, lat < -43.8 ? "Aysén" : "", type]);
       }
     })
     .catch(() => {});
+  el.classList.add("fishActivity");
   el.innerHTML = `<style>
- .sol{background:#102a36;color:white;border-radius:18px;padding:16px;margin:12px 0;font:14px/1.55 system-ui}
- .sol.full{position:fixed;inset:0;z-index:10000;overflow:auto;margin:0;border-radius:0}
- .sol header{display:flex;justify-content:space-between;align-items:center;background:none;padding:0;position:static}
- .sol strong{color:#65efda;font-size:19px}
- .sol button{width:auto;padding:9px;margin:0}
- .sol svg{width:100%;display:block;max-height:60vh}
- .sol p{color:inherit}\n .sol{background:var(--fs-bg,#101010)!important;color:var(--fs-fg,#fff)!important;padding:14px;border:1px solid var(--fs-border,#444)}\n .sol strong{color:inherit!important}.sol h3{font-size:21px;margin:22px 0 12px}.solDate{font-size:13px}.solState,.solPeriod{padding:15px 0;border-block:1px solid var(--fs-border,#444);text-align:center}.solMetrics{display:flex;justify-content:space-around;align-items:center;gap:8px;text-align:center}.solMetrics b{font-size:clamp(16px,5vw,25px);font-variant-numeric:tabular-nums}.sol small{display:block;color:var(--fs-muted,#aaa)}.sol .fishGroup{display:flex;justify-content:center;align-items:center;gap:3px}.sol svg.fishMark{width:40px;height:32px;display:inline-block;flex:none;max-width:100%;filter:none!important}.solLegend{display:grid;grid-template-columns:110px 1fr;align-items:center;padding:9px 0}.sol details{margin-top:18px;padding:12px}.sol .solChart{margin:12px 0}
- .solLocation,.solWeekly,.solContext{margin:10px 0;padding:10px 0;border-bottom:1px solid var(--fs-border,#444)} .solLocation summary,.solWeekly summary,.solContext summary{cursor:pointer;font-size:14px} .solNav button{width:auto!important;padding:9px!important;margin:0!important} .sol h3{font-size:17px;margin:16px 0 8px}.solState{padding:10px 0}.solChart{max-height:230px}.solNav input{margin:0!important} .activity-open .sol{padding:10px!important;margin:8px 0!important}.activity-open .sol header{min-height:0!important;height:auto!important;padding:0!important;margin:0!important;background:none!important;position:static!important}.activity-open .sol header strong{font-size:15px!important}.activity-open .sol header button{font-size:12px!important;padding:6px!important}.activity-open .solPlace{margin:4px 0!important}.activity-open .solLocation{margin:3px 0!important;padding:4px 0!important}.activity-open .solNav button{font-size:24px!important;min-width:38px!important}.activity-open .solDate{margin:5px 0!important}.activity-open .sol h3{margin:10px 0 5px!important}.activity-open .solState{padding:7px 0!important} .activity-open body>header,.activity-open>header{padding:8px 16px!important;min-height:0!important;position:static!important}.activity-open>header h1,.activity-open>header h2,.activity-open>header p,.activity-open>header a{display:none!important}.activity-open>header button{margin:0!important;padding:6px 12px!important;font-size:14px!important}.activity-open #panel{padding:0!important;margin:8px 0!important}.activity-open #panel details{padding:8px!important;margin:0!important;border-radius:8px!important}.activity-open #panel summary{font-size:12px!important}.activity-open .sol header{display:none!important}.activity-open .solDate{font-size:12px!important} </style><h2 style="font-size:21px;margin:8px 0 12px">Actividad de los peces</h2>
+ .fishActivity{padding-bottom:calc(138px + env(safe-area-inset-bottom));--accent:${sea?'#64dafe':'#65e4c1'}}
+ .fishActivity .sol,.fishActivity .solNav{background:#101e32!important;color:#eff7ff!important;font:15px/1.45 system-ui;font-variant-numeric:tabular-nums}
+ .fishActivity .sol{overflow:hidden;border-radius:14px;margin:10px 0}
+ .sol .band,.sol .row,.sol .status{padding:13px 14px;border-bottom:1px solid #30425a}
+ .sol .band{background:#1d304a;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)!important}
+ .sol .row,.sol .pair,.sol .status{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ .sol .pair{justify-content:center;flex-wrap:wrap}
+ .sol .status{font-size:20px;font-weight:650}
+ .fishActivity .sol svg{filter:none!important}
+ html body.activity-open .fishActivity .sol .row small,html body.activity-open .fishActivity .sol .status small{display:block;font:13px/1.5 system-ui;color:#b6c9e0!important}
+ .sol .row>div:last-child{text-align:right}
+ .sol .fishMark{width:29px;height:24px;display:inline-block;color:var(--accent)!important}
+ .sol .solChart{width:100%;display:block}
+ .sol .live{color:var(--accent)!important}
+ .sol .major{border-left:4px solid #ad91ff}
+ .sol .minor{border-left:4px solid #62d9ff}
+ .fishActivity .solNav{position:fixed;bottom:0;left:0;right:0;z-index:999;margin:auto;max-width:680px;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;padding:6px 14px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #0003;box-sizing:border-box}
+ .fishActivity .solPlace{grid-column:1/-1;margin:0}
+ .fishActivity .solNav :is(button,input,select){box-sizing:border-box;margin:0!important;width:100%!important;min-width:0;height:44px;padding:4px 10px!important;font-size:16px!important;color:white!important;background:#203650!important;border:0!important;text-align:center}
+ .fishActivity .solNav button{font-size:26px!important}
+ .solContext,.solWeekly,.solLocation{padding:12px 0;border-bottom:1px solid #8886}
+ .activity-open body>header,.activity-open>header{padding:8px 16px!important;min-height:0!important;position:static!important}.activity-open>header h1,.activity-open>header h2,.activity-open>header p,.activity-open>header a{display:none!important}.activity-open>header button{margin:0!important;padding:6px 12px!important;font-size:14px!important}.activity-open #panel{padding:0!important;margin:8px 0!important}.activity-open #panel details{padding:8px!important;margin:0!important;border-radius:8px!important}.activity-open #panel summary{font-size:12px!important}.activity-open .sol header{display:none!important}.activity-open .solDate{font-size:12px!important} </style><h2 style="font-size:21px;margin:8px 0 12px">Actividad de los peces</h2>
  <label class="solPlace"><select aria-label="Lugar de pesca"></select></label><details class="solLocation"><summary>Buscar otro lugar · GPS</summary><label>Buscar sector<input type="search" placeholder="Nombre del lugar"></label><button type="button">Usar GPS</button></details><small></small>
- <label hidden>Fecha de actividad<select></select></label><div class="solNav" style="display:flex;gap:8px;align-items:center"><button type="button" data-prev aria-label="Día anterior">‹</button><input type="date" aria-label="Elegir día completo" style="flex:1;min-width:0"><button type="button" data-next aria-label="Día siguiente">›</button></div><div class="sol"></div>
+ <label hidden>Fecha de actividad<select></select></label><div class="solNav" ><button type="button" data-prev aria-label="Día anterior">‹</button><input type="date" aria-label="Elegir día completo" style="flex:1;min-width:0"><button type="button" data-next aria-label="Día siguiente">›</button></div><div class="sol"></div>
  <details class="solContext"><summary>Información ambiental y metodología</summary><p>Estimación orientativa solunar, sin garantía científica de captura. El nivel diario resume el pico horario estimado según fase y pasos lunares, amanecer y atardecer. Los factores ambientales se muestran como contexto y no modifican el índice.</p>
  <p class="env"></p><a href="https://open-meteo.com/" target="_blank" rel="noopener">Modelos Open-Meteo</a></details>`;
   const [place, day] = el.querySelectorAll("select"),
@@ -97,7 +112,8 @@ function actividad(el, sites, sea) {
   const calendar=el.querySelector("input[type=date]");
   const nav=el.querySelector(".solNav");
   const locationLabel=el.querySelector(".solPlace"),locationDetails=el.querySelector(".solLocation");
-  box.after(locationLabel,locationDetails,note);
+  nav.prepend(locationLabel);
+  box.before(locationDetails,note);
   let selectedDate="";
   calendar.onchange=()=>{if(calendar.value){selectedDate=calendar.value;render();log();}};
   function shiftDay(n){const d=new Date((calendar.value||new Date().toISOString().slice(0,10))+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);selectedDate=d.toISOString().slice(0,10);render();log();}
@@ -141,10 +157,11 @@ function actividad(el, sites, sea) {
   function render() {
     if (place.selectedIndex < 0) return;
     const id = ++serial,
-      [name, lat, lon, region] = sites[+place.value],
+      [name, lat, lon, region, type] = sites[+place.value],
       zone = ["Aysén", "Magallanes"].includes(region)
         ? "America/Punta_Arenas"
         : "America/Santiago";
+    const river = /^(Río|Estero)\b/.test(type || name);
     const iso = (d) =>
       new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(d);
     const clock = (t) =>
@@ -195,47 +212,45 @@ function actividad(el, sites, sea) {
       { sun, events, bars, level } = week[index];
     const fmt = (t) =>
       clock(t) + (t < start ? " (−1 día)" : t >= end ? " (+1 día)" : "");
+    const periods = events.map(e=>({...e,a:e.t-e.r*3600000,b:e.t+e.r*3600000}));
+    const following = chosen===today ? (week[index+1] || solunar(lat,lon,end,midnight(iso(end+36*3600000)))) : null;
+    const upcoming = periods.concat((following?.events || []).map(e=>({...e,a:e.t-e.r*3600000,b:e.t+e.r*3600000})).filter(e=>e.a>=end));
+    const kind=e=>e.r===1?'Mayor':'Menor';
+    const eventName=e=>e.name==='Salida'?'Salida de la luna':e.name==='Puesta'?'Puesta de la luna':e.name;
+    const x=t=>16+328*(t-start)/(end-start);
+    const rise=sun.find(e=>e.name==='Amanecer'),set=sun.find(e=>e.name==='Atardecer');
+    const duration=t=>{const m=Math.ceil(t/60000);return Math.floor(m/60)+' h '+m%60+' min'};
     function draw() {
-      const now = Date.now(),
-        current = now >= start && now < end;
+      const now=Date.now(), current=now>=start && now<end;
+      const active=current && periods.find(e=>e.a<=now && now<e.b);
+      const next=current && upcoming.find(e=>e.a>now);
+      const rating=current?[60,70,80].filter(n=>bars[Math.floor(48*(now-start)/(end-start))]>=n).length:level;
       const fish=n=>n?Array.from({length:n},()=>'<svg class="fishMark" viewBox="0 0 48 36" aria-hidden="true"><path d="M3 18 Q10 10 18 8 Q25 1 34 7 L28 10 Q34 13 37 16 L45 12 L45 24 L37 20 Q32 25 27 27 L30 32 Q22 33 17 27 Q8 25 3 18Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="12" cy="16" r="1.6" fill="currentColor"/></svg>').join(''):'—';
-      const periods=events.map(e=>({...e,a:e.t-e.r*3600000,b:e.t+e.r*3600000})).sort((a,b)=>a.a-b.a);
-      const active=current?periods.find(e=>e.a<=now&&e.b>now):null;
-      const next=current?periods.find(e=>e.a>now):null;
-      const focus=active||next;
-      const duration=t=>{const m=Math.max(0,Math.ceil(t/60000));return Math.floor(m/60)+' h '+m%60+' min'};
-      const eventName=e=>e.name==='Salida'?'Salida de la luna':e.name==='Puesta'?'Puesta de la luna':e.name;
-      const x=t=>32+320*(t-start)/(end-start);
-      const rise=sun.find(e=>e.name==='Amanecer'),set=sun.find(e=>e.name==='Atardecer');
-      box.innerHTML = `<header><strong>Resumen diario</strong><button>${box.classList.contains("full")?"Cerrar":"Ampliar"}</button></header>
-      <p class="solDate">${name.replaceAll("&","&amp;").replaceAll("<","&lt;")} · ${new Intl.DateTimeFormat('es-CL',{dateStyle:'full',timeZone:zone}).format(start)}</p>
-      <svg class="solChart" viewBox="0 0 368 210" role="img" aria-label="Índice solunar estimado en intervalos de media hora">
-      <rect x="32" y="10" width="320" height="160" rx="5" fill="currentColor" opacity=".06"/>
-      ${rise&&set?`<rect x="${x(rise.t)}" y="10" width="${x(set.t)-x(rise.t)}" height="160" fill="currentColor" opacity=".12"/>`:''}
-      ${[0,25,50,75,100].map(n=>`<path d="M32 ${170-n*1.6}h320" stroke="currentColor" opacity=".15"/>`).join('')}
-      ${bars.map((v,i)=>`<rect x="${32+i*320/bars.length}" y="${170-v*1.6}" width="${320/bars.length-1.2}" height="${v*1.6}" rx="2" fill="currentColor" opacity=".78"><title>${clock(start+i*(end-start)/bars.length)} · ${v}/100</title></rect>`).join('')}
-      ${[0,4,8,12,16,20,24].map(h=>`<text x="${32+h*320/24}" y="190" text-anchor="middle" fill="currentColor" font-size="10">${h===24?'24':clock(start+h*(end-start)/24).slice(0,2)} h</text>`).join('')}
-      <text x="2" y="18" fill="currentColor" font-size="9">máx.</text><text x="2" y="170" fill="currentColor" font-size="9">mín.</text>
-      ${current?`<path d="M${x(now)} 8v164" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/><path d="M${x(now)-4} 177h8l-4 -6Z" fill="currentColor"/>`:''}</svg>
-      <div class="solDateSlot"></div>
-      <h3>${current?'Estado actual':'Previsión del día'}</h3>
-      <div class="solState">${focus?`<small>${active?'En curso':'Siguiente período'} · ${focus.r===1?'Mayor':'Menor'}</small><div class="solMetrics"><div><b>${fmt(focus.a)}</b><small>Inicio</small></div><div class="fishGroup">${fish(focus.r===1?2:1)}</div><div><b>${fmt(focus.b)}</b><small>Fin</small></div></div><p>${eventName(focus)} · ${duration((active?focus.b:focus.a)-now)} ${active?'para finalizar':'para comenzar'}</p>`:'<p>Consulta los períodos del día en el detalle inferior.</p>'}</div>
-      <h3>Actividad del día</h3><div class="solMetrics"><div><b>${rise?clock(rise.t):'—'}</b><small>Amanecer</small></div><div><b>${set?clock(set.t):'—'}</b><small>Atardecer</small></div></div>
-
-      <div class="solState"><div class="fishGroup">${fish(level)}</div><b>${labels[level]}</b><small>Actividad estimada del día</small></div>
-      <details><summary>Horarios de todos los períodos</summary>${periods.map((e,i)=>`<div class="solPeriod"><small>${e.t<start?'Período del día anterior':'Período '+(i+1)}</small><div class="solMetrics"><div><b>${fmt(e.a)}</b><small>Inicio</small></div><div><b>${fmt(e.b)}</b><small>Fin</small></div><div class="fishGroup">${fish(e.r===1?2:1)}</div></div><p>Período ${e.r===1?'mayor':'menor'} · ${eventName(e)}</p></div>`).join('')}</details>
-      <details><summary>Ayuda · escala de actividad</summary>${labels.map((l,i)=>`<div class="solLegend"><span class="fishGroup">${fish(i)}</span><span>${l}</span></div>`).join('')}<p>La teoría solunar estima ventanas de actividad a partir de eventos lunares y solares. No mide peces ni garantiza capturas.</p></details>`;
-      box.querySelector(".solDateSlot").append(nav);
-      box.querySelector("button").onclick = () => {
-        box.classList.toggle("full");
-        draw();
-      };
+      box.innerHTML = `
+        <div class="band">${current?'Estado actual · '+clock(now):'Previsión diaria'} · ${sea?'Mar':'Mosca'}</div>
+        <div class="status"><div>${labels[rating]}<small>${active?kind(active)+' hasta '+fmt(active.b):current?'Fuera de período':'Máximo estimado'}</small></div><div class="pair">${fish(rating)}</div></div>
+        ${next?`<div class="row"><div>Próximo período<small>${kind(next)} · ${fmt(next.a)}</small></div><b class="live">En ${duration(next.a-now)}</b></div>`:''}
+        <div class="band">Actividad del día · ${labels[level]}</div>
+        <div class="row"><div><small>↑ Amanecer</small>${rise?clock(rise.t):'—'}</div><div><small>↓ Atardecer</small>${set?clock(set.t):'—'}</div></div>
+        <svg class="solChart" viewBox="0 0 360 196" role="img" aria-label="Actividad solunar estimada cada media hora, hora local">
+          <defs><linearGradient id="solBars" gradientUnits="userSpaceOnUse" x1="0" y1="158" x2="0" y2="30"><stop stop-color="#54dfff"/><stop offset="1" stop-color="#ad70ff"/></linearGradient></defs>
+          <rect x="16" y="10" width="328" height="148" fill="#091328"/>
+          ${rise||set?`<rect x="${rise?x(rise.t):16}" y="10" width="${(set?x(set.t):344)-(rise?x(rise.t):16)}" height="148" fill="#314963"/>`:''}
+          ${sun.map(e=>`<path d="M${x(e.t)} 10v148" stroke="#ffcf77" stroke-dasharray="3 3"/>`).join('')}
+          ${[0,1,2,3,4].map(i=>`<path d="M16 ${158-i*37}h328" stroke="#ffffff30"/>`).join('')}
+          ${bars.map((v,i)=>`<rect x="${17+i*328/48}" y="${158-v*1.48}" width="5" height="${v*1.48}" rx="2" fill="url(#solBars)"><title>${clock(start+i*(end-start)/48)} · ${v}/100</title></rect>`).join('')}
+          ${Array.from({length:9},(_,i)=>`<text x="${16+i*41}" y="180" text-anchor="middle" fill="#c7dbef" font-size="12">${i===8?'24':clock(start+i*(end-start)/8).slice(0,2)}</text>`).join('')}
+          ${current?`<path d="M${x(now)} 8v153" stroke="#ff4656" stroke-width="2"/><circle cx="${x(now)}" cy="10" r="4" fill="#ff4656"/>`:''}
+        </svg>
+        ${[1,.5].map(r=>`<div class="band">Períodos ${r===1?'mayores':'menores'}</div>${periods.filter(e=>e.r===r).map(e=>`<div class="row ${r===1?'major':'minor'} ${active===e?'live':''}"><div><b>${fmt(e.a)} – ${fmt(e.b)}</b><small>${eventName(e)}</small></div><div>${clock(e.t)}<small>${active===e?'En curso':r===1?'2 h':'1 h'}</small></div></div>`).join('')||'<div class="row">Sin períodos</div>'}`).join('')}
+        <div class="band">Escala de actividad</div>
+        ${labels.map((l,i)=>`<div class="row"><span>${l}</span><div class="pair">${fish(i)}</div></div>`).join('')}`;
     }
     draw();
     clearInterval(timer);
     timer = setInterval(() => {
       if (!el.hidden)
-        !selectedDate && iso(Date.now()) !== dates[0] ? render() : draw();
+        iso(Date.now()) !== today ? render() : draw();
     }, 60000);
     const fields = [
       ["temperature_2m", "Aire"],
@@ -251,9 +266,21 @@ function actividad(el, sites, sea) {
           ]
         : [
             ["shortwave_radiation", "Radiación solar"],
-            ["river_discharge", "Caudal modelado de la cuenca"],
+            ...(river ? [["river_discharge", "Caudal modelado de la cuenca"]] : []),
           ]),
     ];
+    if (!sea) {
+      env.closest("details").open=true;
+      let advice=el.querySelector(".flyAdvice");
+      if(!advice){
+        advice=document.createElement("p");
+        advice.className="flyAdvice";
+        env.before(advice);
+      }
+      advice.textContent="Temperatura del agua sin medición verificada. "+(river
+        ? "Río o estero · Prueba una ninfa en deriva natural junto a los cambios de corriente. Comprueba el nivel local antes de vadear."
+        : "Agua dulce · En lagos y lagunas, explora los bordes de vegetación con un streamer y varía la profundidad.");
+    }
     const values = {}, readings=[];
     el.querySelector(".activityRisk")?.remove();
     const warning=document.createElement("div");
@@ -311,7 +338,7 @@ function actividad(el, sites, sea) {
     );
     if (sea)
       fetchModel("marine-api", "marine", "wave_height,sea_level_height_msl");
-    else fetchModel("flood-api", "flood", "river_discharge", "daily");
+    else if(river) fetchModel("flood-api", "flood", "river_discharge", "daily");
   }
   place.onchange = () => {
     note.textContent = "Selección manual";
