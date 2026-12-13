@@ -433,6 +433,7 @@ if(el('homeLicense')){
    const shown=active.length?active:records;
    const pending=!localStorage.getItem(legacyKey)&&localStorage.getItem(Account.prefix+"expiry");
    el("licenseHeadline").textContent=active.length?"Licencia vigente":exempt(today)?"Exención por edad declarada":!records.length?pending?"Licencia pendiente de asignación":"Registrar licencia de pesca":records.every(r=>r.status==="vencida")?"Licencia vencida":"Licencia sin vigencia actual";
+   el("licenseHeadline").style.setProperty("color",active.length?(active.some(r=>r.status==="próxima a vencer")?"#ffd166":"#62e6a2"):exempt(today)?"#62e6a2":records.length?"#ff7777":"#ffffff","important");
    el("licenseScope").textContent=!shown.length?"":source||shown.length===2?"Pesca aguas continentales y mar":"Pesca "+waters[shown[0].w].toLowerCase();
    el("licenseDates").textContent=records.map(r=>(records.length>1?waters[r.w]+" · ":"")+(r.active?r.status==="próxima a vencer"?"Próxima a vencer":"Vence":r.status)+" "+r.expiry.split("-").reverse().join("/")).join("\n");
  };
