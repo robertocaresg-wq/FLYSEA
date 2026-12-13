@@ -30,13 +30,13 @@ with sync_playwright() as pw:
     session=dict(user=user,access_token='test',refresh_token='mock',expires_at=int(time.time())+3600)
     def handle(route):
         key=route.request.url.split('/')[-1].split('?')[0]
-        data={'fs_request':False,'fs_access':{'admin':True},'flysea_profile':dict(name='QA',admin=True),'user':user,'fs_manage':dict(users=[dict(id='a2',name='Prueba',email='qa@example.invalid',state='Pendiente',visits=0)],events=None),'fs_admin':dict(stats={},profiles=[],audit=[])}.get(key,[])
+        data={'fs_begin_login':dict(ticket='demo'),'fs_access':{'admin':True},'flysea_profile':dict(name='QA',admin=True),'user':user,'fs_manage':dict(users=[dict(id='a2',name='Prueba',email='qa@example.invalid',state='Pendiente',visits=0)],events=None),'fs_admin':dict(stats={},profiles=[],audit=[])}.get(key,[])
         route.fulfill(json=data)
     p.route('https://*.supabase.co/**',handle)
     p.fill('[name=nickname]','QA')
     p.fill('[name=mail]',user['email'])
     p.click('#fsLogin button')
-    p.get_by_text('Sin acceso autorizado.',exact=False).wait_for()
+    p.get_by_text('Solicitud en revisión.',exact=False).wait_for()
     p.goto(site+'admin.html')
     p.route('**/auth/v1/token?grant_type=password',lambda route: route.fulfill(json=dict(session,expires_in=3600,token_type='bearer',user={**user,'email':'roberto.caresg@gmail.com'})))
     p.fill('[name=email]','roberto.caresg@gmail.com')

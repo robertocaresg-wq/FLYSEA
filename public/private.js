@@ -1,5 +1,22 @@
 (async () => {
   const {client,uid}=Account;
+  const callback=new URLSearchParams(location.search).has('code');
+  const waitKey='flysea-link-wait';
+  const verifierKey='flysea-auth-code-verifier';
+  const loading=document.createElement('main');
+  loading.id='fsLogin';
+  loading.textContent='Verificando acceso…';
+  loading.setAttribute('role','status');
+  document.body.append(loading);
+  function preload(){
+    for(const node of document.querySelectorAll('script[data-private]')){
+      const link=document.createElement('link');
+      link.rel=node.dataset.private.includes('.mjs')?'modulepreload':'preload';
+      link.as='script';link.href=node.dataset.private;document.head.append(link);
+    }
+  }
+  if(uid)preload();
+
   const panel=location.pathname.endsWith('/admin.html');
   const root=document.documentElement;
   const lock=()=>root.classList.add('locked');
@@ -129,10 +146,25 @@
     status.textContent=message;
     let poll,revision=0;
     const button=form.querySelector('button');
+    let countdown;
+    function coolingDown(){
+      clearTimeout(countdown);
+      const seconds=Math.ceil((Number(localStorage.getItem(waitKey)||0)-Date.now())/1000);
+      if(seconds>0&&seconds<=600){
+        button.disabled=true;
+        button.textContent='Volver a intentar en '+seconds+' s';
+        countdown=setTimeout(coolingDown,1000);
+        return true;
+      }
+      button.disabled=false;
+      if(button.textContent.startsWith('Volver a intentar'))button.textContent='Continuar';
+      return false;
+    }
+    if(coolingDown()&&!message)status.textContent='Revisa el último correo. Abre el enlace en este mismo navegador.';
     function stopWaiting(){
       revision++;
       clearTimeout(poll);
-      button.textContent='Continuar';
+      if(!button.disabled)button.textContent='Continuar';
     }
     form.addEventListener('input',stopWaiting);
     function waitForApproval(ticket){
@@ -162,6 +194,7 @@
     }
     form.onsubmit=async e=>{
       e.preventDefault();
+      if(button.disabled||coolingDown())return;
       stopWaiting();
       const generation=revision;
       button.disabled=true;
@@ -178,9 +211,23 @@
           return;
         }
         status.textContent="Enviando el enlace a tu correo…";
+        if(coolingDown())return;
+        button.disabled=true;
+        const previous=localStorage.getItem(verifierKey);
+        localStorage.setItem(waitKey,String(Date.now()+61000));
         const result=await client.auth.signInWithOtp({email:mail,options:{
           emailRedirectTo:location.origin+'/',shouldCreateUser:mail!=='roberto.caresg@gmail.com'
         }});
+        if(result.error){
+          // A rejected resend must not invalidate the previous link in this browser.
+          if(previous&&!localStorage.getItem('flysea-auth'))localStorage.setItem(verifierKey,previous);
+          if(result.error.status===429){
+            const quota=result.error.code==='over_email_send_rate_limit'||/email rate limit/i.test(result.error.message);
+            if(quota)localStorage.setItem(waitKey,String(Date.now()+300000));
+            status.textContent=quota?'El servicio alcanzó el límite de correos. Si ya recibiste un enlace, abre el último en este navegador. Si no, espera a que se renueve el cupo.':'Espera un minuto. Si ya recibiste el correo, usa el último enlace en este navegador.';
+            return;
+          }
+        }
         if(!result.error&&mail==='roberto.caresg@gmail.com'&&!document.querySelector('#adminOTP')){
           const fallback=document.createElement('details');
           fallback.id='adminOTP';
@@ -195,7 +242,7 @@
         }
         status.textContent=result.error?(result.error.status>=500?'El servicio de correo no pudo enviar el enlace. Inténtalo más tarde.':'No se pudo enviar el enlace. Comprueba el correo o inténtalo más tarde.'):'Revisa tu correo y abre el enlace en este navegador.';
       }catch{status.textContent='No se pudo consultar el acceso. Revisa tu conexión.'}
-      finally{button.disabled=false}
+      finally{coolingDown()}
     };
   }
   let checking=false,started=false,failed=false;
@@ -206,7 +253,8 @@
       const {data:{session},error}=await client.auth.getSession();
       if(error)throw error;
       if(!session&&started)return location.replace('./');
-      if(!session)return login(location.search.includes('error')?'Enlace vencido o inválido.':'');
+      if(!session)return login(callback||location.search.includes('error')||location.hash.includes('error=')?'No se pudo validar el enlace. Abre el último correo en el mismo navegador donde lo pediste. En iPhone usa Safari en ambos pasos.':'');
+      localStorage.removeItem(waitKey);
       if(session.user.id!==uid)return location.reload();
       const result=await client.rpc('fs_access',{panel}).abortSignal(AbortSignal.timeout(16000));
       if(result.error)throw result.error;
@@ -221,12 +269,7 @@
         window.member=result.data;
         if(panel&&result.data.admin)passwordSettings();
         const scripts=document.querySelectorAll('script[data-private]');
-        // Download in parallel after authorization, keep execution in dependency order.
-        for(const node of scripts){
-          const link=document.createElement('link');
-          link.rel=node.dataset.private.includes('.mjs')?'modulepreload':'preload';
-          link.as='script';link.href=node.dataset.private;document.head.append(link);
-        }
+        loading.remove();
         for(const node of scripts){
           const script=document.createElement('script');
           script.src=node.dataset.private;
@@ -234,6 +277,9 @@
           await new Promise((ok,fail)=>{
             script.onload=ok;script.onerror=fail;document.body.append(script);
           });
+        }
+        if('serviceWorker' in navigator){
+          setTimeout(()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{}),1500);
         }
         setInterval(()=>{if(!document.hidden)verify()},40000);
         document.addEventListener('visibilitychange',()=>document.hidden?lock():verify());

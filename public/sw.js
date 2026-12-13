@@ -1,4 +1,4 @@
-const cacheName = "flysea-shell-3.4-19";
+const cacheName = "flysea-shell-3.4-20";
 const shell = ["private.js","private.css","notices.mjs",
   "pdfjs/pdf.min.mjs","pdfjs/pdf.worker.min.mjs","revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
@@ -59,6 +59,12 @@ self.addEventListener("fetch", (e) => {
     !paths.has(url.pathname)
   )
     return;
+  // Only public static assets of this release. HTML and auth stay network-first.
+  if(url.search==='?v=3.4.20' && /[.](m?js|css)$/.test(url.pathname)){
+    e.respondWith(caches.open(cacheName).then(async cache=>
+      (await cache.match(url.pathname)) || fetch(e.request)));
+    return;
+  }
   e.respondWith(
     fetch(e.request, { cache: "no-cache" }).then(response => {
       if (!response.ok) throw new Error("Recurso no disponible");
