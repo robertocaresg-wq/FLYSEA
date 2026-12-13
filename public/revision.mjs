@@ -69,20 +69,6 @@ if(panel){
   panel.insertAdjacentHTML('afterend','<label>Apariencia <select id="appearance"><option value="auto">Automática</option><option value="light">Blanca</option><option value="dark">Oscura</option></select></label>');
   el('appearance').value=preference();
   el('appearance').onchange=e=>{localStorage.setItem(key,e.target.value);theme(e.target.value)};
-  if(!Account.uid){
-   panel.insertAdjacentHTML('beforeend','<details><summary>Mi perfil · '+(Account.client?'Ingresar por correo':'Solo en este navegador')+'</summary><form id="access"><input id="nickname" placeholder="Nombre" required maxlength="60">'+(Account.client?'<input type="email" id="mail" placeholder="Correo" required>':'Dispositivo compartido: cualquier persona con este navegador puede ver tus datos locales. Volver a abrir conservará la información.')+'<button>'+(Account.client?'Enviar enlace de acceso':'Guardar nombre')+'</button></form><span id="response"></span></details>');
-   const greet=name=>{if(name)el('user').textContent='¡Hola, '+name+'! ¿Dónde pescamos hoy?'};
-   if(!Account.client)greet(localStorage.getItem('flysea-nickname'));
-   el('access').onsubmit=async e=>{
-    e.preventDefault();const name=el('nickname').value.trim();if(!name)return;
-    if(!Account.client){localStorage.setItem('flysea-nickname',name);greet(name);return}
-    try{
-     const {error}=await Account.client.auth.signInWithOtp({email:el('mail').value.trim(),options:{data:{name},emailRedirectTo:location.origin+'/perfil.html'}});
-     if(error)throw error;
-     el('response').textContent='Revisa tu correo y abre el enlace aquí.';
-    }catch{el('response').textContent='No se pudo solicitar el enlace.'}
-   };
-  }
   files();
  }
 }

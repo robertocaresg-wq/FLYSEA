@@ -96,7 +96,7 @@ async function init() {
         }
       });
       addEventListener("online", () => run(sync));
-    } else { emailAccess(actions); if(flyConfig.googleEnabled) action(actions, "Continuar con Google", Account.login); }
+    } else { guestProfile(); if(flyConfig.googleEnabled) action(actions, "Continuar con Google", Account.login); }
   } else
     notice(
       "Modo local · Google y la sincronización están pendientes de configuración.",
@@ -131,10 +131,7 @@ async function init() {
           form.hidden = false;
           input.focus();
         };
-        if (profile.admin) {
-          const panel = add(actions, "button", "Administración");
-          panel.onclick = () => location.assign("./admin.html");
-        }
+
       }
     }
     form.onsubmit = (e) => {
@@ -149,6 +146,10 @@ async function init() {
       });
     };
     const profile = await Account.profile();
+    if (profile.admin) {
+      const panel = add(actions, "button", "Administración FLYSEA");
+      panel.onclick = () => location.assign("./admin.html");
+    }
     if (!profile.name) {
       form.hidden = false;
       input.value=(sessionName || "").slice(0,60);
@@ -162,7 +163,7 @@ async function init() {
 }
 async function backup(returnData=false) {
   const data = Account.snapshot();
-  if (uid) data.displayName = localStorage.getItem(Account.prefix + "name");
+  data.displayName = localStorage.getItem(Account.prefix + "name");
   data.photos = [];
   function encode(blob) {
     return new Promise((ok, no) => {
@@ -321,3 +322,62 @@ function renderProfile() {
 }
 $("view").onchange = $("find").oninput = renderProfile;
 run(init);
+
+function guestProfile(){
+  const form=$("naming"), field=$("fisher"), key="fs-profile";
+  form.hidden=false;
+  field.value=localStorage.getItem("flysea-name")||localStorage.getItem("flysea-nickname")||"";
+  form.insertAdjacentHTML("beforeend",'<p>El nombre y la foto quedan en este navegador compartido con quien use el dispositivo. El registro opcional envía solo nombre, identificador aleatorio y fechas de acceso a Supabase para gestionar tu perfil. La foto permanece local.</p><button type="button" id="register">Registrar perfil</button><button type="button" id="withdraw" hidden>Eliminar registro remoto</button>');
+  function save(name){
+    Account.guard();
+    localStorage.setItem("flysea-name",name);
+    $("user").textContent=name||"En este dispositivo";
+  }
+  async function update(name=null){
+    const secret=localStorage.getItem(key);
+    if(!secret)return;
+    form.querySelector("button").hidden=true;
+    $("register").textContent="Actualizar perfil registrado";
+    $("withdraw").hidden=false;
+    const {data,error}=await client.rpc("fs_guest",{secret,nickname:name});
+    if(error)return notice("No se pudo conectar. Tu copia local se conserva.");
+    if(data.state==="Bloqueado")return notice("Registro bloqueado. Tus datos locales siguen disponibles.");
+    if(data.state==="Eliminar"){
+      localStorage.removeItem(key);
+      location.reload();return;
+    }
+    if(data.name){
+      field.value=data.name;
+      save(data.name);
+      notice("Perfil registrado · "+data.name);
+    }
+  }
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if(!field.value.trim())return;
+    if(localStorage.getItem(key))return run(()=>update(field.value.trim()));
+
+    save(field.value.trim());notice("Guardado en este dispositivo.");
+  };
+  $("register").onclick=()=>{
+    if(!form.reportValidity()||!field.value.trim())return;
+    if(!localStorage.getItem(key))localStorage.setItem(key,crypto.randomUUID());
+    run(()=>update(field.value.trim()));
+  };
+  $("withdraw").onclick=()=>run(async()=>{
+    if(!confirm("¿Eliminar el nombre del registro remoto y conservar tu copia local?"))return;
+    const {error}=await client.rpc("fs_withdraw",{secret:localStorage.getItem(key)});
+    if(error)throw error;
+    localStorage.removeItem(key);location.reload();
+  });
+  if(field.value)save(field.value);
+  update().catch(()=>notice("Perfil local disponible."));
+  $("privacy").insertAdjacentHTML("afterend",'<details><summary>Acceso con contraseña</summary><form id="signin"><input type="email" autocomplete="username" required placeholder="Cuenta existente"><input type="password" autocomplete="current-password" required placeholder="Contraseña"><button>Entrar</button></form></details>');
+  $("signin").onsubmit=async e=>{
+    e.preventDefault();
+    const [email,password]=e.target.elements;
+    const {error}=await client.auth.signInWithPassword({email:email.value.trim(),password:password.value});
+    password.value="";
+    if(error)notice("No se pudo iniciar sesión.");
+  };
+}

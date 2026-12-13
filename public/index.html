@@ -176,7 +176,7 @@ html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,30
 <style>body>header,body>footer{position:relative;z-index:1}html body>header:has(.modes),html body>footer{background:transparent!important}html[data-sky] #initialSky{display:none}</style>
     <header style="background:transparent!important;background-color:transparent!important;position:relative;z-index:2">
       <div class="skyMotion" aria-hidden="true"><svg viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice"><defs><filter id="cloudTexture" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".012 .024" numOctaves="4" seed="8"/><feColorMatrix type="matrix" values="0 0 0 0 .86 0 0 0 0 .9 0 0 0 0 .96 0 0 0 3 -1.1"/><feGaussianBlur stdDeviation="1.5"/></filter><radialGradient id="cloudFade"><stop stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient><mask id="cloudMask"><ellipse cx="300" cy="180" rx="340" ry="230" fill="url(#cloudFade)"/><ellipse cx="100" cy="430" rx="300" ry="200" fill="url(#cloudFade)"/><ellipse cx="490" cy="550" rx="300" ry="210" fill="url(#cloudFade)"/></mask></defs><rect width="600" height="900" filter="url(#cloudTexture)" mask="url(#cloudMask)"/></svg><div class="rainLayer"></div></div><h1>FLYSEA</h1>
-      <small>Pesca · GPS · Bitácora | 3.0</small>
+      <small>Pesca · GPS · Bitácora | 3.1</small>
       <p id="welcome">Tu próxima aventura comienza aquí</p><button hidden id="google" style="width:auto;background:white;color:#102a36">Continuar con Google</button>
       <p><a href="./perfil.html">Mi perfil</a></p>
       <p><a id="homeLicense" href="./perfil.html" style="display:inline-block;padding:8px 14px;border:1px solid currentColor;border-radius:12px;text-decoration:none">Licencia · Consultando…</a></p>
@@ -202,9 +202,9 @@ html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,30
           .then((r) => r.update())
           .catch(() => {});
     </script>
-    <script src="./config.js"></script><script src="./supabase.js"></script><script src="./cuenta.js"></script><script src="./inicio.js?v=30"></script>
+    <script src="./config.js"></script><script src="./supabase.js"></script><script src="./cuenta.js?v=31"></script><script src="./inicio.js?v=31"></script>
     <footer>Roberto Cares Guarda</footer>
   <style>html body>header .modes button{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:14px!important;background-image:none!important;text-shadow:none!important;color:#fff!important;border:1px solid #ffffff25!important}html body>header .modes button:first-child{background:#163e58!important}html body>header .modes button:last-child{background:#43553e!important}html body>header .modes button svg{width:64px;height:64px;flex:none;display:block}html body>header .modes button span{display:block;text-align:center}</style>
 </body>
-  <link rel="stylesheet" href="./revision.css?v=29rc1f"><script type="module" src="./revision.mjs?v=rc4-34"></script>
-</html>
+  <link rel="stylesheet" href="./revision.css?v=29rc1f"><script type="module" src="./revision.mjs?v=31"></script>
+<script defer src="./visitas.js?v=31"></script></html>

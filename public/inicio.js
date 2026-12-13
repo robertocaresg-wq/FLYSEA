@@ -1,7 +1,6 @@
 (async () => {
   const { client, uid } = Account;
   if (!client) return;
-  client.rpc("flysea_count").then(({data,error})=>{if(!error && Number.isInteger(data)) document.querySelector("footer")?.append(" · Usuarios registrados · "+data)});
   const welcome = document.getElementById("welcome"),
     google = document.getElementById("google");
   const {
@@ -9,7 +8,7 @@
   } = await client.auth.getSession();
   if ((session?.user.id || "") !== uid) { welcome.textContent="Tu próxima aventura comienza aquí"; google.hidden=!!session; google.onclick=()=>Account.login(); return; }
   if (!uid) {
-    emailAccess(google);
+    greet(localStorage.getItem("flysea-name") || localStorage.getItem("flysea-nickname"));
     google.hidden = !flyConfig.googleEnabled;
     google.onclick = async () => {
       try {
@@ -26,7 +25,7 @@
   greet(localStorage.getItem(Account.prefix + "name"));
   try {
     const profile = await Account.profile();
-    if (!profile.name) return location.replace("./perfil.html");
+    if (!profile.name) return;
     greet(profile.name);
   } catch {
     Account.guard();
