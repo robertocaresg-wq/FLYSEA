@@ -491,3 +491,14 @@ body:has(.enlarged) {
     font-size: 12px;
   }
 }
+
+/* Forecast controls: keep in document flow, never cover the forecast. */
+body.marine-open:has(.forecast:not([hidden])) {padding-bottom:env(safe-area-inset-bottom);}
+.forecast .filters {position:static;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:10px;padding:12px;margin:16px 0;border:1px solid #375363;border-radius:12px;box-shadow:none;width:100%;max-width:100%;}
+.forecast .filters > * {min-width:0;max-width:100%;width:100%;margin:0;overflow-wrap:normal;}
+.forecast .filters > input[type="search"],.forecast .filters > button {grid-column:1/-1;}
+.forecast .filters > label {font-size:13px!important;line-height:1.4;display:block;overflow-wrap:normal;}
+.forecast .filters > label:before {content:none!important;display:none!important;}
+.forecast .filters label :is(input,select) {display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;font-size:16px;}
+.forecast .filters > button {max-width:none;min-height:44px;font-size:15px;}
+@media(max-width:480px){.forecast .filters{grid-template-columns:minmax(0,1fr);}.forecast .filters > *{grid-column:1/-1;}}
