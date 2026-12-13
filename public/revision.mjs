@@ -19,7 +19,7 @@ theme(preference());
 system.onchange=()=>theme(preference());
 function ageExemption(today,birth,resident){if(!resident||!/^\d{4}-\d{2}-\d{2}$/.test(birth||'')||birth>today)return false;const d=new Date(birth+'T00:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==birth)return false;const age=+today.slice(0,4)-+birth.slice(0,4)-(today.slice(5)<birth.slice(5)?1:0);return age<12||age>65;}
 const exempt=today=>ageExemption(today,localStorage.getItem(Account.prefix+'birth'),localStorage.getItem(Account.prefix+'resident')==='yes');
-const waters={sea:"Mar",inland:"Ríos y lagos"};
+const waters={sea:"Mar",inland:"Aguas continentales"};
 const sharedKey=Account.prefix+"sharedLicense";
 const sharedWater=()=>["sea","inland"].find(w=>w===localStorage.getItem(sharedKey));
 const legacyKey=Account.prefix+"licenseWater";
@@ -28,27 +28,23 @@ function licensePrefix(water){
  return localStorage.getItem(legacyKey)===water ? Account.prefix : Account.prefix+"license-"+water+"-";
 }
 const localDay=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Santiago"}).format(new Date());
-function statusFor(water){
- const prefix=licensePrefix(sharedWater()||water),today=localDay();
+function statusFor(water,useShared=true){
+ const prefix=licensePrefix((useShared&&sharedWater())||water),today=localDay();
  const expiry=localStorage.getItem(prefix+"expiry");
  const {status}=licenseStatus({today,start:localStorage.getItem(prefix+"start"),expiry});
  const label=status[0].toUpperCase()+status.slice(1);
- return exempt(today)?"Exención por edad declarada":label+(expiry?" · "+expiry.split("-").reverse().join("/"):"")+(sharedWater()?" · Ambas modalidades":"");
+ return exempt(today)?"Exención por edad declarada":label+(expiry?" · "+expiry.split("-").reverse().join("/"):"")+(useShared&&sharedWater()?" · Ambas modalidades":"");
 }
 function licenseForm(water){
  const suffix=water==="sea"?"":"Inland";
  return `<details class="waterLicense" id="licencia-${water}">
   <summary>${waters[water]}<span id="validity${suffix}"></span></summary>
-  <button type="button" hidden id="linked${suffix}">Ver y editar la licencia compartida</button>
   <div id="editor${suffix}">
-  <label>Cobertura de la licencia<select id="coverage${suffix}">
-   <option value="single">Solo ${waters[water].toLowerCase()}</option>
-   <option value="both">Mar y aguas continentales</option>
-  </select></label>
+  <label class="individualFile">Adjuntar PDF de pesca ${waters[water].toLowerCase()}<input type="file" id="pdf${suffix}" accept="application/pdf" disabled></label>
   <small id="suggestion${suffix}" role="status"></small>
   <label>Inicio de vigencia<input type="date" id="licenseStart${suffix}"></label>
   <label>Vencimiento<input type="date" id="expiry${suffix}"></label>
-  <label>Adjuntar PDF local (hasta 8 MB)<input type="file" id="pdf${suffix}" accept="application/pdf" disabled></label>
+
   <a id="documentLink${suffix}" hidden>Descargar licencia de ${waters[water].toLowerCase()}</a>
   <div id="fileMsg${suffix}" role="status"></div>
   <button type="button" id="saveLicense${suffix}">Guardar licencia de ${waters[water].toLowerCase()}</button>
@@ -57,13 +53,19 @@ function licenseForm(water){
  </details>`;
 }
 const licenseForms=`<div id="licenses"><b>Licencias de pesca</b>
- <small>Si tu licencia cubre mar y aguas continentales, abre una ficha y selecciona ambos ambientes en Cobertura. Fechas declaradas en este dispositivo, sin verificación oficial. Aviso desde 30 días antes.</small>
+ <label>¿Qué vas a cargar?<select id="documentMode">
+ <option value="one">Una licencia</option><option value="two">Dos licencias</option><option value="card">Carné de identidad</option></select></label>
+ <div id="singleUpload">
+ <label>Adjuntar licencia<input type="file" id="singlePDF" accept="application/pdf" disabled></label>
+ <label>Cobertura según el documento<select id="scopeChoice"><option value="inland">Pesca aguas continentales</option><option value="sea">Pesca mar</option><option value="both">Pesca aguas continentales y mar</option></select></label>
+ <small id="singleNotice" role="status"></small></div>
+ <small id="documentHelp"></small>
  <div id="legacyLicense" hidden></div>
  ${licenseForm("sea")}${licenseForm("inland")}`;
 const panel=el('panel');
 if(panel){
  const home=!!el('user');
- panel.innerHTML=(home?licenseForms+'<details><summary>Exención por edad · Cédula de identidad</summary><small>Chilenos o extranjeros residentes menores de 12 o mayores de 65 años. También hay exención por inscripción en el Registro Nacional de la Discapacidad. Aquí solo se declara la edad. Lectura local, sin verificación oficial.</small><label>Adjuntar cédula (foto o PDF)<input id="identityFile" type="file" accept="image/*,application/pdf"></label><label>Fecha de nacimiento<input id="birth" type="date"></label><label><input id="resident" type="checkbox"> Soy chileno/a o extranjero/a residente</label><button type="button" id="saveExemption">Guardar exención</button><button type="button" id="removeExemption">Quitar exención</button><p id="identityMsg" role="status"></p></details><a id="portal">Servicios SERNAPESCA ↗</a></div>':'')+
+ panel.innerHTML=(home?licenseForms+'<details id="identityPanel"><summary>Exención por edad · Cédula de identidad</summary><small>Chilenos o extranjeros residentes menores de 12 o mayores de 65 años. También hay exención por inscripción en el Registro Nacional de la Discapacidad. Aquí solo se declara la edad. Lectura local, sin verificación oficial.</small><label>Adjuntar cédula (foto o PDF)<input id="identityFile" type="file" accept="image/*,application/pdf"></label><label>Fecha de nacimiento<input id="birth" type="date"></label><label><input id="resident" type="checkbox"> Soy chileno/a o extranjero/a residente</label><button type="button" id="saveExemption">Guardar exención</button><button type="button" id="removeExemption">Quitar exención</button><p id="identityMsg" role="status"></p></details><a id="portal">Servicios SERNAPESCA ↗</a></div>':'')+
  '<details><summary>Seguridad · <strong id="securityStatus" aria-live="polite">Consultando…</strong></summary><p id="securityInfo" role="status"></p><button type="button" id="securityRefresh">Actualizar condiciones</button><p>Alertas oficiales: sin integración automática verificada. Consulta las fuentes antes de salir.</p> <div id="sources"></div><small>Pesca recreativa · fuentes revisadas el 13/12/2026. Verifica la resolución del sector y las modificaciones posteriores.</small><div id="laws"></div></details>';
  function link(id,label,url){
    const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label+' ↗';el(id).append(a);
@@ -95,50 +97,98 @@ if(panel){
    for(const {id,url} of sources) if(['temporadas','medidas 2026–27','normativa','alertas'].includes(id))link(id==='alertas'?'sources':'laws',id,url);
  }).catch(()=>link('laws','SUBPESCA','https://www.subpesca.cl/'));
  if(home){
-  function refresh(){
-    const source=sharedWater();
-    for(const water of Object.keys(waters)){
-      const suffix=water==="sea"?"":"Inland";
-      const linked=!!source&&source!==water;
-      el("editor"+suffix).hidden=linked;
-      el("linked"+suffix).hidden=!linked;
-      el("linked"+suffix).onclick=()=>{
-        const target=el("licencia-"+sharedWater());
-        target.open=true;
-        target.scrollIntoView();
-      };
+  const mode=el("documentMode"),choice=el("scopeChoice");
+  const has=w=>!!localStorage.getItem(licensePrefix(w)+"expiry");
+  const requested=location.hash.split("#licencia-")[1];
+  let primary=sharedWater()||([ "sea","inland" ].includes(requested)?requested:has("sea")?"sea":"inland");
+  mode.value=!sharedWater()&&has("sea")&&has("inland")?"two":"one";
+  choice.value=sharedWater()?"both":primary;
+  const fieldFor=w=>name=>el(name+(w==="sea"?"":"Inland"));
+  function layout(){
+    const one=mode.value==="one",two=mode.value==="two";
+    el("singleUpload").hidden=!one;
+    el("identityPanel").hidden=one||two;
+    el("identityPanel").open=!one&&!two;
+    el("documentHelp").textContent=two?"Carga y guarda un PDF por ambiente. Hasta 8 MB por archivo.":one?"PDF de hasta 8 MB. Confirma la cobertura y las fechas antes de guardar.":"El carné permite revisar la exención por edad. La imagen se procesa en este dispositivo.";
+    for(const w of Object.keys(waters)){
+      const details=el("licencia-"+w),field=fieldFor(w);
+      details.hidden=!(two||one&&w===primary);
+      details.open=!details.hidden;
+      field("pdf").parentElement.hidden=!two;
+      details.querySelector("summary").firstChild.textContent=one?"Licencia de pesca":"Pesca "+waters[w].toLowerCase();
+      field("saveLicense").textContent=one?"Guardar licencia":"Guardar pesca "+waters[w].toLowerCase();
+      field("documentLink").textContent="Descargar PDF guardado";
     }
-    el("validity").textContent=statusFor("sea");
-    el("validityInland").textContent=statusFor("inland");
   }
+  function refresh(){
+    for(const w of Object.keys(waters)){
+      fieldFor(w)("validity").textContent=statusFor(w,mode.value!=="two");
+    }
+  }
+  let previousMode=mode.value;
+  mode.onchange=()=>{
+    const inputs=[el("singlePDF"),el("pdf"),el("pdfInland")];
+    if(inputs.some(input=>input.files.length)){
+      if(!confirm("¿Cambiar de opción y descartar los archivos sin guardar?")){mode.value=previousMode;return}
+      for(const input of inputs){input.readToken=null;input.value="";input.pending=null}
+      for(const w of Object.keys(waters))restore(w);
+      el("singleNotice").textContent="";
+    }
+    previousMode=mode.value;
+    layout();refresh();
+  };
+  function restore(w){
+    const field=fieldFor(w),prefix=licensePrefix(w);
+    field("licenseStart").value=localStorage.getItem(prefix+"start")||"";
+    field("expiry").value=localStorage.getItem(prefix+"expiry")||"";
+    field("fileMsg").textContent=field("suggestion").textContent="";
+  }
+  choice.onchange=()=>{
+    const previous=primary;
+    if(choice.value!=="both")primary=choice.value;
+    layout();
+    const input=el("singlePDF");
+    if(input.pending&&previous!==primary){
+      const from=fieldFor(previous),to=fieldFor(primary);
+      for(const name of ["licenseStart","expiry"])to(name).value=from(name).value;
+      restore(previous);
+    }else if(input.files.length&&!input.pending)readSingle(false);
+  };
+  layout();
   el("portal").href="https://pescarecreativa.sernapesca.cl/";
   for(const water of Object.keys(waters)){
     const field=name=>el(name+(water==="sea"?"":"Inland"));
     const prefix=licensePrefix(water);
     const start=field("licenseStart"),expiry=field("expiry"),msg=field("fileMsg");
-    const coverage=field("coverage");
-    coverage.value=sharedWater()===water?"both":"single";
-    const updateLabel=()=>field("saveLicense").textContent=coverage.value==="both"?"Guardar para ambas modalidades":"Guardar licencia de "+waters[water].toLowerCase();
-    coverage.onchange=updateLabel;
-    updateLabel();
     start.value=localStorage.getItem(prefix+"start")||"";
     expiry.value=localStorage.getItem(prefix+"expiry")||"";
     field("verifyLicense").hidden=!expiry.value;
-    field("saveLicense").onclick=()=>{
+    field("saveLicense").onclick=async()=>{
       Account.guard();
       if(!start.value||!expiry.value||start.value>expiry.value){
         msg.textContent="Revisa las fechas de inicio y vencimiento antes de guardar.";
         return;
       }
-      coverage.readToken=null;
-      const both=coverage.value==="both";
+      const both=mode.value==="one"&&choice.value==="both";
+      const input=mode.value==="one"?el("singlePDF"):field("pdf");
+      if(input.files.length){
+        if(!input.pending){msg.textContent="Espera a que termine la lectura o revisa el archivo.";return}
+        if(!field("documentLink").hidden&&!confirm("¿Reemplazar el PDF guardado de esta licencia?"))return;
+      }
       if(both&&sharedWater()!==water){
         const other=water==="sea"?"inland":"sea";
         const existing=localStorage.getItem(licensePrefix(other)+"expiry");
         if(!confirm("¿Confirmas que esta licencia cubre mar y aguas continentales?"+(existing?" La otra ficha se conservará y volverá a mostrarse si eliges una sola modalidad.":"")))return;
       }
+      if(!both&&sharedWater()&&!confirm("¿Dejar de usar la licencia compartida y mostrar cada permiso por separado?"))return;
+      if(input.pending){
+        try{await field("pdf").persist(input.pending)}
+        catch{msg.textContent="No se pudo guardar el PDF en este dispositivo.";return}
+        input.value="";input.pending=null;
+      }
+      el("singleNotice").textContent="";
       if(both)localStorage.setItem(sharedKey,water);
-      else if(sharedWater()===water)localStorage.removeItem(sharedKey);
+      else localStorage.removeItem(sharedKey);
       field("suggestion").textContent="";
       localStorage.setItem(prefix+"start",start.value);
       localStorage.setItem(prefix+"expiry",expiry.value);
@@ -148,7 +198,7 @@ if(panel){
       field("verifyLicense").hidden=false;
     };
     const details=el("licencia-"+water);
-    if(location.hash==="#"+details.id){
+    if(location.hash==="#"+details.id&&!details.hidden){
       details.open=true;
       requestAnimationFrame(()=>details.scrollIntoView());
     }
@@ -198,10 +248,24 @@ if(panel){
   panel.insertAdjacentHTML('afterend','<label>Apariencia <select id="appearance"><option value="auto">Automática</option><option value="light">Blanca</option><option value="dark">Oscura</option></select></label>');
   el('appearance').value=preference();
   el('appearance').onchange=e=>{localStorage.setItem(key,e.target.value);localStorage.setItem('flysea-appearance',e.target.value);theme(e.target.value)};
-  files(legacy,refresh);
+  async function readSingle(detect=true){
+    const input=el("singlePDF"),notice=el("singleNotice");
+    const result=await readDocument(input,notice);
+    if(!result)return;
+    if(detect&&result.water){
+      restore(primary);
+      choice.value=result.water;
+      if(result.water!=="both")primary=result.water;
+      layout();
+    }
+    notice.textContent=detect&&result.water?"Cobertura detectada. Confírmala antes de guardar.":"Revisa la cobertura indicada en tu licencia.";
+    fillDates(fieldFor(primary),result);
+  }
+  el("singlePDF").onchange=()=>readSingle();
+  files(legacy);
  }
 }
-function files(legacy,refreshProfile){
+function files(legacy){
  const req=indexedDB.open('flysea-documents',1);
  req.onupgradeneeded=()=>req.result.createObjectStore('docs');
  const fail=(target=el)=>target('fileMsg').textContent='No se pudo acceder al archivo local.';
@@ -240,12 +304,26 @@ function files(legacy,refreshProfile){
      show(read.result);
      if(isPDF){
        field("pdf").disabled=false;
-       if(read.result?.bytes&&!sharedWater()&&!localStorage.getItem(prefix+"reviewed"))recognizeLicense(read.result.bytes,field,true);
+       el("singlePDF").disabled=el("pdf").disabled||el("pdfInland").disabled;
      }
    };
+   if(isPDF){
+     field("pdf").persist=data=>new Promise((resolve,reject)=>{
+       const write=store().put(data,id);
+       write.transaction.oncomplete=()=>{show(data);resolve()};
+       write.transaction.onabort=reject;
+     });
+     field("pdf").onchange=async e=>{
+       const result=await readDocument(e.target,field("fileMsg"));
+       if(!result)return;
+       field("suggestion").textContent=result.water&&result.water!==water?"El ambiente detectado no coincide. Revisa el PDF antes de guardar.":"";
+       fillDates(field,result);
+     };
+     continue;
+   }
    el(type).onchange=async e=>{
     const file=e.target.files[0];if(!file)return;
-    if(file.size>8388608||!(isPDF?await file.slice(0,5).text()==='%PDF-':/^image\/(jpeg|png|webp)$/.test(file.type)))return alert('Formato incorrecto o archivo mayor de 8 MB.');
+    if(file.size>8388608||!/^image\/(jpeg|png|webp)$/.test(file.type))return alert('Formato incorrecto o archivo mayor de 8 MB.');
     if(type==='localAvatar'){
       try{
         const image=await createImageBitmap(file);
@@ -259,14 +337,7 @@ function files(legacy,refreshProfile){
       }catch{return alert('No se pudo guardar la foto. Revisa el formato y la conexión.')}
     }
     const bytes=await file.arrayBuffer();Account.guard();const write=store().put({bytes,type:file.type},id);
-    write.transaction.oncomplete=()=>{show(file);if(isPDF){
-      localStorage.removeItem(prefix+"reviewed");
-      if(sharedWater()===water)field("coverage").value="single";
-      field("coverage").onchange();
-      field("suggestion").textContent="";
-      if(sharedWater()===water){localStorage.removeItem(sharedKey);refreshProfile();}
-      recognizeLicense(bytes,field);
-    }};write.transaction.onabort=()=>fail(field);
+    write.transaction.oncomplete=()=>show(file);write.transaction.onabort=()=>fail(field);
    };
   }
  };
@@ -356,12 +427,18 @@ if(el('homeLicense')){
  regulations.style.display="block";
  el('homeLicense').after(regulations);
  const updateLicense=()=>{
-   for(const [water,name] of Object.entries(waters)){
-     const link=el("homeLicense-"+water);
-     if(link)link.textContent=name+" · "+statusFor(water);
-   }
-   const pending=!localStorage.getItem(legacyKey)&&(localStorage.getItem(Account.prefix+"start")||localStorage.getItem(Account.prefix+"expiry"));
-   el("legacyHint").hidden=!pending;
+   const today=localDay(),source=sharedWater();
+   const records=(source?[source]:["inland","sea"]).map(w=>{
+     const prefix=licensePrefix(w),expiry=localStorage.getItem(prefix+"expiry");
+     const {status,days}=licenseStatus({today,start:localStorage.getItem(prefix+"start"),expiry});
+     return {w,expiry,status,active:days>=0};
+   }).filter(r=>r.expiry);
+   const active=records.filter(r=>r.active);
+   const shown=active.length?active:records;
+   const pending=!localStorage.getItem(legacyKey)&&localStorage.getItem(Account.prefix+"expiry");
+   el("licenseHeadline").textContent=active.length?"Licencia vigente":exempt(today)?"Exención por edad declarada":!records.length?pending?"Licencia pendiente de asignación":"Registrar licencia de pesca":records.every(r=>r.status==="vencida")?"Licencia vencida":"Licencia sin vigencia actual";
+   el("licenseScope").textContent=!shown.length?"":source||shown.length===2?"Pesca aguas continentales y mar":"Pesca "+waters[shown[0].w].toLowerCase();
+   el("licenseDates").textContent=records.map(r=>(records.length>1?waters[r.w]+" · ":"")+(r.active?r.status==="próxima a vencer"?"Próxima a vencer":"Vence":r.status)+" "+r.expiry.split("-").reverse().join("/")).join("\n");
  };
  updateLicense();addEventListener("pageshow",updateLicense);setInterval(updateLicense,60000);
 }
@@ -372,26 +449,33 @@ if(currentWater){
  const update=()=>currentWater.textContent="Licencia de "+waters[water].toLowerCase()+" · "+statusFor(water);
  update();addEventListener("pageshow",update);
 }
-async function recognizeLicense(bytes,field,stored=false){
- const coverage=field("coverage"),token=Symbol();
- coverage.readToken=token;
- const saved=stored&&field("licenseStart").value;
- coverage.oninput=()=>{coverage.readToken=null;if(msg.textContent.startsWith("Leyendo"))msg.textContent="Revisa las fechas antes de guardar."};
- const msg=field('fileMsg');if(!saved)msg.textContent='Leyendo fechas del PDF…';
+function fillDates(field,result){
+ const {start,expiry}=result;
+ field("licenseStart").value=start||"";
+ field("expiry").value=expiry||"";
+ field("fileMsg").textContent=start&&expiry?"Confirma las fechas detectadas.":"Completa las fechas del documento manualmente.";
+}
+async function readDocument(input,msg){
+ const file=input.files[0],token=Symbol();
+ input.readToken=token;input.pending=null;
+ if(!file)return;
+ msg.textContent="Leyendo PDF…";
+ if(file.size>8388608||await file.slice(0,5).text()!=="%PDF-"){
+   msg.textContent="Selecciona un PDF válido de hasta 8 MB.";return;
+ }
+ const bytes=await file.arrayBuffer();
+ let result={};
  try{
  const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
  pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
  const pdf=await pdfjs.getDocument({data:new Uint8Array(bytes.slice(0)),isEvalSupported:false}).promise;
  let text='';for(let i=1;i<=Math.min(pdf.numPages,20);i++){const page=await pdf.getPage(i);text+=' '+(await page.getTextContent()).items.map(x=>x.str||'').join(' ')}await pdf.destroy();
- if(coverage.readToken!==token)return;
- if(suggestsBothWaters(text)){
-   coverage.value="both";
-   coverage.onchange();
-   field("suggestion").textContent="El PDF menciona ambos ambientes. Revisa la cobertura y guarda para confirmarla.";
- }
- if(saved)return;
- const dates=extractLicenseDates(text);if(!dates.start||!dates.expiry||dates.start>dates.expiry)throw Error('dates');
- msg.textContent='Fechas detectadas: '+dates.start+' a '+dates.expiry+'. Confirma que coincidan con el documento.';
- const button=document.createElement('button');button.type='button';button.textContent='Usar fechas detectadas';msg.append(button);button.onclick=()=>{Account.guard();field('licenseStart').value=dates.start;field('expiry').value=dates.expiry;msg.textContent='Fechas incorporadas. Presiona Guardar licencia.'};
- }catch{if(!saved&&coverage.readToken===token)msg.textContent='No fue posible reconocer ambas fechas. Revisa el PDF e ingrésalas manualmente.'}
+ const normalized=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ const inland=/\b(?:aguas? continentales?|rios y lagos)\b/.test(normalized);
+ const sea=/\b(?:mar|maritimas?|marinas?)\b/.test(normalized);
+ result={...extractLicenseDates(text),water:suggestsBothWaters(text)?"both":sea===inland?null:sea?"sea":"inland"};
+ }catch{/* PDF escaneado o lector sin conexión. Se permite la carga manual. */}
+ if(input.readToken!==token)return;
+ input.pending={bytes,type:"application/pdf"};
+ return result;
 }

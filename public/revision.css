@@ -164,3 +164,11 @@ html body>header #homeLicense :is(a,small){color:white!important;text-shadow:non
 #licenses label{display:block;margin-top:12px}
 #licenses button{width:100%;box-sizing:border-box;margin:8px 0}
 #legacyLicense{padding:12px 0;border-bottom:1px solid var(--fs-border)}
+#licenses [hidden]{display:none!important}
+#licenses select,#licenses input[type=file]{width:100%;max-width:100%;box-sizing:border-box}
+#licenseSummary :is(b,span){display:block}
+#licenseHeadline{font-size:19px}
+#licenseScope{margin-top:3px}
+#licenseDates{white-space:pre-line}
+#homeLicense #licenseSummary{position:relative;padding:2px 18px 10px 0}
+#homeLicense #licenseSummary::after{position:absolute;right:0;top:20%;font-size:24px}
