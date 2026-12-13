@@ -321,6 +321,19 @@ function renderProfile() {
   }
 }
 $("view").onchange = $("find").oninput = renderProfile;
+function setupAdminAccess(){
+if(!client||uid)return;
+  const adminLogin=$("adminAccess");
+  adminLogin.hidden=false;
+  const email=add(adminLogin,"input",""); email.type="email"; email.autocomplete="email"; email.placeholder="Correo de administrador";
+  const code=add(adminLogin,"input",""); code.inputMode="numeric"; code.autocomplete="one-time-code"; code.placeholder="Código recibido por correo"; code.hidden=true;
+  const send=add(adminLogin,"button","Enviar código");
+  const verify=add(adminLogin,"button","Verificar código"); verify.hidden=true;
+  send.onclick=async()=>{if(!email.reportValidity()||!email.value.trim())return;send.disabled=true;try{const {error}=await client.auth.signInWithOtp({email:email.value.trim(),options:{shouldCreateUser:false}});if(error)throw error;code.hidden=false;verify.hidden=false;notice("Revisa tu correo para continuar con el acceso seguro.");}catch{notice("No se pudo enviar el acceso. Revisa el correo o inténtalo más tarde.");}finally{send.disabled=false;}};
+  verify.onclick=async()=>{verify.disabled=true;try{const {error}=await client.auth.verifyOtp({email:email.value.trim(),token:code.value.trim(),type:"email"});if(error)throw error;location.reload();}catch{notice("Código incorrecto o vencido.");}finally{verify.disabled=false;}};
+
+}
+setupAdminAccess();
 run(init);
 
 function guestProfile(){
@@ -373,14 +386,6 @@ function guestProfile(){
   if(field.value)save(field.value);
   update().catch(()=>notice("Perfil local disponible."));
   $("privacy").insertAdjacentHTML("afterend",'<details><summary>Acceso con contraseña</summary><form id="signin"><input type="email" autocomplete="username" required placeholder="Cuenta existente"><input type="password" autocomplete="current-password" required placeholder="Contraseña"><button>Entrar</button></form></details>');
-  const adminLogin=add($("actions"),"details","");
-  add(adminLogin,"summary","Acceso administrativo");
-  const email=add(adminLogin,"input",""); email.type="email"; email.autocomplete="email"; email.placeholder="Correo de administrador";
-  const code=add(adminLogin,"input",""); code.inputMode="numeric"; code.autocomplete="one-time-code"; code.placeholder="Código recibido por correo"; code.hidden=true;
-  const send=add(adminLogin,"button","Enviar código");
-  const verify=add(adminLogin,"button","Verificar código"); verify.hidden=true;
-  send.onclick=async()=>{if(!email.reportValidity()||!email.value.trim())return;send.disabled=true;try{const {error}=await client.auth.signInWithOtp({email:email.value.trim(),options:{shouldCreateUser:false}});if(error)throw error;code.hidden=false;verify.hidden=false;notice("Revisa tu correo para continuar con el acceso seguro.");}catch{notice("No se pudo enviar el acceso. Revisa el correo o inténtalo más tarde.");}finally{send.disabled=false;}};
-  verify.onclick=async()=>{verify.disabled=true;try{const {error}=await client.auth.verifyOtp({email:email.value.trim(),token:code.value.trim(),type:"email"});if(error)throw error;location.reload();}catch{notice("Código incorrecto o vencido.");}finally{verify.disabled=false;}};
   $("signin").onsubmit=async e=>{
     e.preventDefault();
     const [email,password]=e.target.elements;
