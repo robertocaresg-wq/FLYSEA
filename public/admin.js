@@ -31,17 +31,19 @@ async function loadDirectory(index) {
     Account.guard();
     if (!Account.uid) throw Error();
     const {data,error}=await Account.client.rpc("fs_manage");
-    if(!data)throw Error();
+    if(!data||error)throw error||Error();
     if (id !== request) return;
     Account.guard();
-    if (error) throw error;
     const report=await Account.client.rpc("fs_admin");
     if(id!==request)return;
-    if(report.error)throw report.error;
-    renderDashboard(report.data);
+    if(report.error||!report.data){
+      dashboard.hidden=false;
+      dashboard.textContent="Las estadísticas opcionales no están disponibles en este momento.";
+    }else renderDashboard(report.data);
     const log=document.createElement("details");
     log.innerHTML="<summary>Accesos y cambios recientes</summary>";
-    for(const e of data.events){
+    if(!data.events?.length)log.append("Aún no hay solicitudes ni cambios registrados.");
+    for(const e of data.events??[]){
       const row=document.createElement("p");
       row.textContent=[date(e.at),e.email,e.event].join(" · ");
       log.append(row);
@@ -56,7 +58,13 @@ async function loadDirectory(index) {
     }
     filter.value=selected;
     filter.onchange=()=>{selected=filter.value;loadDirectory(0)};
-    dashboard.prepend(filter);
+    const title=document.createElement("h2");
+    title.textContent="Actividad de usuarios";
+    const totals=document.createElement("p");
+    const count=state=>data.users.filter(u=>matches(u,state)).length;
+    totals.textContent="Activos · "+count("Activo")+"   |   Inactivos · "+count("Inactivo")+"   |   Pendientes · "+count("Pendiente");
+    filter.style.cssText="font:inherit;width:100%;padding:12px;border-radius:12px;margin-bottom:12px";
+    dashboard.prepend(title,totals,filter);
     page = index;
     for (const u of data.users.filter(u=>matches(u,selected))) {
       const card = document.createElement("article");
@@ -108,8 +116,9 @@ async function loadDirectory(index) {
   } catch {
     if (id === request) {
       clearPanel();
-      summary.textContent =
-        "Acceso restringido. Verifica tu sesión de administrador y la conexión.";
+      summary.textContent = "No se pudo cargar la actividad. Pulsa Actualizar para reintentar.";
+      nav.hidden=false;
+      prev.hidden=next.hidden=true;
     }
   }
 }
@@ -133,12 +142,14 @@ function renderDashboard(data){
     return node;
   }
   const archive=item(dashboard,"details","");
-  item(archive,"summary","Estadísticas y perfiles anteriores");
-  const overview=item(archive,"article","");
+  item(archive,"summary","Perfiles anteriores e historial");
+  const stats=item(dashboard,"details","");
+  item(stats,"summary","Visitas por día, dispositivo y sección");
+  const overview=item(stats,"article","");
   overview.style.margin="14px 0";
   item(overview,"h2","Actividad · últimos 90 días");
   item(overview,"p","Solo con consentimiento · Chile continental · Cada apertura o acción medida cuenta como visita.");
-  for(const [title,value] of Object.entries(data.stats)){
+  for(const [title,value] of Object.entries(data.stats??{})){
     item(overview,"p",title+" · "+(title.includes("acceso")?date(value):value??"—"));
   }
   for(const [title,series] of [["Visitas diarias",data.days],["Visitantes por dispositivo",data.devices],["Uso por sección",data.sections]]){
@@ -154,8 +165,8 @@ function renderDashboard(data){
   }
   const log=item(archive,"details","");
   item(log,"summary","Historial administrativo · últimas 100 acciones");
-  for(const record of data.audit)item(log,"p",date(record.at_time)+" · "+record.operation+" · "+record.target);
-  item(archive,"h2","Perfiles anteriores · "+data.profiles.length);
+  for(const record of data.audit??[])item(log,"p",date(record.at_time)+" · "+record.operation+" · "+record.target);
+  item(archive,"h2","Perfiles anteriores · "+(data.profiles??[]).length);
   item(archive,"p","Identidades sin verificar. El bloqueo solo afecta al registro actual. Eliminar quita el nombre remoto y conserva los datos locales.");
   const input=item(dashboard,"input","");
   input.type="search";input.placeholder="Buscar por nombre o cuenta";input.value=search;
@@ -166,7 +177,7 @@ function renderDashboard(data){
     for(const card of [...results.children,...list.children])card.hidden=!card.textContent.toLowerCase().includes(search);
   }
   input.oninput=filter;
-  for(const user of data.profiles){
+  for(const user of data.profiles??[]){
     const card=item(results,"article","");
     card.style.margin="10px 0";
     item(card,"h2",user.name+" · "+user.state);

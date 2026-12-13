@@ -30,7 +30,7 @@ with sync_playwright() as pw:
     session=dict(user=user,access_token='test',refresh_token='mock',expires_at=int(time.time())+3600)
     def handle(route):
         key=route.request.url.split('/')[-1].split('?')[0]
-        data={'fs_request':False,'fs_access':{'admin':True},'flysea_profile':dict(name='QA',admin=True),'user':user,'fs_manage':dict(users=[dict(id='a2',name='Prueba',email='qa@example.invalid',state='Pendiente',visits=0)],events=[]),'fs_admin':dict(stats={},profiles=[],audit=[])}.get(key,[])
+        data={'fs_request':False,'fs_access':{'admin':True},'flysea_profile':dict(name='QA',admin=True),'user':user,'fs_manage':dict(users=[dict(id='a2',name='Prueba',email='qa@example.invalid',state='Pendiente',visits=0)],events=None),'fs_admin':dict(stats={},profiles=[],audit=[])}.get(key,[])
         route.fulfill(json=data)
     p.route('https://*.supabase.co/**',handle)
     p.fill('[name=nickname]','QA')
@@ -43,6 +43,11 @@ with sync_playwright() as pw:
     p.fill('[name=password]','simulated-only')
     p.click('#fsLogin button')
     p.get_by_text('Autorizar',exact=True).wait_for()
+    p.get_by_text('Actividad de usuarios',exact=True).wait_for()
+    p.get_by_text('Visitas por día, dispositivo y sección').click()
+    p.get_by_text('Visitas diarias',exact=True).wait_for()
+    p.get_by_text('Accesos y cambios recientes').click()
+    p.get_by_text('Aún no hay solicitudes',exact=False).wait_for()
     p.goto(site+'admin.html?clave=1')
     p.fill('[name=first]','test-simulated')
     p.fill('[name=repeat]','test-mismatch')

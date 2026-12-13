@@ -1,4 +1,4 @@
-const cacheName = "flysea-shell-3.4-4";
+const cacheName = "flysea-shell-3.4-5";
 const shell = ["private.js","private.css",
   "revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
