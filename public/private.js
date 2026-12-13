@@ -19,7 +19,26 @@
     back.href='./';
     back.style.color='#8cf1db';
     back.textContent='Volver al acceso por correo';
-    host.append(back);
+    const recover=document.createElement('button');
+    recover.textContent='Crear o recuperar contraseña';
+    host.append(recover,back);
+    if(location.search.includes('clave=1')){
+      status.textContent='Abre esta página en el navegador donde ya tienes sesión. Si no tienes sesión, solicita un enlace de verificación.';
+    }
+    recover.onclick=async()=>{
+      if(access.elements.email.value.trim().toLowerCase()!==ownerMail){status.textContent="Escribe el correo de administrador para solicitar el enlace.";return;}
+      recover.disabled=true;
+      status.textContent='Solicitando enlace…';
+      try{
+        const {error}=await client.auth.resetPasswordForEmail(ownerMail,{
+          redirectTo:location.origin+'/admin.html?clave=1'
+        });
+        if(error)throw error;
+        status.textContent='Abre el enlace en este navegador y entra en Administración para crear tu contraseña.';
+      }catch{
+        status.textContent='No se pudo enviar el enlace. Si tienes una sesión abierta, usa ese navegador. De lo contrario, hay que restablecer el envío de correo.';
+      }finally{recover.disabled=false}
+    };
     access.onsubmit=async event=>{
       event.preventDefault();
       const button=access.querySelector('button');
@@ -40,6 +59,40 @@
         button.disabled=false;
       }
     };
+  }
+  function passwordSettings(){
+    const box=document.createElement('details');
+    box.open=new URLSearchParams(location.search).get('clave')==='1';
+    box.style.cssText='margin:16px 0;padding:16px;background:#163b49;color:white;border-radius:16px';
+    box.innerHTML='<summary>Crear o cambiar contraseña</summary><form method="post"><p>Elige una contraseña exclusiva de FLYSEA de al menos 12 caracteres.</p><label>Nueva contraseña<input type="password" name="first" autocomplete="new-password" minlength="12" required></label><label>Repetir contraseña<input type="password" name="repeat" autocomplete="new-password" minlength="12" required></label><button>Guardar contraseña</button><p role="status"></p></form>';
+    for(const field of box.querySelectorAll('input'))field.style.cssText='display:block;width:100%;box-sizing:border-box;font-size:16px;padding:12px;margin:6px 0 14px;border-radius:10px';
+    const form=box.querySelector('form'), status=form.querySelector('[role=status]');
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const password=form.elements.first.value;
+      if(password!==form.elements.repeat.value){
+        status.textContent='Las contraseñas no coinciden.';
+        return;
+      }
+      const button=form.querySelector('button');
+      button.disabled=true;
+      status.textContent='Verificando sesión…';
+      try{
+        Account.guard();
+        const check=await client.rpc('fs_access',{panel:true});
+        if(check.error||!check.data?.admin)throw Error();
+        Account.guard();
+        const {error}=await client.auth.updateUser({password});
+        if(error)throw error;
+        status.textContent='Contraseña guardada. Ya puedes usarla para entrar a Administración.';
+      }catch{
+        status.textContent='No se guardó la contraseña. Comprueba la conexión y vuelve a verificar tu sesión.';
+      }finally{
+        form.reset();
+        button.disabled=false;
+      }
+    };
+    document.querySelector('header').after(box);
   }
   function login(message){
     lock();
@@ -112,6 +165,7 @@
       if(!started){
         started=true;
         window.member=result.data;
+        if(panel&&result.data.admin)passwordSettings();
         for(const node of document.querySelectorAll('script[data-private]')){
           const script=document.createElement('script');
           script.src=node.dataset.private;
