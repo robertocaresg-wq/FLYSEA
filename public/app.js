@@ -952,7 +952,12 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     }
     current.nodes.push(el);
   }
-  const places = document.createElement("div");
+function menuIcon(label){
+ const paths=[[/actividad|pique|especies/i,'<path d="M3 12c5-7 12-7 16 0l3-4v8l-3-4c-4 7-11 7-16 0Z"/><circle cx="8" cy="11" r=".6"/>'],[/mapa|lugares|ubicaci/i,'<path d="M12 22s7-7 7-13a7 7 0 0 0-14 0c0 6 7 13 7 13Z"/><circle cx="12" cy="9" r="2.5"/>'],[/registrar captura/i,'<rect x="3" y="6" width="18" height="15" rx="3"/><path d="M8 6l2-3h4l2 3"/><circle cx="12" cy="13" r="4"/>'],[/condiciones/i,'<path d="M3 16h16a3 3 0 0 0 0-6 6 6 0 0 0-11-2 4 4 0 0 0-5 8Z"/><path d="M7 19l-1 2m6-2-1 2m6-2-1 2"/>'],[/vedas/i,'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4"/>'],[/moscas|señuelos/i,'<path d="M4 4l13 9v4a5 5 0 0 1-10 0v-2l3 2M4 9l13 4M8 4v6"/><circle cx="19" cy="12" r="2"/>'],[/recorridos/i,'<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h8a4 4 0 0 1 0 8H9a3 3 0 0 0 0 6h8"/>'],[/respaldo/i,'<path d="M5 16v5h14v-5M12 3v13m-5-5 5 5 5-5"/>'],[/costa|ríos|lagos|lagunas|afluentes|desembocaduras/i,'<path d="M2 9q5-6 10 0t10 0M2 15q5-6 10 0t10 0M2 21q5-6 10 0t10 0"/>']];
+ const p=paths.find(([re])=>re.test(label))?.[1]||'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h4"/>';
+ return '<svg aria-hidden="true" width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none">'+p+'</svg>';
+ }
+   const places = document.createElement("div");
   places.innerHTML = "<h2>Lugares de pesca</h2><p>Explora por ambiente.</p>";
   for (const [label, q, img] of document.body.dataset.page === "sea"
     ? [
@@ -975,10 +980,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
       "https://www.openstreetmap.org/search?query=" + encodeURIComponent(q);
     a.target = "_blank";
     a.rel = "noopener";
-    a.style.cssText =
-      "display:block;padding:24px;margin:12px 0;border-radius:12px;background:linear-gradient(#102a3677,#102a36dd),url(./land-" +
-      img +
-      ".jpg) center/cover;color:white;font-weight:bold";
+    a.style.cssText = "display:flex;align-items:center;gap:16px;padding:18px;margin:12px 0;border-radius:12px;background:"+(document.body.dataset.page==="sea"?"#163e58":"#43553e")+";color:white;font-weight:bold;text-decoration:none";a.insertAdjacentHTML("afterbegin",menuIcon(label));
     places.append(a);
   }
   section.append(places);
@@ -1458,10 +1460,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     if (g.fly && sea) continue;
     const b = document.createElement("button");
     b.textContent = g.nodes.includes($("entry")) ? "Registrar captura" : g.name;
-    b.style.cssText =
-      "min-height:110px;margin:0;background:linear-gradient(#102a3644,#102a36ee),url(./land-" +
-      (groups.indexOf(g) % 8) +
-      ".jpg) center/cover #254d60;color:white;text-shadow:0 2px 4px black;border-radius:14px";
+    b.style.cssText = "min-height:110px;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:"+(sea?"#163e58":"#43553e")+";color:white;border-radius:14px;border:1px solid #ffffff25;text-shadow:none";b.insertAdjacentHTML("afterbegin",menuIcon(b.textContent));
     b.onclick = () => show(g);
     menu.append(b);
   }
