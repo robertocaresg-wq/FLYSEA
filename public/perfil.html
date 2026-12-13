@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="es">
-  <meta charset="utf-8" /><meta
+<html lang="es" class="locked">
+  <meta charset="utf-8" /><link rel="stylesheet" href="./private.css?v=34"><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
   />
@@ -83,7 +83,13 @@
       cursor: pointer;
       font-weight: bold;
     }
-  </style>
+  #identityCard{display:flex;gap:16px;align-items:center;font-size:1.25rem;margin:16px 0}
+    #actions{display:flex;flex-wrap:wrap;gap:6px}
+    #actions button{flex:1 1 155px;margin:0;font-size:15px}
+    #actions button:first-child{flex-basis:100%}
+    #portrait{border:2px solid #8cf1db}
+    #panel{max-width:none}
+    </style>
   <header>
     <a href="./index.html">‹ FLYSEA</a
     ><img
@@ -94,10 +100,10 @@
       alt="Foto de perfil"
       referrerpolicy="no-referrer"
     />
-    <h1>Mi perfil</h1>
-    <b id="user">En este dispositivo</b>
+    <h1>Mi perfil</h1><div id="identityCard">
+    <b id="user">En este dispositivo</b></div>
     <p id="notice" role="status"></p>
-    <div id="actions"></div><details id="adminAccess" hidden><summary>Acceso administrativo</summary></details><div id="panel"></div>
+    <div id="actions"></div><div id="panel"></div>
     <form id="naming" hidden>
       <label
         >Nombre del pescador<input
@@ -140,7 +146,7 @@
   <script src="./cuenta.js?v=31"></script>
   <script src="./leaflet/leaflet.js"></script>
   <script src="./capture.js"></script>
-  <script src="./drive.js"></script>
-  <script src="./perfil.js?v=33"></script>
-  <link rel="stylesheet" href="./revision.css?v=29rc1b"><script type="module" src="./revision.mjs?v=31"></script>
-<script defer src="./visitas.js?v=31"></script></html>
+  <script data-private="./drive.js?v=34"></script>
+  <script data-private="./perfil.js?v=34"></script>
+  <link rel="stylesheet" href="./revision.css?v=29rc1b"><script data-private="./revision.mjs?v=34"></script>
+<script data-private="./visitas.js?v=34"></script><script src="./private.js?v=34"></script></html>

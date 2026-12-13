@@ -1,8 +1,10 @@
+const dashboard=document.getElementById("dashboard");
+let search="";
 const summary = document.getElementById("summary"),
   list = document.querySelector("main"),
   nav = document.querySelector("nav");
 const [prev, refresh, next] = nav.children;
-let page = 0,
+let selected="Registrados", page = 0,
   request = 0,
   timer;
 function clearPanel() {
@@ -28,9 +30,8 @@ async function loadDirectory(index) {
   try {
     Account.guard();
     if (!Account.uid) throw Error();
-    const { data, error } = await Account.client.rpc("flysea_directory", {
-      page_number: index,
-    });
+    const {data,error}=await Account.client.rpc("fs_manage");
+    if(!data)throw Error();
     if (id !== request) return;
     Account.guard();
     if (error) throw error;
@@ -38,24 +39,48 @@ async function loadDirectory(index) {
     if(id!==request)return;
     if(report.error)throw report.error;
     renderDashboard(report.data);
+    const log=document.createElement("details");
+    log.innerHTML="<summary>Accesos y cambios recientes</summary>";
+    for(const e of data.events){
+      const row=document.createElement("p");
+      row.textContent=[date(e.at),e.email,e.event].join(" · ");
+      log.append(row);
+    }
+    dashboard.prepend(log);
+    const filter=document.createElement("select");
+    filter.setAttribute("aria-label","Estado");
+    const matches=(u,state)=>state==="Registrados"||state===u.state||
+      (u.state==="Autorizado" && state===(u.online?"Activo":"Inactivo"));
+    for(const state of ["Registrados","Pendiente","Autorizado","Activo","Inactivo","Desactivado","Bloqueado","Rechazado"]){
+      filter.add(new Option(state+" · "+data.users.filter(u=>matches(u,state)).length,state));
+    }
+    filter.value=selected;
+    filter.onchange=()=>{selected=filter.value;loadDirectory(0)};
+    dashboard.prepend(filter);
     page = index;
-    for (const u of data.users) {
+    for (const u of data.users.filter(u=>matches(u,selected))) {
       const card = document.createElement("article");
+      if(u.photo){
+        const photo=new Image(72,72);
+        photo.src=u.photo;photo.alt="Foto de perfil";photo.style.borderRadius="50%";card.append(photo);
+      }
       for (const [tag, label] of [
         ["h2", u.name || "Nombre pendiente"],
         ["p", u.email],
-        ["span", u.status],
+        ["span", u.state+(u.state==="Autorizado"?(u.online?" · Activo":" · Inactivo"):"")],
         ["p", "Registro · " + date(u.registered)],
-        ["p", "Último inicio de sesión · " + date(u.last_access)],
+        ["p", "Última conexión · " + date(u.seen)],
+        ["p",u.visits+" visitas · nueva visita tras 30 min sin actividad"],
+        ["p","Google Drive · "+(!flyConfig.googleClientId?"Sin configurar":u.drive?"Autorización vigente":"Sin autorización vigente")],
       ]) {
         const node = document.createElement(tag);
         node.textContent = label;
         card.append(node);
       }
       list.append(card);
-      if (u.id !== Account.uid) {
-        for (const [label, desired] of [["Bloquear","Bloqueada"],["Desactivar","Desactivada"],["Reactivar","Activa"]]) {
-          if (desired === (u.state || "Activa")) continue;
+      if (u.owner !== Account.uid) {
+        for (const [label, desired] of [[u.state==="Pendiente"?"Autorizar":"Reactivar","Autorizado"],["Rechazar","Rechazado"],["Desactivar","Desactivado"],["Bloquear","Bloqueado"]]) {
+          if (desired===u.state || (desired==="Rechazado" && u.state!=="Pendiente")) continue;
           const button = document.createElement("button");
           button.textContent = label;
           button.onclick = async () => {
@@ -63,8 +88,8 @@ async function loadDirectory(index) {
             button.disabled = true;
             try {
               Account.guard();
-              const result = await Account.client.rpc("flysea_state", {target:u.id, desired});
-              if (result.error) throw result.error;
+              const result = await Account.client.rpc("fs_manage", {person:u.id, desired});
+              if (result.error||!result.data) throw result.error;
               await loadDirectory(page);
             } catch {
               button.disabled = false;
@@ -75,10 +100,10 @@ async function loadDirectory(index) {
         }
       }
     }
-    summary.textContent = "Registrados · " + (data.total+report.data.profiles.length);
+    summary.textContent = "Registrados · " + data.users.length;
     nav.hidden = false;
-    prev.disabled = !page;
-    next.disabled = (page + 1) * 25 >= data.total;
+    prev.hidden=next.hidden=true;
+
     timer = setTimeout(() => loadDirectory(page), 60000);
   } catch {
     if (id === request) {
@@ -92,13 +117,13 @@ prev.onclick = () => loadDirectory(page - 1);
 next.onclick = () => loadDirectory(page + 1);
 refresh.onclick = () => loadDirectory(page);
 addEventListener("pagehide", clearPanel);
-addEventListener("pageshow", () => loadDirectory(page));
+loadDirectory(0);
 document.addEventListener("visibilitychange", () =>
   document.hidden ? clearPanel() : loadDirectory(page),
 );
 
-const dashboard=document.getElementById("dashboard");
-let search="";
+
+
 function renderDashboard(data){
   dashboard.hidden=false;
   function item(parent,tag,label){
@@ -107,7 +132,9 @@ function renderDashboard(data){
     parent.append(node);
     return node;
   }
-  const overview=item(dashboard,"article","");
+  const archive=item(dashboard,"details","");
+  item(archive,"summary","Estadísticas y perfiles anteriores");
+  const overview=item(archive,"article","");
   overview.style.margin="14px 0";
   item(overview,"h2","Actividad · últimos 90 días");
   item(overview,"p","Solo con consentimiento · Chile continental · Cada apertura o acción medida cuenta como visita.");
@@ -125,15 +152,15 @@ function renderDashboard(data){
       bar.value=value;bar.style.width="45%";
     }
   }
-  const log=item(dashboard,"details","");
+  const log=item(archive,"details","");
   item(log,"summary","Historial administrativo · últimas 100 acciones");
   for(const record of data.audit)item(log,"p",date(record.at_time)+" · "+record.operation+" · "+record.target);
-  item(dashboard,"h2","Perfiles registrados · "+data.profiles.length);
-  item(dashboard,"p","Identidades sin verificar. El bloqueo solo afecta al registro actual. Eliminar quita el nombre remoto y conserva los datos locales.");
+  item(archive,"h2","Perfiles anteriores · "+data.profiles.length);
+  item(archive,"p","Identidades sin verificar. El bloqueo solo afecta al registro actual. Eliminar quita el nombre remoto y conserva los datos locales.");
   const input=item(dashboard,"input","");
   input.type="search";input.placeholder="Buscar por nombre o cuenta";input.value=search;
   input.style.cssText="padding:12px;border-radius:12px;width:100%;box-sizing:border-box;font:inherit";
-  const results=item(dashboard,"div","");
+  const results=item(archive,"div","");
   function filter(){
     search=input.value.toLowerCase();
     for(const card of [...results.children,...list.children])card.hidden=!card.textContent.toLowerCase().includes(search);
@@ -159,6 +186,6 @@ function renderDashboard(data){
       };
     }
   }
-  item(dashboard,"h2","Cuentas · "+data.accounts);
+
   queueMicrotask(filter);
 }

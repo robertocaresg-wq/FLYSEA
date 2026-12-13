@@ -18,6 +18,7 @@ function configureDrive(host, accountEmail) {
         if (result.error || !result.access_token) return notice("Drive no autorizado.");
         token = result.access_token;
         expires = Date.now() + (Number(result.expires_in)-60)*1000;
+        Account.client.rpc("fs_access",{drive_seconds:Math.floor((expires-Date.now())/1000)}).then(()=>{});
         upload();
       },
     });
@@ -27,7 +28,7 @@ function configureDrive(host, accountEmail) {
         ...options, redirect:"error",
         headers:{...options.headers, Authorization:"Bearer "+token},
       });
-      if(response.status===401) expires=0;
+      if(response.status===401){expires=0;Account.client.rpc("fs_access",{drive_seconds:0}).then(()=>{});}
       if(!response.ok) throw Error();
       return response.json();
     }

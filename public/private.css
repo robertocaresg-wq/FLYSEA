@@ -1,0 +1,9 @@
+.locked body>*:not(#fsLogin){display:none!important}
+html.locked body{display:block!important;background:#102a36!important;padding:0!important;margin:auto!important;min-height:100vh;overflow:auto!important}
+#fsLogin{display:block;box-sizing:border-box;width:min(90%,400px);margin:6vh auto;padding:26px;border:1px solid #427181;background:linear-gradient(145deg,#215668,#102a36);border-radius:24px;color:white;text-align:left;font:16px/1.45 system-ui}
+#fsLogin h1{letter-spacing:.14em;color:#8cf1db;font-size:21px}
+#fsLogin img{border-radius:18px}
+#fsLogin input,#fsLogin button{display:block;box-sizing:border-box;width:100%;padding:14px;margin:6px 0 16px;border:0;border-radius:12px;font:inherit;color:#102a36;background:white}
+#fsLogin button{background:#8cf1db;font-weight:bold}
+#fsLogin p{color:#8cf1db}
+#fsLogin small{color:#d2e4eb}

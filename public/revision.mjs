@@ -81,8 +81,12 @@ function files(){
   const store=()=>req.result.transaction('docs','readwrite').objectStore('docs');
   for(const type of ['pdf','localAvatar']){
    if(type==='localAvatar'){
-    el('panel').insertAdjacentHTML('beforeend','<details><summary>Foto de perfil local</summary><input id="localAvatar" type="file" accept="image/jpeg,image/png,image/webp"></details>');
+    el('panel').insertAdjacentHTML('beforeend','<details><summary>Foto de perfil opcional</summary><p>La nueva foto se comparte con Administración como miniatura.</p><input id="localAvatar" type="file" accept="image/jpeg,image/png,image/webp"></details>');
     el('user').insertAdjacentHTML('beforebegin','<img hidden id="portrait" width="64" height="64" style="border-radius:50%;object-fit:cover" alt="Mi perfil">');
+   }
+   if(type==='localAvatar'){
+     el('panel').prepend(el(type).closest('details'));
+     if(window.member?.photo){el('portrait').src=window.member.photo;el('portrait').hidden=false;el('avatar').hidden=true}
    }
    const id=Account.prefix+(type==='localAvatar'?'avatar':type), target=el(type==='pdf'?'documentLink':'portrait');
    function show(file){
@@ -95,6 +99,18 @@ function files(){
    el(type).onchange=async e=>{
     const file=e.target.files[0];if(!file)return;
     if(file.size>8388608||!(type==='pdf'?await file.slice(0,5).text()==='%PDF-':/^image\/(jpeg|png|webp)$/.test(file.type)))return alert('Formato incorrecto o archivo mayor de 8 MB.');
+    if(type==='localAvatar'){
+      try{
+        const image=await createImageBitmap(file);
+        const side=Math.min(image.width,image.height);
+        const canvas=document.createElement('canvas');canvas.width=canvas.height=160;
+        canvas.getContext('2d').drawImage(image,(image.width-side)/2,(image.height-side)/2,side,side,0,0,160,160);
+        image.close();
+        const result=await Account.client.rpc('fs_access',{picture:canvas.toDataURL('image/jpeg',0.8)});
+        if(result.error||!result.data)throw Error();
+        el('avatar').hidden=true;
+      }catch{return alert('No se pudo guardar la foto. Revisa el formato y la conexión.')}
+    }
     const bytes=await file.arrayBuffer();Account.guard();const write=store().put({bytes,type:file.type},id);
     write.transaction.oncomplete=()=>{show(file);if(type==='pdf'){el('verifyLicense').hidden=false;recognizeLicense(bytes)}};write.transaction.onabort=fail;
    };

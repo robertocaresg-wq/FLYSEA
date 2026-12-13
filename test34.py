@@ -1,0 +1,44 @@
+import os,shutil,time,json
+from playwright.sync_api import sync_playwright
+site=os.environ.get('SITE','http://127.0.0.1:8910/')
+with sync_playwright() as pw:
+ for device in os.getenv('DEVICES','desktop,Pixel 5,iPhone 13').split(','):
+    print(device,flush=True)
+    b=pw.webkit.launch() if device.startswith('iPhone') else pw.chromium.launch(executable_path=shutil.which('chromium'))
+    p=b.new_page(**({} if device=='desktop' else pw.devices[device]),service_workers='block')
+    p.set_default_timeout(10000)
+    errors=[]
+    p.on('pageerror',lambda e: errors.append(str(e)))
+    for path in ['','perfil.html','admin.html','mar.html','mosca.html']:
+        p.goto(site+path)
+        p.wait_for_selector('#fsLogin form')
+        assert p.locator('input').count()==2
+        assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),path
+    if os.getenv('LIVE_ONLY'):
+        assert not errors,errors
+        b.close()
+        continue
+    user=dict(id='a1',email='qa@example.invalid',user_metadata={})
+    session=dict(user=user,access_token='test',refresh_token='mock',expires_at=int(time.time())+3600)
+    def handle(route):
+        key=route.request.url.split('/')[-1].split('?')[0]
+        data={'fs_request':False,'fs_access':{'admin':True},'flysea_profile':dict(name='QA',admin=True),'user':user,'fs_manage':dict(users=[dict(id='a2',name='Prueba',email='qa@example.invalid',state='Pendiente',visits=0)],events=[]),'fs_admin':dict(stats={},profiles=[],audit=[])}.get(key,[])
+        route.fulfill(json=data)
+    p.route('https://*.supabase.co/**',handle)
+    p.fill('[name=nickname]','QA')
+    p.fill('[name=mail]',user['email'])
+    p.click('#fsLogin button')
+    p.get_by_text('Sin acceso autorizado.',exact=False).wait_for()
+    p.evaluate("s=>localStorage.setItem('flysea-auth',JSON.stringify(s))",session)
+    for path in ['','perfil.html','admin.html','mar.html','mosca.html']:
+        p.goto(site+path)
+        p.wait_for_selector('html:not(.locked)')
+        if path=='perfil.html':
+            p.get_by_text('¡Hola, QA!').wait_for()
+            p.get_by_text('Administración',exact=True).wait_for()
+            p.set_input_files('#localAvatar','public/icon-192.png')
+            p.wait_for_function('document.querySelector("#portrait").naturalWidth>0')
+        if path=='admin.html':p.get_by_text('Autorizar',exact=True).wait_for()
+        print(path,errors,flush=True)
+    assert not errors,errors
+    b.close()
