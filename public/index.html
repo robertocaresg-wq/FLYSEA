@@ -176,11 +176,17 @@ html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,30
 <style>body>header,body>footer{position:relative;z-index:1}html body>header:has(.modes),html body>footer{background:transparent!important}html[data-sky] #initialSky{display:none}</style>
     <header style="background:transparent!important;background-color:transparent!important;position:relative;z-index:2">
       <div class="skyMotion" aria-hidden="true"><svg viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice"><defs><filter id="cloudTexture" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".012 .024" numOctaves="4" seed="8"/><feColorMatrix type="matrix" values="0 0 0 0 .86 0 0 0 0 .9 0 0 0 0 .96 0 0 0 3 -1.1"/><feGaussianBlur stdDeviation="1.5"/></filter><radialGradient id="cloudFade"><stop stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient><mask id="cloudMask"><ellipse cx="300" cy="180" rx="340" ry="230" fill="url(#cloudFade)"/><ellipse cx="100" cy="430" rx="300" ry="200" fill="url(#cloudFade)"/><ellipse cx="490" cy="550" rx="300" ry="210" fill="url(#cloudFade)"/></mask></defs><rect width="600" height="900" filter="url(#cloudTexture)" mask="url(#cloudMask)"/></svg><div class="rainLayer"></div></div><h1>FLYSEA</h1>
-      <small>Pesca · GPS · Bitácora | 3.4.11</small>
+      <small>Pesca · GPS · Bitácora | 3.4.12</small>
       <button id="refreshVersion" type="button" style="display:block;margin:6px auto;width:auto;padding:8px 14px;font-size:14px">Comprobar actualización</button>
       <p id="welcome">Tu próxima aventura comienza aquí</p><button hidden id="google" style="width:auto;background:white;color:#102a36">Continuar con Google</button>
       <p><a href="./perfil.html">Mi perfil</a></p>
-      <p><a id="homeLicense" href="./perfil.html" style="display:inline-block;padding:8px 14px;border:1px solid currentColor;border-radius:12px;text-decoration:none">Licencia · Consultando…</a></p>
+      <div id="homeLicense">
+        <b>Licencias de pesca</b>
+        <a id="legacyHint" hidden href="./perfil.html#licenses">Asignar ambiente a licencia anterior</a>
+        <a id="homeLicense-sea" href="./perfil.html#licencia-sea">Mar ›</a>
+        <a id="homeLicense-inland" href="./perfil.html#licencia-inland">Ríos y lagos ›</a>
+        <small>Según tus registros en este dispositivo</small>
+      </div>
       <div class="modes">
         <button onclick="location.href = './mar.html'"><svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 39c12 0 13-23 29-23 10 0 15 7 15 13-8-5-14-1-14 5 0 8 12 10 24 5M5 48c8 0 10-4 16-4s10 4 16 4 10-4 16-4h6"/></svg><span>Pesca en mar</span></button
         ><button onclick="location.href = './mosca.html'"><svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16c13-9 31-7 40 4M13 27l27 11v8a9 9 0 0 1-18 0v-3l5 4M16 19l24 19M23 19l2 11M31 23l1 11M13 31l14 1"/><circle cx="43" cy="36" r="3"/></svg><span>Pesca con mosca</span></button>
@@ -207,5 +213,5 @@ html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,30
     <footer>Roberto Cares Guarda</footer>
   <style>html body>header .modes button{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:14px!important;background-image:none!important;text-shadow:none!important;color:#fff!important;border:1px solid #ffffff25!important}html body>header .modes button:first-child{background:#163e58!important}html body>header .modes button:last-child{background:#43553e!important}html body>header .modes button svg{width:64px;height:64px;flex:none;display:block}html body>header .modes button span{display:block;text-align:center}</style>
 </body>
-  <link rel="stylesheet" href="./revision.css?v=3.4.11"><script data-private="./revision.mjs?v=3.4.11"></script>
+  <link rel="stylesheet" href="./revision.css?v=3.4.12"><script data-private="./revision.mjs?v=3.4.12"></script>
 <script data-private="./visitas.js?v=34"></script><script src="./private.js?v=sol-42"></script></html>

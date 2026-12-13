@@ -149,3 +149,18 @@ html:is([data-sky=cloud],[data-sky=fog],[data-sky=rain],[data-sky=storm],[data-s
 html:is([data-sky=rain],[data-sky=storm]) .weatherSky i:nth-child(2){opacity:.65;background:repeating-linear-gradient(110deg,transparent 0 18px,#dceeff88 19px,transparent 20px 42px);mask-image:repeating-linear-gradient(0deg,transparent 0 40px,#000 45px 75px,transparent 80px);animation:skyRain .8s linear infinite}
 html[data-sky=storm] body>.weatherSky{background:linear-gradient(160deg,#192334,#53647a)}
 html[data-sky] body>header :is(h1,p,small,a){text-shadow:0 2px 6px #000b}
+
+#homeLicense,#licenses{padding:14px;border-radius:15px;border:1px solid var(--fs-border);text-align:left;margin:12px auto;max-width:600px;box-sizing:border-box}
+#homeLicense{background:#10223beb;color:white}
+html body>header #homeLicense :is(a,small){color:white!important;text-shadow:none!important}
+#homeLicense a:not([hidden]){display:block;padding:11px 0;text-decoration:none;border-bottom:1px solid #ffffff40;line-height:1.4}
+#homeLicense a:not([hidden])::after{content:"›";float:right}
+#homeLicense small{display:block;padding-top:8px;font-size:12px}
+#modeLicense{display:inline-block;font-size:14px;padding:8px 0}
+#licenses{background:var(--fs-bg);color:var(--fs-fg);scroll-margin-top:14px}
+#licenses .waterLicense{scroll-margin-top:14px;border-left:4px solid #45abd6;padding:12px}
+#licenses #licencia-inland{border-left-color:#48bda1}
+.waterLicense summary span{display:block;font-size:14px;font-weight:400;margin:4px 0 0 18px}
+#licenses label{display:block;margin-top:12px}
+#licenses button{width:100%;box-sizing:border-box;margin:8px 0}
+#legacyLicense{padding:12px 0;border-bottom:1px solid var(--fs-border)}

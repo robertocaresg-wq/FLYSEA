@@ -19,10 +19,41 @@ theme(preference());
 system.onchange=()=>theme(preference());
 function ageExemption(today,birth,resident){if(!resident||!/^\d{4}-\d{2}-\d{2}$/.test(birth||'')||birth>today)return false;const d=new Date(birth+'T00:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==birth)return false;const age=+today.slice(0,4)-+birth.slice(0,4)-(today.slice(5)<birth.slice(5)?1:0);return age<12||age>65;}
 const exempt=today=>ageExemption(today,localStorage.getItem(Account.prefix+'birth'),localStorage.getItem(Account.prefix+'resident')==='yes');
+const waters={sea:"Mar",inland:"Ríos y lagos"};
+const legacyKey=Account.prefix+"licenseWater";
+// Una licencia anterior conserva sus claves y su PDF al asignarle un ambiente.
+function licensePrefix(water){
+ return localStorage.getItem(legacyKey)===water ? Account.prefix : Account.prefix+"license-"+water+"-";
+}
+const localDay=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Santiago"}).format(new Date());
+function statusFor(water){
+ const prefix=licensePrefix(water),today=localDay();
+ const expiry=localStorage.getItem(prefix+"expiry");
+ const {status}=licenseStatus({today,start:localStorage.getItem(prefix+"start"),expiry});
+ const label=status[0].toUpperCase()+status.slice(1);
+ return exempt(today)?"Exención por edad declarada":label+(expiry?" · "+expiry.split("-").reverse().join("/"):"");
+}
+function licenseForm(water){
+ const suffix=water==="sea"?"":"Inland";
+ return `<details class="waterLicense" id="licencia-${water}">
+  <summary>${waters[water]}<span id="validity${suffix}"></span></summary>
+  <label>Inicio de vigencia<input type="date" id="licenseStart${suffix}"></label>
+  <label>Vencimiento<input type="date" id="expiry${suffix}"></label>
+  <label>Adjuntar PDF local (hasta 8 MB)<input type="file" id="pdf${suffix}" accept="application/pdf" disabled></label>
+  <a id="documentLink${suffix}" hidden>Descargar licencia de ${waters[water].toLowerCase()}</a>
+  <div id="fileMsg${suffix}" role="status"></div>
+  <button type="button" id="saveLicense${suffix}">Guardar licencia de ${waters[water].toLowerCase()}</button>
+  <div id="verifyLicense${suffix}" hidden><small>Autenticidad pendiente de confirmación oficial.</small><a href="https://pescarecreativa.sernapesca.cl/validate-lic" target="_blank" rel="noopener noreferrer">Verificar en SERNAPESCA</a></div>
+ </details>`;
+}
+const licenseForms=`<div id="licenses"><b>Licencias de pesca</b>
+ <small>Elige el ambiente que indica tu documento. Fechas declaradas en este dispositivo, sin verificación oficial. Aviso desde 30 días antes.</small>
+ <div id="legacyLicense" hidden></div>
+ ${licenseForm("sea")}${licenseForm("inland")}`;
 const panel=el('panel');
 if(panel){
  const home=!!el('user');
- panel.innerHTML=(home?'<details><summary>Licencia · <strong id="validity">Consultando…</strong></summary><small>Según la fecha registrada · Sin verificación oficial. Aviso desde 30 días antes.</small><label>Inicio de vigencia<input type="date" id="licenseStart"></label><label>Vencimiento<input type="date" id="expiry"></label><label>Adjuntar PDF local (hasta 8 MB)<input type="file" id="pdf" accept="application/pdf"></label><a id="documentLink" hidden>Descargar licencia</a><div id="fileMsg" role="status"></div><button type="button" id="saveLicense">Guardar licencia</button><div id="verifyLicense" hidden><small>Autenticidad pendiente de confirmación oficial.</small><a href="https://pescarecreativa.sernapesca.cl/validate-lic" target="_blank" rel="noopener noreferrer">Verificar en SERNAPESCA</a></div><details><summary>Exención por edad · Cédula de identidad</summary><small>Chilenos o extranjeros residentes menores de 12 o mayores de 65 años. También hay exención por inscripción en el Registro Nacional de la Discapacidad. Aquí solo se declara la edad. Lectura local, sin verificación oficial.</small><label>Adjuntar cédula (foto o PDF)<input id="identityFile" type="file" accept="image/*,application/pdf"></label><label>Fecha de nacimiento<input id="birth" type="date"></label><label><input id="resident" type="checkbox"> Soy chileno/a o extranjero/a residente</label><button type="button" id="saveExemption">Guardar exención</button><button type="button" id="removeExemption">Quitar exención</button><p id="identityMsg" role="status"></p></details><a id="portal">Servicios SERNAPESCA ↗</a></details>':'')+
+ panel.innerHTML=(home?licenseForms+'<details><summary>Exención por edad · Cédula de identidad</summary><small>Chilenos o extranjeros residentes menores de 12 o mayores de 65 años. También hay exención por inscripción en el Registro Nacional de la Discapacidad. Aquí solo se declara la edad. Lectura local, sin verificación oficial.</small><label>Adjuntar cédula (foto o PDF)<input id="identityFile" type="file" accept="image/*,application/pdf"></label><label>Fecha de nacimiento<input id="birth" type="date"></label><label><input id="resident" type="checkbox"> Soy chileno/a o extranjero/a residente</label><button type="button" id="saveExemption">Guardar exención</button><button type="button" id="removeExemption">Quitar exención</button><p id="identityMsg" role="status"></p></details><a id="portal">Servicios SERNAPESCA ↗</a></div>':'')+
  '<details><summary>Seguridad · <strong id="securityStatus" aria-live="polite">Consultando…</strong></summary><p id="securityInfo" role="status"></p><button type="button" id="securityRefresh">Actualizar condiciones</button><p>Alertas oficiales: sin integración automática verificada. Consulta las fuentes antes de salir.</p> <div id="sources"></div><small>Pesca recreativa · fuentes revisadas el 13/12/2026. Verifica la resolución del sector y las modificaciones posteriores.</small><div id="laws"></div></details>';
  function link(id,label,url){
    const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label+' ↗';el(id).append(a);
@@ -54,18 +85,73 @@ if(panel){
    for(const {id,url} of sources) if(['temporadas','medidas 2026–27','normativa','alertas'].includes(id))link(id==='alertas'?'sources':'laws',id,url);
  }).catch(()=>link('laws','SUBPESCA','https://www.subpesca.cl/'));
  if(home){
-  const expiry=el('expiry'), dateKey=Account.prefix+'expiry';
-  expiry.value=localStorage.getItem(dateKey)||'';
-  const start=el('licenseStart');start.value=localStorage.getItem(Account.prefix+'start')||'';start.onchange=()=>{Account.guard();localStorage.setItem(Account.prefix+'start',start.value);refresh()};
   function refresh(){
-    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(new Date());
-    const {status,officialPortal}=licenseStatus({today,start:localStorage.getItem(Account.prefix+'start'),expiry:localStorage.getItem(dateKey)});
-    el('validity').textContent=exempt(today)?'Exento por edad · declarado':status[0].toUpperCase()+status.slice(1);
-    el('validity').style.setProperty('color',exempt(today)||status==='vigente'?'#16a34a':status==='vencida'?'#dc2626':status==='próxima a vencer'?'#ca8a04':'#9ca3af','important');
-    el('portal').href=officialPortal;
+    el("validity").textContent=statusFor("sea");
+    el("validityInland").textContent=statusFor("inland");
   }
-  expiry.onchange=()=>{Account.guard();if(expiry.validity.valid)localStorage.setItem(dateKey,expiry.value);refresh()};
-  el('saveLicense').onclick=()=>{Account.guard();if(!start.value||!expiry.value||start.value>expiry.value){el('fileMsg').textContent='Revisa las fechas de inicio y vencimiento antes de guardar.';return}localStorage.setItem(Account.prefix+'start',start.value);localStorage.setItem(dateKey,expiry.value);refresh();el('fileMsg').textContent='Licencia guardada en este dispositivo. Autenticidad pendiente de verificación oficial.';el('verifyLicense').hidden=false;};
+  el("portal").href="https://pescarecreativa.sernapesca.cl/";
+  for(const water of Object.keys(waters)){
+    const field=name=>el(name+(water==="sea"?"":"Inland"));
+    const prefix=licensePrefix(water);
+    const start=field("licenseStart"),expiry=field("expiry"),msg=field("fileMsg");
+    start.value=localStorage.getItem(prefix+"start")||"";
+    expiry.value=localStorage.getItem(prefix+"expiry")||"";
+    field("verifyLicense").hidden=!expiry.value;
+    field("saveLicense").onclick=()=>{
+      Account.guard();
+      if(!start.value||!expiry.value||start.value>expiry.value){
+        msg.textContent="Revisa las fechas de inicio y vencimiento antes de guardar.";
+        return;
+      }
+      localStorage.setItem(prefix+"start",start.value);
+      localStorage.setItem(prefix+"expiry",expiry.value);
+      refresh();
+      msg.textContent="Licencia de "+waters[water].toLowerCase()+" guardada en este dispositivo.";
+      field("verifyLicense").hidden=false;
+    };
+    const details=el("licencia-"+water);
+    if(location.hash==="#"+details.id){
+      details.open=true;
+      requestAnimationFrame(()=>details.scrollIntoView());
+    }
+  }
+  function legacy(file){
+    if(localStorage.getItem(legacyKey))return;
+    const start=localStorage.getItem(Account.prefix+"start"),end=localStorage.getItem(Account.prefix+"expiry");
+    if(!file&&!start&&!end)return;
+    const box=el("legacyLicense");
+    box.hidden=false;
+    box.replaceChildren();
+    const label=document.createElement("b");
+    label.textContent="Licencia anterior · ambiente pendiente";
+    box.append(label);
+    const info=document.createElement("div");
+    info.textContent=[start,end].filter(Boolean).join(" – ");
+    box.append(info);
+    if(file){
+      const link=document.createElement("a");
+      link.href=URL.createObjectURL(file.bytes?new Blob([file.bytes],{type:"application/pdf"}):file);
+      link.download="licencia-anterior.pdf";link.textContent="Consultar PDF anterior";box.append(link);
+    }
+    for(const [water,name] of Object.entries(waters)){
+      const assign=document.createElement("button");
+      assign.type="button";assign.textContent="Asignar a "+name;
+      assign.onclick=()=>{
+        Account.guard();
+        const prefix=licensePrefix(water);
+        if(localStorage.getItem(prefix+"expiry")||!el(water==="sea"?"documentLink":"documentLinkInland").hidden){
+          info.textContent="Ya hay una licencia en ese ambiente. Se conservan ambos registros.";return;
+        }
+        if(!confirm("¿Asignar la licencia anterior a "+name+"? Se recargará el perfil. Guarda antes cualquier edición pendiente."))return;
+        localStorage.setItem(legacyKey,water);
+        history.replaceState(null,"","#licencia-"+water);
+        location.reload();
+      };
+      box.append(assign);
+    }
+  }
+  legacy();
+  if(location.hash==="#licenses")requestAnimationFrame(()=>el("licenses").scrollIntoView());
   const birth=el('birth'),resident=el('resident'),im=el('identityMsg');birth.value=localStorage.getItem(Account.prefix+'birth')||'';resident.checked=localStorage.getItem(Account.prefix+'resident')==='yes';
   el('identityFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;im.textContent='Leyendo documento localmente…';try{if(f.size>8388608)throw Error();let text='';if(f.type==='application/pdf'){const p=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.min.mjs');p.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.worker.min.mjs';const doc=await p.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;for(let i=1;i<=Math.min(doc.numPages,2);i++)text+=(await (await doc.getPage(i)).getTextContent()).items.map(x=>x.str).join(' ')+' ';}else if(f.type.startsWith('image/')&&'TextDetector' in window){text=(await new window.TextDetector().detect(await createImageBitmap(f))).map(x=>x.rawValue).join(' ');}const m=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/(?:fecha de nacimiento|nacimiento)\s*:?\s*(\d{1,2})[ ./-]+(\d{1,2}|ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)[ ./-]+(\d{4})/i);if(!m)throw Error();const month=/^\d+$/.test(m[2])?+m[2]:['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'].indexOf(m[2].toUpperCase())+1;birth.value=m[3]+'-'+String(month).padStart(2,'0')+'-'+m[1].padStart(2,'0');im.textContent='Confirma la fecha detectada. No se conserva la imagen.';}catch{im.textContent='No fue posible leer la fecha automáticamente. Ingresa la fecha de nacimiento manualmente.';}finally{e.target.value='';}};
   el('saveExemption').onclick=()=>{Account.guard();const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(new Date());if(!ageExemption(today,birth.value,resident.checked)){im.textContent='No cumple los requisitos de exención por edad o faltan datos.';return;}localStorage.setItem(Account.prefix+'birth',birth.value);localStorage.setItem(Account.prefix+'resident','yes');im.textContent='Exención declarada guardada. Identidad sin verificación oficial.';refresh();};
@@ -74,36 +160,54 @@ if(panel){
   panel.insertAdjacentHTML('afterend','<label>Apariencia <select id="appearance"><option value="auto">Automática</option><option value="light">Blanca</option><option value="dark">Oscura</option></select></label>');
   el('appearance').value=preference();
   el('appearance').onchange=e=>{localStorage.setItem(key,e.target.value);localStorage.setItem('flysea-appearance',e.target.value);theme(e.target.value)};
-  files();
+  files(legacy);
  }
 }
-function files(){
+function files(legacy){
  const req=indexedDB.open('flysea-documents',1);
  req.onupgradeneeded=()=>req.result.createObjectStore('docs');
- const fail=()=>el('fileMsg').textContent='No se pudo acceder al archivo local.';
- req.onerror=fail;
+ const fail=(target=el)=>target('fileMsg').textContent='No se pudo acceder al archivo local.';
+ req.onerror=()=>{fail();fail(name=>el(name+'Inland'))};
  req.onsuccess=()=>{
   const store=()=>req.result.transaction('docs','readwrite').objectStore('docs');
-  for(const type of ['pdf','localAvatar']){
+  const old=store().get(Account.prefix+"pdf");
+  old.onsuccess=()=>legacy(old.result);
+  for(const type of ['pdf','pdfInland','localAvatar']){
+   const isPDF=type!=="localAvatar";
+   const field=name=>el(name+(type==="pdfInland"?"Inland":""));
+   const water=type==="pdfInland"?"inland":"sea";
    if(type==='localAvatar'){
     el('panel').insertAdjacentHTML('beforeend','<details><summary>Foto de perfil opcional</summary><p>La nueva foto se comparte con Administración como miniatura.</p><input id="localAvatar" type="file" accept="image/jpeg,image/png,image/webp"></details>');
     el('user').insertAdjacentHTML('beforebegin','<img hidden id="portrait" width="64" height="64" style="border-radius:50%;object-fit:cover" alt="Mi perfil">');
    }
    if(type==='localAvatar'){
-     el('panel').prepend(el(type).closest('details'));
+     el('licenses').after(el(type).closest('details'));
      if(window.member?.photo){el('portrait').src=window.member.photo;el('portrait').hidden=false;el('avatar').hidden=true}
    }
-   const id=Account.prefix+(type==='localAvatar'?'avatar':type), target=el(type==='pdf'?'documentLink':'portrait');
+   const prefix=licensePrefix(water);
+   const id=isPDF?prefix+"pdf":Account.prefix+"avatar",target=isPDF?field("documentLink"):el("portrait");
    function show(file){
     if(!file)return;
     const url=URL.createObjectURL(file.bytes instanceof ArrayBuffer?new Blob([file.bytes],{type:file.type}):file);
-    if(type==='pdf'){target.href=url;target.download='licencia.pdf'}else target.src=url;
+    if(isPDF){
+      if(target.href)URL.revokeObjectURL(target.href);
+      target.href=url;target.download="licencia-"+water+".pdf";
+      field("verifyLicense").hidden=false;
+    }else target.src=url;
     target.hidden=false;
    }
-   const read=store().get(id);read.onsuccess=()=>{show(read.result);if(type==='pdf'&&read.result&&!localStorage.getItem(Account.prefix+'start'))recognizeLicense(read.result.bytes)};
+   const read=store().get(id);
+   if(isPDF)read.onerror=()=>fail(field);
+   read.onsuccess=()=>{
+     show(read.result);
+     if(isPDF){
+       field("pdf").disabled=false;
+       if(read.result?.bytes&&!localStorage.getItem(prefix+"start"))recognizeLicense(read.result.bytes,field);
+     }
+   };
    el(type).onchange=async e=>{
     const file=e.target.files[0];if(!file)return;
-    if(file.size>8388608||!(type==='pdf'?await file.slice(0,5).text()==='%PDF-':/^image\/(jpeg|png|webp)$/.test(file.type)))return alert('Formato incorrecto o archivo mayor de 8 MB.');
+    if(file.size>8388608||!(isPDF?await file.slice(0,5).text()==='%PDF-':/^image\/(jpeg|png|webp)$/.test(file.type)))return alert('Formato incorrecto o archivo mayor de 8 MB.');
     if(type==='localAvatar'){
       try{
         const image=await createImageBitmap(file);
@@ -117,7 +221,7 @@ function files(){
       }catch{return alert('No se pudo guardar la foto. Revisa el formato y la conexión.')}
     }
     const bytes=await file.arrayBuffer();Account.guard();const write=store().put({bytes,type:file.type},id);
-    write.transaction.oncomplete=()=>{show(file);if(type==='pdf'){el('verifyLicense').hidden=false;recognizeLicense(bytes)}};write.transaction.onabort=fail;
+    write.transaction.oncomplete=()=>{show(file);if(isPDF)recognizeLicense(bytes,field)};write.transaction.onabort=()=>fail(field);
    };
   }
  };
@@ -207,15 +311,24 @@ if(el('homeLicense')){
  regulations.style.display="block";
  el('homeLicense').after(regulations);
  const updateLicense=()=>{
- const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(new Date());
- let {status}=licenseStatus({today,start:localStorage.getItem(Account.prefix+'start'),expiry:localStorage.getItem(Account.prefix+'expiry')});if(exempt(today))status='exento por edad · declarado';
- el('homeLicense').textContent='Licencia · '+status[0].toUpperCase()+status.slice(1);const color=(status==='vigente'||status.startsWith('exento por edad'))?'#16a34a':status==='vencida'?'#dc2626':status==='próxima a vencer'?'#ca8a04':'#9ca3af';el('homeLicense').style.setProperty('color',color,'important');el('homeLicense').style.removeProperty('background');el('homeLicense').style.removeProperty('border-color');
- el('homeLicense').title='Estado según fecha registrada, sin verificación oficial. Toca para gestionar en Mi perfil.';
- };updateLicense();addEventListener('pageshow',updateLicense);setInterval(updateLicense,60000);
+   for(const [water,name] of Object.entries(waters)){
+     const link=el("homeLicense-"+water);
+     if(link)link.textContent=name+" · "+statusFor(water);
+   }
+   const pending=!localStorage.getItem(legacyKey)&&(localStorage.getItem(Account.prefix+"start")||localStorage.getItem(Account.prefix+"expiry"));
+   el("legacyHint").hidden=!pending;
+ };
+ updateLicense();addEventListener("pageshow",updateLicense);setInterval(updateLicense,60000);
 }
-
-async function recognizeLicense(bytes){
- const msg=el('fileMsg');msg.textContent='Leyendo fechas del PDF…';
+const currentWater=el("modeLicense");
+if(currentWater){
+ const water=document.body.dataset.page==="sea"?"sea":"inland";
+ currentWater.href="./perfil.html#licencia-"+water;
+ const update=()=>currentWater.textContent="Licencia de "+waters[water].toLowerCase()+" · "+statusFor(water);
+ update();addEventListener("pageshow",update);
+}
+async function recognizeLicense(bytes,field){
+ const msg=field('fileMsg');msg.textContent='Leyendo fechas del PDF…';
  try{
  const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
  pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
@@ -223,6 +336,6 @@ async function recognizeLicense(bytes){
  let text='';for(let i=1;i<=Math.min(pdf.numPages,20);i++){const page=await pdf.getPage(i);text+=' '+(await page.getTextContent()).items.map(x=>x.str||'').join(' ')}await pdf.destroy();
  const dates=extractLicenseDates(text);if(!dates.start||!dates.expiry||dates.start>dates.expiry)throw Error('dates');
  msg.textContent='Fechas detectadas: '+dates.start+' a '+dates.expiry+'. Confirma que coincidan con el documento.';
- const button=document.createElement('button');button.type='button';button.textContent='Usar fechas detectadas';msg.append(button);button.onclick=()=>{Account.guard();el('licenseStart').value=dates.start;el('expiry').value=dates.expiry;msg.textContent='Fechas incorporadas. Presiona Guardar licencia.'};
+ const button=document.createElement('button');button.type='button';button.textContent='Usar fechas detectadas';msg.append(button);button.onclick=()=>{Account.guard();field('licenseStart').value=dates.start;field('expiry').value=dates.expiry;msg.textContent='Fechas incorporadas. Presiona Guardar licencia.'};
  }catch{msg.textContent='No fue posible reconocer ambas fechas. Revisa el PDF e ingrésalas manualmente.'}
 }

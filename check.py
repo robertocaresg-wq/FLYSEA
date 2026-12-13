@@ -8,7 +8,7 @@ root = Path("public")
 for name in ("index.html", "mar.html", "mosca.html"):
     html = (root / name).read_text()
     for asset in re.findall(r'(?:src|href)="([^"]+)"', html):
-        if not asset.startswith(("https:", "#")) and not (root / asset.split("?")[0]).is_file():
+        if not asset.startswith(("https:", "#")) and not (root / asset.split("?")[0].split("#")[0]).is_file():
             raise FileNotFoundError(asset)
 for icon in json.loads((root / "manifest.webmanifest").read_text())["icons"]:
     (root / icon["src"]).stat()
