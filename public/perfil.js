@@ -147,7 +147,7 @@ async function init() {
     };
     const profile = await Account.profile();
     if (profile.admin) {
-      const panel = add(actions, "button", "Administración FLYSEA");
+      const panel = add(actions, "button", "Administración");
       panel.onclick = () => location.assign("./admin.html");
     }
     if (!profile.name) {
