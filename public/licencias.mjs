@@ -16,19 +16,40 @@ export function legalStatus({rules=[],coverageVerified=false,sourceFresh=false}=
 }
 
 export function extractLicenseDates(text){
- const t=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').toLowerCase();
- const date='(\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}|\\d{4}-\\d{2}-\\d{2})';
- const read=label=>{const matches=[...t.matchAll(new RegExp('(?:'+label+')\\s*[:–-]?\\s*'+date,'g'))].map(m=>{const a=m[1].split(/[./-]/);return a[0].length===4?a.join('-'):[a[2],a[1].padStart(2,'0'),a[0].padStart(2,'0')].join('-')}).filter(validDate);const u=[...new Set(matches)];return u.length===1?u[0]:null};
- const ranges=[...t.matchAll(new RegExp('vigencia\\s*[:]?\\s*'+date+'\\s*(?:hasta|al|a)\\s*'+date,'g'))];
- const iso=s=>{const a=s.split(/[./-]/);return a[0].length===4?a.join('-'):[a[2],a[1].padStart(2,'0'),a[0].padStart(2,'0')].join('-')};
- const pairs=[...new Set(ranges.map(m=>iso(m[1])+'|'+iso(m[2])))];
- if(pairs.length===1){const [start,expiry]=pairs[0].split('|');if(validDate(start)&&validDate(expiry)&&start<=expiry)return {start,expiry};}
- if(pairs.length>1)return {start:null,expiry:null};
- const start=read('fecha de inicio(?: de vigencia)?|inicio de vigencia|vigente desde|valida desde|vigencia desde');
- const expiry=read('fecha de vencimiento|fecha de termino(?: de vigencia)?|fecha de expiracion|vigente hasta|valida hasta|vigencia hasta|vencimiento');
+ const months="ene feb mar abr may jun jul ago sep oct nov dic".split(" ");
+ let t=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
+   .replace(/\s+/g," ").replace(/[–—]/g,"-")
+   .replace(/\b(\d{1,2})[ .\/-]+(?:de )?([a-z]{3,10})[ .\/-]+(?:del? )?(\d{4})\b/g,
+     (all,d,m,y)=>months.includes(m.slice(0,3))?d+"/"+(months.indexOf(m.slice(0,3))+1)+"/"+y:all)
+   .replace(/(\d)\s*([./-])\s*(?=\d)/g,"$1$2");
+ const date="(\\b(?:\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}|\\d{4}[./-]\\d{1,2}[./-]\\d{1,2})\\b)";
+ const iso=value=>{
+   const parts=value.split(/[./-]/);
+   if(parts[0].length!==4)parts.reverse();
+   return parts.map(n=>n.padStart(2,"0")).join("-");
+ };
+ const starts=new Set(),ends=new Set();
+ const sep="\\s*[:.-]?\\s*";
+ const startLabel="(?:fecha (?:de )?inicio(?: de vigencia)?|inicio (?:de )?vigencia|desde(?: el)?)";
+ const endLabel="(?:fecha (?:de )?)?(?:vencimiento|termino|expiracion|fin|hasta(?: el)?)(?: de vigencia)?";
+ const read=(label,set)=>{
+   for(const m of t.matchAll(new RegExp("\\b"+label+sep+date,"g")))set.add(iso(m[1]));
+ };
+ t=t.replace(new RegExp("\\b"+startLabel+sep+endLabel+sep+date+"\\s+"+date,"g"),"desde $1 hasta $2");
+ read(startLabel,starts);
+ read(endLabel,ends);
+ const range="(?:vigencia(?: de la licencia)?|vigente|valid[ao]|validez|desde)"+sep+"(?:(?:desde|del?) (?:el )?)?";
+ const between="(?:\\s+(?:a|al|hasta)(?: el)?\\s+|\\s*-\\s*)";
+ { const pattern=range+date+between+date;
+   for(const m of t.matchAll(new RegExp("\\b"+pattern,"g"))){
+     starts.add(iso(m[1]));ends.add(iso(m[2]));
+   }
+ }
+ const unique=set=>set.size===1&&validDate([...set][0])?[...set][0]:null;
+ const start=unique(starts),expiry=unique(ends);
+ if(starts.size>1||ends.size>1||(start&&expiry&&start>expiry))return {start:null,expiry:null};
  return {start,expiry};
 }
-
 // Solo propone la selección. La persona confirma la cobertura al guardar.
 export function suggestsBothWaters(text){
  const s=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ");

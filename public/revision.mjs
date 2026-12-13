@@ -453,7 +453,13 @@ function fillDates(field,result){
  const {start,expiry}=result;
  field("licenseStart").value=start||"";
  field("expiry").value=expiry||"";
- field("fileMsg").textContent=start&&expiry?"Confirma las fechas detectadas.":"Completa las fechas del documento manualmente.";
+ const ready=start&&expiry;
+ field("fileMsg").textContent=ready?"Fechas detectadas. Revísalas y pulsa Guardar licencia.":"No se pudieron leer ambas fechas. Completa los campos antes de guardar.";
+ const save=field("saveLicense");
+ save.textContent="Guardar licencia";
+ const details=save.closest("details");
+ details.open=true;
+ requestAnimationFrame(()=>field("licenseStart").closest("label").scrollIntoView({block:"start"}));
 }
 async function readDocument(input,msg){
  const file=input.files[0],token=Symbol();
@@ -466,9 +472,9 @@ async function readDocument(input,msg){
  const bytes=await file.arrayBuffer();
  let result={};
  try{
- const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
- pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
- const pdf=await pdfjs.getDocument({data:new Uint8Array(bytes.slice(0)),isEvalSupported:false}).promise;
+ const pdfjs=await import('./pdfjs/pdf.min.mjs');
+ pdfjs.GlobalWorkerOptions.workerSrc='./pdfjs/pdf.worker.min.mjs';
+ const pdf=await pdfjs.getDocument({data:new Uint8Array(bytes.slice(0)),isEvalSupported:false,useWorkerFetch:false}).promise;
  let text='';for(let i=1;i<=Math.min(pdf.numPages,20);i++){const page=await pdf.getPage(i);text+=' '+(await page.getTextContent()).items.map(x=>x.str||'').join(' ')}await pdf.destroy();
  const normalized=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  const inland=/\b(?:aguas? continentales?|rios y lagos)\b/.test(normalized);
