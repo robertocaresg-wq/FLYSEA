@@ -481,3 +481,5 @@ async function readDocument(input,msg){
  input.pending={bytes,type:"application/pdf"};
  return result;
 }
+
+if(window.member?.admin)import('./notices.mjs').catch(()=>console.warn('Avisos no disponibles'));

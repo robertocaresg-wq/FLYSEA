@@ -127,20 +127,57 @@
     form.mail.oninput=showOption;
     showOption();
     status.textContent=message;
+    let poll,revision=0;
+    const button=form.querySelector('button');
+    function stopWaiting(){
+      revision++;
+      clearTimeout(poll);
+      button.textContent='Continuar';
+    }
+    form.addEventListener('input',stopWaiting);
+    function waitForApproval(ticket){
+      const generation=revision,until=Date.now()+14*60000;
+      status.textContent='Solicitud en revisión. Deja esta pantalla abierta para saber cuándo puedes entrar.';
+      button.textContent='Consultar de nuevo';
+      async function check(){
+        if(generation!==revision||!form.isConnected)return;
+        if(Date.now()>until){status.textContent='Pulsa Consultar de nuevo para actualizar el estado.';return}
+        if(!document.hidden){
+          try{
+            const result=await client.rpc('fs_login_ready',{code:ticket}).abortSignal(AbortSignal.timeout(8000));
+            if(generation!==revision)return;
+            if(result.data===true){
+              button.textContent='Recibir enlace de acceso';
+              status.textContent='¡Acceso aprobado! Pulsa Recibir enlace de acceso y revisa tu correo.';
+              button.focus();
+              return;
+            }
+            if(result.error)throw result.error;
+            status.textContent='Solicitud en revisión. Te avisaremos aquí al aprobarse.';
+          }catch{if(generation===revision)status.textContent='Reconectando para consultar la aprobación…'}
+        }
+        poll=setTimeout(check,6000);
+      }
+      poll=setTimeout(check,5000);
+    }
     form.onsubmit=async e=>{
       e.preventDefault();
-      const button=form.querySelector('button');
+      stopWaiting();
+      const generation=revision;
       button.disabled=true;
       status.textContent='Consultando…';
       try{
         showOption();
         const mail=form.mail.value.trim().toLowerCase();
-        const {data,error}=await client.rpc('fs_request',{mail,nickname:form.nickname.value.trim()});
+        const {data,error}=await client.rpc('fs_begin_login',{mail,nickname:form.nickname.value.trim()}).abortSignal(AbortSignal.timeout(10000));
+        if(generation!==revision)return;
         if(error)throw error;
-        if(!data){
-          status.textContent='Sin acceso autorizado. Las solicitudes nuevas quedan pendientes de revisión.';
+        if(!data?.approved){
+          if(!data?.ticket)throw Error();
+          waitForApproval(data.ticket);
           return;
         }
+        status.textContent="Enviando el enlace a tu correo…";
         const result=await client.auth.signInWithOtp({email:mail,options:{
           emailRedirectTo:location.origin+'/',shouldCreateUser:mail!=='roberto.caresg@gmail.com'
         }});
@@ -183,7 +220,14 @@
         started=true;
         window.member=result.data;
         if(panel&&result.data.admin)passwordSettings();
-        for(const node of document.querySelectorAll('script[data-private]')){
+        const scripts=document.querySelectorAll('script[data-private]');
+        // Download in parallel after authorization, keep execution in dependency order.
+        for(const node of scripts){
+          const link=document.createElement('link');
+          link.rel=node.dataset.private.includes('.mjs')?'modulepreload':'preload';
+          link.as='script';link.href=node.dataset.private;document.head.append(link);
+        }
+        for(const node of scripts){
           const script=document.createElement('script');
           script.src=node.dataset.private;
           if(script.src.includes('revision.mjs'))script.type='module';

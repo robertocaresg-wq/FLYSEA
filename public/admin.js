@@ -4,7 +4,7 @@ const summary = document.getElementById("summary"),
   list = document.querySelector("main"),
   nav = document.querySelector("nav");
 const [prev, refresh, next] = nav.children;
-let selected="Registrados", page = 0,
+let selected=new URLSearchParams(location.search).has("pendientes")?"Pendiente":"Registrados", page = 0,
   request = 0,
   timer;
 function clearPanel() {
@@ -122,6 +122,7 @@ async function loadDirectory(index) {
     }
   }
 }
+addEventListener('flysea-request',()=>{if(!dashboard.hidden)loadDirectory(0)});
 prev.onclick = () => loadDirectory(page - 1);
 next.onclick = () => loadDirectory(page + 1);
 refresh.onclick = () => loadDirectory(page);

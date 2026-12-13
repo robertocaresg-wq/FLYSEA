@@ -183,3 +183,7 @@ html body.home .homeTools .themePicker{position:relative;margin:0;padding:0 9px;
  .home .homeTools a{padding:3px;font-size:13px}
  .home .homeTools #refreshVersion{font-size:12px;padding:4px}
 }
+.noticeSettings{margin:12px 0;padding:12px;border:1px solid var(--fs-border);border-radius:12px;text-align:left}
+.noticeSettings :is(label,small,button){display:block;margin:9px 0;line-height:1.35}
+.noticeSettings input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+html body a.pendingAccess:not([hidden]){position:fixed;z-index:9999;top:max(env(safe-area-inset-top),5px);left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;padding:9px 16px;border-radius:16px;background:#ffe197!important;color:#132535!important;font-weight:bold;box-shadow:0 3px 12px #0005}

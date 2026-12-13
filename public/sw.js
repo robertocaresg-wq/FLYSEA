@@ -1,5 +1,5 @@
-const cacheName = "flysea-shell-3.4-18";
-const shell = ["private.js","private.css",
+const cacheName = "flysea-shell-3.4-19";
+const shell = ["private.js","private.css","notices.mjs",
   "pdfjs/pdf.min.mjs","pdfjs/pdf.worker.min.mjs","revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
   "index.html",
@@ -74,4 +74,17 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("message", event => {
   if (event.data === "flysea-version")
     event.source?.postMessage({type:"flysea-version",cacheName});
+});
+
+// The push is intentionally empty. Details require an authenticated admin session.
+self.addEventListener("push",event=>{
+  event.waitUntil(self.registration.showNotification("FLYSEA",{
+    body:"Nueva solicitud de acceso. Toca para revisar.",
+    icon:"./flysea-icon-v8-192.png",tag:"flysea-access",renotify:true
+  }));
+});
+self.addEventListener("notificationclick",event=>{
+ if(event.notification.tag!=="flysea-access")return;
+ event.notification.close();
+ event.waitUntil(self.clients.openWindow(new URL("./admin.html?pendientes=1",self.location.href).href));
 });

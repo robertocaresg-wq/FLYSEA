@@ -80,6 +80,7 @@ async function init() {
         }
         Account.guard();
         try {
+          if(window.disableAccessPush)await Promise.race([window.disableAccessPush().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,2500))]);
           await client.auth.signOut({ scope: "local" });
         } finally {
           // Sin red, descartar la sesión del dispositivo sin borrar cambios pendientes.
