@@ -181,10 +181,8 @@ html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,30
       <p><a href="./perfil.html">Mi perfil</a></p>
       <p><a id="homeLicense" href="./perfil.html" style="display:inline-block;padding:8px 14px;border:1px solid currentColor;border-radius:12px;text-decoration:none">Licencia · Consultando…</a></p>
       <div class="modes">
-        <button onclick="location.href = './mar.html'">Pesca en mar</button
-        ><button onclick="location.href = './mosca.html'">
-          Pesca con mosca
-        </button>
+        <button onclick="location.href = './mar.html'"><svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 39c12 0 13-23 29-23 10 0 15 7 15 13-8-5-14-1-14 5 0 8 12 10 24 5M5 48c8 0 10-4 16-4s10 4 16 4 10-4 16-4h6"/></svg><span>Pesca en mar</span></button
+        ><button onclick="location.href = './mosca.html'"><svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16c13-9 31-7 40 4M13 27l27 11v8a9 9 0 0 1-18 0v-3l5 4M16 19l24 19M23 19l2 11M31 23l1 11M13 31l14 1"/><circle cx="43" cy="36" r="3"/></svg><span>Pesca con mosca</span></button>
       </div>
       <div style="margin:12px 0;padding:10px;border:1px solid #8799a8;border-radius:12px;text-align:left"><strong style="font-size:13px">Aviso preventivo · próximas 12 horas</strong><p id="weatherStatus" role="status" style="color:#cbd5e1">◷ Consultando condiciones locales…</p><small style="font-size:11px">Pronóstico preventivo · no reemplaza alertas oficiales</small></div>
       <p>
@@ -205,15 +203,8 @@ html body>header .modes button{min-height:0!important;height:clamp(180px,32vh,30
           .catch(() => {});
     </script>
     <script src="./config.js"></script><script src="./supabase.js"></script><script src="./cuenta.js"></script><script src="./inicio.js?v=rc4-31"></script>
-    <footer>
-      Roberto Cares Guarda<br /><a
-        href="https://commons.wikimedia.org/wiki/File:Sandy_Shores_of_Moreton_Bay.jpg"
-        >File:Sandy Shores of Moreton Bay.jpg · Public domain</a
-      ><br /><a
-        href="https://commons.wikimedia.org/wiki/File:Fly-Fishing_the_Pinware_River.jpg"
-        >File:Fly-Fishing the Pinware River.jpg · CC BY-SA 3.0</a
-      >
-    </footer>
-  </body>
+    <footer>Roberto Cares Guarda</footer>
+  <style>html body>header .modes button{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:14px!important;background-image:none!important;text-shadow:none!important;color:#fff!important;border:1px solid #ffffff25!important}html body>header .modes button:first-child{background:#163e58!important}html body>header .modes button:last-child{background:#43553e!important}html body>header .modes button svg{width:64px;height:64px;flex:none;display:block}html body>header .modes button span{display:block;text-align:center}</style>
+</body>
   <link rel="stylesheet" href="./revision.css?v=29rc1f"><script type="module" src="./revision.mjs?v=rc4-31"></script>
 </html>
