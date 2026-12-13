@@ -1,6 +1,7 @@
 (async () => {
   const { client, uid } = Account;
   if (!client) return;
+  client.rpc("flysea_count").then(({data,error})=>{if(!error && Number.isInteger(data)) document.querySelector("footer")?.append(" · Usuarios registrados · "+data)});
   const welcome = document.getElementById("welcome"),
     google = document.getElementById("google");
   const {
@@ -8,7 +9,8 @@
   } = await client.auth.getSession();
   if ((session?.user.id || "") !== uid) { welcome.textContent="Tu próxima aventura comienza aquí"; google.hidden=!!session; google.onclick=()=>Account.login(); return; }
   if (!uid) {
-    google.hidden = false;
+    emailAccess(google);
+    google.hidden = !flyConfig.googleEnabled;
     google.onclick = async () => {
       try {
         await Account.login();

@@ -58,7 +58,7 @@ async function init() {
       action(actions, "Importar registros locales", async () => {
         if (
           confirm(
-            "¿Copiar los registros sin cuenta de este navegador a tu cuenta de Google?",
+            "¿Copiar los registros sin cuenta de este navegador a tu cuenta FLYSEA?",
           )
         ) {
           await Account.importLocal();
@@ -96,7 +96,7 @@ async function init() {
         }
       });
       addEventListener("online", () => run(sync));
-    } else action(actions, "Continuar con Google", Account.login);
+    } else { emailAccess(actions); if(flyConfig.googleEnabled) action(actions, "Continuar con Google", Account.login); }
   } else
     notice(
       "Modo local · Google y la sincronización están pendientes de configuración.",

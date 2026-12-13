@@ -48,6 +48,27 @@ async function loadDirectory(index) {
         card.append(node);
       }
       list.append(card);
+      if (u.id !== Account.uid) {
+        for (const [label, desired] of [["Bloquear","Bloqueada"],["Desactivar","Desactivada"],["Reactivar","Activa"]]) {
+          if (desired === (u.state || "Activa")) continue;
+          const button = document.createElement("button");
+          button.textContent = label;
+          button.onclick = async () => {
+            if (!confirm(label + " la cuenta de " + u.email + " sin borrar registros?")) return;
+            button.disabled = true;
+            try {
+              Account.guard();
+              const result = await Account.client.rpc("flysea_state", {target:u.id, desired});
+              if (result.error) throw result.error;
+              await loadDirectory(page);
+            } catch {
+              button.disabled = false;
+              summary.textContent = "No se pudo cambiar el estado. Actualiza el panel.";
+            }
+          };
+          card.append(button);
+        }
+      }
     }
     summary.textContent = "Usuarios registrados · " + data.total;
     nav.hidden = false;

@@ -255,3 +255,45 @@ const Account = (() => {
     empty,
   };
 })();
+
+// El enlace se valida exclusivamente contra el proyecto configurado.
+function emailAccess(anchor) {
+  const form = document.createElement("form");
+  form.style.cssText="max-width:340px;margin:8px auto;padding:12px;border-radius:16px;background:#123849;color:white";
+  form.innerHTML='<label>Correo electrónico<input required type="email" autocomplete="email" placeholder="tu@correo.cl"></label><button>Enviar enlace de acceso</button><output aria-live="polite"></output><details><summary>Usar código o enlace recibido</summary><input type="password" autocomplete="one-time-code" aria-label="Código o enlace"><button type="button">Verificar</button></details>';
+  const [email,token]=form.querySelectorAll("input");
+  const [send,verify]=form.querySelectorAll("button");
+  const status=form.querySelector("output");
+  for(const el of [email,token,send,verify])
+    el.style.cssText="display:block;width:100%;box-sizing:border-box;padding:10px;border-radius:10px;margin:6px 0;background:white;color:#123849;font:inherit";
+  anchor.before(form);
+  async function submit(check) {
+    send.disabled=verify.disabled=true;
+    status.textContent="Un momento…";
+    try {
+      const auth=Account.client.auth;
+      const address=email.value.trim();
+      if (!check) {
+        const {error}=await auth.signInWithOtp({email:address,options:{emailRedirectTo:location.origin+"/perfil.html"}});
+        if(error) throw error;
+        status.textContent="Revisa tu correo. Abre el enlace en este navegador o copia su dirección sin abrirlo y verifícala aquí.";
+      } else {
+        const value=token.value.trim();
+        token.value="";
+        let args={email:address,token:value,type:"email"};
+        if (!/^\d{6,10}$/.test(value)) {
+          const url=new URL(value);
+          if(url.origin!==flyConfig.url || url.pathname!=="/auth/v1/verify" || !["signup","magiclink","email"].includes(url.searchParams.get("type"))) throw Error();
+          args={token_hash:url.searchParams.get("token"),type:"email"};
+        }
+        const {error}=await auth.verifyOtp(args);
+        if(error) throw error;
+        location.replace("./perfil.html");
+      }
+    } catch(e) {
+      status.textContent=check?"Código o enlace inválido o vencido.":e.status===429?"Espera antes de volver a solicitar el correo.":"No se pudo enviar el correo. Comprueba la dirección o consulta al administrador.";
+    } finally {send.disabled=verify.disabled=false;}
+  }
+  form.onsubmit=e=>{e.preventDefault();submit(!!token.value)};
+  verify.onclick=()=>submit(true);
+}
