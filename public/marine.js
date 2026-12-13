@@ -291,6 +291,7 @@ function tideEvents(rows, key) {
   return events;
 }
 function tideGauge(host, rows, events, day, zone, key) {
+  const gradientId = "tide" + ++plotSerial;
   const levels = rows
     .filter((r) => r.day === day)
     .map((r) => r[key])
@@ -344,7 +345,11 @@ function tideGauge(host, rows, events, day, zone, key) {
         countdown = `<span class="${event.up ? "high" : "low"}">${event.mark} ${event.label} ${event.day === day ? "" : "mañana"} ${event.range}</span><strong>en ${Math.floor(minutes / 60)} h ${minutes % 60} min</strong>`;
       }
     }
-    host.innerHTML = `<div class="dial"><svg viewBox="0 0 150 85" aria-hidden="true"><path d="M10 76A65 65 0 0 1 140 76" stroke="#293f51"/><path d="M10 76A65 65 0 0 1 140 76" stroke="#39e2cf" pathLength="100" stroke-dasharray="${percent} 100"/></svg><b>${v.toFixed(2)} m</b><small>${trend}</small></div><div class="next"><small>Estimación · ${row.time}</small>${countdown}</div>`;
+    host.innerHTML = `<div class="dial"><svg viewBox="0 0 150 85" aria-hidden="true">
+      <defs><linearGradient id="${gradientId}">
+        <stop stop-color="var(--chart-water)"/><stop offset="1" stop-color="var(--chart-peak)"/>
+      </linearGradient></defs>
+      <path d="M10 76A65 65 0 0 1 140 76" stroke="var(--chart-track)"/><path d="M10 76A65 65 0 0 1 140 76" stroke="url(#${gradientId})" pathLength="100" stroke-dasharray="${percent} 100"/></svg><b>${v.toFixed(2)} m</b><small>${trend}</small></div><div class="next"><small>Estimación · ${row.time}</small>${countdown}</div>`;
   }
   host.tick = update;
   update();

@@ -63,16 +63,26 @@ function forecastChart(
     return c.day === day ? c.hour : null;
   };
   const current = clock();
-  let svg = `<svg role="img" aria-label="${title} · ${unit}" viewBox="0 0 940 226" width="940" height="226"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="#22ebd0" stop-opacity=".62"/><stop offset="1" stop-color="#00cbb9" stop-opacity=".04"/></linearGradient></defs>`;
+  let svg = `<svg role="img" aria-label="${title} · ${unit}" viewBox="0 0 940 226" width="940" height="226">
+    <defs>
+      <linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="197" x2="0" y2="54">
+        <stop stop-color="var(--chart-water)" stop-opacity=".28"/>
+        <stop offset="1" stop-color="var(--chart-peak)" stop-opacity=".84"/>
+      </linearGradient>
+      <linearGradient id="${id}-line" gradientUnits="userSpaceOnUse" x1="0" y1="166" x2="0" y2="54">
+        <stop stop-color="var(--chart-cyan)"/>
+        <stop offset="1" stop-color="var(--chart-violet)"/>
+      </linearGradient>
+    </defs>`;
   if (daylight) {
-    svg += `<rect x="${x(rise / 60)}" width="${(set - rise) * 0.6}" height="197" fill="#243843"/>`;
+    svg += `<rect x="${x(rise / 60)}" width="${(set - rise) * 0.6}" height="197" fill="var(--chart-day)"/>`;
     for (const m of light)
-      svg += `<path d="M${x(m / 60)} 0V197" stroke="#ffcf76" opacity=".7" stroke-dasharray="3 4"/>`;
+      svg += `<path d="M${x(m / 60)} 0V197" stroke="var(--chart-sun)" opacity=".7" stroke-dasharray="3 4"/>`;
   }
   let ticks = "";
   for (let i = 0; i < 5; i++) {
     const v = lo + i * step;
-    svg += `<path d="M0 ${y(v)}H940" stroke="#588693" opacity=".36" stroke-dasharray="3 4"/>`;
+    svg += `<path d="M0 ${y(v)}H940" stroke="var(--fs-fg)" opacity=".17" stroke-dasharray="3 4"/>`;
     ticks += `<span style="top:${y(v) / 2.26}%">${Number(v.toFixed(step < 0.1 || tide ? 2 : 1))}</span>`;
   }
   for (let i = 0; i <= 24; i += 2)
@@ -82,7 +92,7 @@ function forecastChart(
     prev;
   function finish() {
     if (!path) return;
-    svg += `<path fill="url(#${id})" d="${path}L${prev} 197H${start}Z"/><path fill="none" stroke="#45edd4" stroke-width="3" d="${path}"/>`;
+    svg += `<path fill="url(#${id})" d="${path}L${prev} 197H${start}Z"/><path fill="none" stroke="url(#${id}-line)" stroke-width="3" d="${path}"/>`;
     path = "";
   }
   values.forEach((v, i) => {
@@ -120,16 +130,16 @@ function forecastChart(
     const a = x(i),
       b = y(v),
       up = mark === "▲",
-      color = up ? "#bf9aff" : "#ff71c9";
-    svg += `<circle cx="${a}" cy="${b}" r="${mark ? 4 : 2}" fill="${mark ? color : "#83ffed"}"/>`;
+      color = up ? "var(--chart-violet)" : "var(--chart-cyan)";
+    svg += `<circle class="sample" cx="${a}" cy="${b}" r="${mark ? 4 : 2.7}" fill="${mark ? color : "url(#"+id+"-line)"}"/>`;
     if (!mark) return;
     const ty = up ? 5 : 170;
     tags.push(
-      `<g data-center="${a}"><path d="M${a} ${b}V${up ? 43 : ty}" stroke="${color}" stroke-dasharray="2 3"/><rect x="${a - 34}" y="${ty}" width="68" height="35" rx="8" fill="#101c30" stroke="${color}"/><text x="${a}" y="${ty + 14}" style="fill:${color};font-weight:700">${mark} ${padHour(i)}</text><text x="${a}" y="${ty + 29}">${fmt(v)}</text></g>`,
+      `<g data-center="${a}"><path d="M${a} ${b}V${up ? 43 : ty}" stroke="${color}" stroke-dasharray="2 3"/><rect x="${a - 34}" y="${ty}" width="68" height="35" rx="8" fill="var(--chart-night)" stroke="${color}"/><text x="${a}" y="${ty + 14}" style="fill:${color};font-weight:700">${mark} ${padHour(i)}</text><text x="${a}" y="${ty + 29}">${fmt(v)}</text></g>`,
     );
   });
   svg +=
-    '<path class="now-line" stroke="#fff" stroke-width="1.8" stroke-dasharray="5 3"/><path class="probe" stroke="#71f6e4" stroke-width="1.5"/>' +
+    '<path class="now-line" stroke-width="2"/><path class="probe" stroke-width="1.5"/>' +
     tags.join("") +
     "</svg>";
   host.innerHTML = `<div class="plotbox"><div class="plothead"><div><b>${title} · ${unit}</b><output></output></div><button type="button" aria-label="Ampliar gráfico">⛶ Ampliar</button></div>

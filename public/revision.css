@@ -50,7 +50,48 @@ html:is(.light,.dark) button[aria-pressed=true],html:is(.light,.dark) .hours tr.
 html:is(.light,.dark) :is(nav button,.modes button){color:white!important;background-color:#333!important;background-blend-mode:normal;border-color:var(--fs-border)!important}
 html:is(.light,.dark) :is(button,a,summary):focus-visible{outline-color:var(--fs-fg)!important}
 html:is(.light,.dark) #panel details:focus-within{outline-color:var(--fs-fg)!important}
-html:is(.light,.dark) :is(.marine,.forecast,.sol,.risk) svg{filter:grayscale(1)}
+/* Misma escala que Actividad de peces. Los textos usan tonos de mayor contraste. */
+:root{
+  --chart-water:#66c7ed;
+  --chart-peak:#8980f5;
+  --chart-cyan:#75dcff;
+  --chart-violet:#baaaff;
+  --chart-sun:#ffbf59;
+  --chart-now:#ff695f;
+  --chart-night:#10131f;
+  --chart-day:#26384e;
+  --chart-track:#414558;
+}
+html.light{
+  --chart-cyan:#006388;
+  --chart-violet:#5940b4;
+  --chart-sun:#904a00;
+  --chart-now:#bb251c;
+  --chart-night:#e1e6f3;
+  --chart-day:#f7fcff;
+  --chart-track:#d0d6e5;
+}
+.marine .plotbox{scroll-margin-bottom:calc(90px + env(safe-area-inset-bottom))}
+html.light :is(.marine,.forecast) .filters :is(select,input){color-scheme:light;background:var(--fs-button)!important;color:var(--fs-fg)!important}
+.plotbox .rail{background:var(--chart-night);scrollbar-color:var(--chart-peak) var(--chart-night)}
+.plotbox .rail svg{fill:var(--fs-fg)}
+.plotbox .rail .sample{stroke:var(--chart-night);stroke-width:1}
+.plotbox .rail .probe{stroke:var(--chart-cyan);stroke-dasharray:3 3}
+.plotbox .rail .now-line{stroke:var(--chart-now)}
+html body .plotbox .sunline{color:var(--chart-sun)!important;border-color:var(--fs-border)}
+html body .plotbox .sunline .live{color:var(--chart-now)}
+html body .plotbox .plothead output,html body .marine .low{color:var(--chart-cyan)!important}
+html body .marine .high{color:var(--chart-violet)!important}
+html body .marine .extremes caption{color:var(--fs-fg)}
+html body .plots button[aria-pressed=true]{box-shadow:inset 0 -3px var(--chart-peak)}
+article meter{
+  --bar:linear-gradient(90deg,var(--chart-water),var(--chart-peak));
+  appearance:none;-webkit-appearance:none;vertical-align:middle;
+  height:10px;border:0;border-radius:6px;background:var(--chart-track);overflow:hidden;
+}
+article meter::-webkit-meter-bar{background:var(--chart-track);border:none;height:10px}
+article meter::-webkit-meter-optimum-value{background:var(--bar);border-radius:6px}
+article meter::-moz-meter-bar{background:var(--bar);border-radius:6px}
 
 /* Fotografías originales a color; interfaz neutra */
 html:is(.light,.dark) img{filter:none!important}
