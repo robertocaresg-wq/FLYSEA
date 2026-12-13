@@ -1,4 +1,5 @@
 const profileRedirect = "https://flysea.onrender.com/perfil.html";
+let checkingEmail = false;
 const Account = (() => {
   const client =
     flyConfig.url && flyConfig.key
@@ -210,7 +211,7 @@ const Account = (() => {
   client?.auth.onAuthStateChange?.((event, session) => {
     if (
       (event === "SIGNED_OUT" && uid) ||
-      (event === "SIGNED_IN" && session?.user.id !== uid)
+      (event === "SIGNED_IN" && !checkingEmail && session?.user.id !== uid)
     )
       setTimeout(
         () =>
@@ -258,10 +259,23 @@ const Account = (() => {
 })();
 
 // El enlace se valida exclusivamente contra el proyecto configurado.
+function verificationInput(email,value) {
+  if (/^\d{6,10}$/.test(value)) return {email,token:value,type:"email"};
+  // Nunca navegar al destino del correo. Solo Supabase valida el código.
+  const url=new URL(value);
+  const params=url.searchParams;
+  const hash=params.get("token");
+  if(url.origin!==flyConfig.url || url.username || url.password ||
+     url.pathname!=="/auth/v1/verify" || params.getAll("token").length!==1 ||
+     params.getAll("type").length!==1 || !["signup","magiclink","email"].includes(params.get("type")) ||
+     !/^[A-Za-z0-9_-]{32,256}$/.test(hash||"")) throw Error();
+  return {token_hash:hash,type:"email"};
+}
+
 function emailAccess(anchor) {
   const form = document.createElement("form");
   form.style.cssText="max-width:340px;margin:8px auto;padding:12px;border-radius:16px;background:#123849;color:white";
-  form.innerHTML='<label>Correo electrónico<input required type="email" autocomplete="email" placeholder="tu@correo.cl"></label><button>Enviar enlace de acceso</button><output aria-live="polite"></output><details><summary>Usar código o enlace recibido</summary><input type="password" autocomplete="one-time-code" aria-label="Código o enlace"><button type="button">Verificar</button></details>';
+  form.innerHTML='<label>Correo electrónico<input required type="email" autocomplete="email" placeholder="tu@correo.cl"></label><button>Enviar correo de acceso</button><output aria-live="polite"></output><details><summary>Verificar sin abrir el enlace</summary><input type="password" autocomplete="one-time-code" placeholder="Código o dirección copiada" aria-label="Código o dirección copiada"><button type="button">Verificar</button></details>';
   const [email,token]=form.querySelectorAll("input");
   const [send,verify]=form.querySelectorAll("button");
   const status=form.querySelector("output");
@@ -273,7 +287,9 @@ function emailAccess(anchor) {
     status.textContent="Enlace vencido o inválido. Solicita uno nuevo en este navegador.";
     history.replaceState(history.state,"",callback.pathname);
   }
+  const details=form.querySelector("details");
   async function submit(check) {
+    if(send.disabled || !email.reportValidity()) return;
     send.disabled=verify.disabled=true;
     status.textContent="Un momento…";
     try {
@@ -286,34 +302,26 @@ function emailAccess(anchor) {
         }
         const {error}=await auth.signInWithOtp({email:address,options:{emailRedirectTo:profileRedirect}});
         if(error) throw error;
-        status.textContent="Revisa tu correo. Abre el enlace en este navegador. Si aparece localhost, copia la dirección completa de la barra y pégala en «Usar código o enlace recibido». También puedes pegar el enlace original sin abrirlo.";
+        details.open=true;
+        status.textContent="En el correo, mantén pulsado el botón de acceso o haz clic derecho y elige «Copiar enlace» sin abrirlo. Pégalo aquí y pulsa Verificar. Si recibiste un código numérico, escríbelo directamente. No lo compartas.";
+        token.focus();
       } else {
         const value=token.value.trim();
         token.value="";
-        let args={email:address,token:value,type:"email"};
-        if (!/^\d{6,10}$/.test(value)) {
-          const url=new URL(value);
-          // Canjear solo en el cliente PKCE original, sin navegar a la URL pegada.
-          if (["http://localhost:3000",new URL(profileRedirect).origin].includes(url.origin)
-              && ["/","/perfil.html"].includes(url.pathname) && url.searchParams.get("code")) {
-            const {data,error}=await auth.exchangeCodeForSession(url.searchParams.get("code"));
-            if(error || !data?.session) throw Error();
-            location.replace("./perfil.html");
-            return;
-          }
-          if(url.origin!==flyConfig.url || url.pathname!=="/auth/v1/verify" || !["signup","magiclink","email"].includes(url.searchParams.get("type"))) throw Error();
-          args={token_hash:url.searchParams.get("token"),type:"email"};
+        const args=verificationInput(address,value);
+        checkingEmail=true;
+        const {data,error}=await auth.verifyOtp(args);
+        if(error || !data?.session || !data.user?.email_confirmed_at ||
+           data.user.email?.toLowerCase()!==address.toLowerCase()) {
+          if(data?.session) await auth.signOut({scope:"local"});
+          throw Error();
         }
-        const {error}=await auth.verifyOtp(args);
-        if(error) throw error;
         location.replace("./perfil.html");
       }
     } catch(e) {
       status.textContent=check?"Código o enlace inválido o vencido.":e.status===429?"Espera antes de volver a solicitar el correo.":"No se pudo enviar el correo. Comprueba la dirección o consulta al administrador.";
-    } finally {send.disabled=verify.disabled=false;}
+    } finally {checkingEmail=false;send.disabled=verify.disabled=false;}
   }
-  email.required=!token.value;
-  token.oninput=()=>{email.required=!token.value || /^\d+$/.test(token.value.trim())};
   form.onsubmit=e=>{e.preventDefault();submit(!!token.value)};
   verify.onclick=()=>submit(true);
 }
