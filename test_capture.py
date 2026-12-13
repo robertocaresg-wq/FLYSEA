@@ -54,7 +54,7 @@ def test(browser, mode, width):
         page.wait_for_function("document.querySelector('#waterTemp').innerText.includes('14.2')")
         assert "Bajo talla" in page.inner_text("#catchLaw")
     else:
-        assert "Temporada abierta" in page.inner_text("#catchLaw")
+        assert "Período de referencia" in page.inner_text("#catchLaw")
     fits()
     page.tap("#confirmCatch")
     page.wait_for_selector("#catchSaved img")

@@ -187,6 +187,20 @@ function actividad(el, sites, sea) {
       plot.getBoundingClientRect().top<=y?"Períodos de actividad":el.scrollTop>40?"Estado actual":"ACTIVIDAD DE LOS PECES";
   };
   box.onclick=e=>{
+    if(e.target.closest("[data-rules]")){
+      const field=selector=>document.getElementById(selector);
+      field("regDate").value=calendar.value;
+      const [name,,,region,type]=sites[+place.value]||[];
+      field("regRegion").value=type?"":region||"";
+      field("regWater").value=sea?"Mar":"Agua dulce";
+      field("regWater").dispatchEvent(new Event("change"));
+      const sector=field("regSector");
+      if(Array.from(sector.options).some(opt=>opt.value===name))sector.value=name;
+      else sector.value="";
+      field("regSpecies").value="";
+      sector.dispatchEvent(new Event("change"));
+      document.dispatchEvent(new Event("regulations"));
+    }
     if(e.target.closest(".zoom")){
       el.classList.toggle("expanded");
       e.target.textContent=el.classList.contains("expanded")?"Cerrar":"⛶";
@@ -360,6 +374,7 @@ function actividad(el, sites, sea) {
          <div class="heading">Ayuda</div>
          <div class="helpTitle">ⓘ　 ACTIVIDAD DE LOS PECES</div>
          ${labels.map((l,i)=>`<div class="legend"><div>${fish(i)}</div>Actividad ${l.toLowerCase()}</div>`).join('')}
+         <button type="button" data-rules>Ver temporadas y vedas para esta fecha ↗</button>
          <div class="helpTitle lunar">ⓘ　 EVENTOS LUNARES</div>
          ${events.map(e=>`<div class="legend"><div>${fmt(e.t)}</div>${eventName(e)}</div>`).join('')}
         </div>`;

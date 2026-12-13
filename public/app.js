@@ -215,8 +215,7 @@ function render() {
         p.site,
         p.scientific,
         p.weight ? p.weight + " kg" : "",
-        p.law?.state,
-        p.law?.days,
+        p.law && "Ficha original · normativa histórica",
         p.water,
         p.species,
         p.tech,
@@ -249,6 +248,14 @@ function render() {
       choose(p.lat, p.lng);
       if (map) map.setView([p.lat, p.lng], 16);
     });
+    if(p.species && p.chile){
+      const legal=document.createElement("details");
+      legal.innerHTML="<summary>Normativa para la fecha de la captura</summary>";
+      legal.ontoggle=()=>{
+        if(legal.open && legal.children.length===1)Capture.showRules(legal,{...p,mode:pointMode(p)});
+      };
+      a.append(legal);
+    }
     if (p.photoId) {
       const preview = new Image();
       preview.className="thumb";
@@ -583,7 +590,10 @@ const marine = [
   "Sierra",
   "Cabrilla",
   "Congrio",
-  "Merluza",
+  "Merluza", "Merluza común", "Lenguado de ojo chico", "Lenguado de ojo grande",
+  "Acha", "Baunco", "Bonito", "Cojinoba del norte", "Peje gallo", "Pejeperro",
+  "Bilagay", "Rollizo", "Lorna", "Salmón chinook", "Sargo", "Tollo común",
+  "Vidriola", "Vieja negra",
   "Lisa",
   "Otra especie",
 ];
@@ -594,7 +604,8 @@ const fresh = [
   "Salmón chinook",
   "Salmón coho",
   "Salmón atlántico",
-  "Pejerrey de agua dulce",
+  "Pejerrey de agua dulce", "Pejerrey argentino", "Pejerrey chileno", "Percatrucha", "Puye",
+  ...Capture.nativeNames,
   "Otra especie",
 ];
 function catalog() {
@@ -621,7 +632,7 @@ function regCatalog() {
       : a === "Agua dulce"
         ? fresh
         : [...new Set([...marine, ...fresh])];
-  $("regSpecies").replaceChildren(...list.map((x) => new Option(x, x)));
+  $("regSpecies").replaceChildren(new Option("Selecciona una especie",""),...list.map((x) => new Option(x, x)));
   regResult();
 }
 let regPosition=null, regNearest=null;
@@ -740,9 +751,13 @@ function regPlaces(){
       ];
  const local=new Set(["Curiñanco","Calfuco","Mehuín","Niebla"]);
  const extra={"Los Ríos":{"Mar":["Los Molinos","San Ignacio","Pilolcura","Chaihuín","Huiro","Colún","Mississippi","Pichicuyín","Bonifacio"],"Agua dulce":["Lago Panguipulli","Lago Neltume","Lago Pirihueico","Lago Pullinque","Lago Huishue","Lago Gris","Lago Ranco","Río San Pedro","Río Leufucade","Río Cruces","Río Futa","Río Collileufu","Río Iñaque","Río Quinchilca","Río Nilahue","Río Caunahue","Río Huahum"],"Estuario":["Estuario río Valdivia","Desembocadura río Chaihuín","Desembocadura río Lingue","Desembocadura río Colún"]},"Los Lagos":{"Mar":["Maullín","Carelmapu","Pucatrihue","Tril Tril","Estaquilla","Caleta Cóndor","Cucao","Dalcahue","Chonchi","Calbuco"],"Agua dulce":["Lago Llanquihue","Lago Puyehue","Lago Rupanco","Lago Chapo","Lago Tagua Tagua","Río Petrohué","Río Pescado","Río Chamiza","Río Futaleufú","Río Yelcho"],"Estuario":["Estuario de Reloncaví","Desembocadura río Maullín"]},"La Araucanía":{"Mar":["Moncul","Budi","Nehuentúe","Toltén"],"Agua dulce":["Lago Villarrica","Lago Caburgua","Lago Huilipilún","Lago Icalma","Lago Galletué","Río Toltén","Río Trancura","Río Liucura"],"Estuario":["Desembocadura río Imperial","Desembocadura río Toltén"]},"Aysén":{"Agua dulce":["Río Simpson","Río Mañihuales","Río Aysén","Río Cochrane","Lago Cochrane","Lago Elizalde","Lago Atravesado"],"Mar":["Puerto Cisnes","Melinka","Puerto Aguirre"],"Estuario":["Fiordo Aysén"]}};
- const names=sites.filter(s=>(s[3]||(local.has(s[0])?"Los Ríos":""))===region).map(s=>s[0]);
+ const names=sites.filter(s=>region&&(s[3]||(local.has(s[0])?"Los Ríos":""))===region).map(s=>s[0]);
  if(water==="Estuario")names.length=0;
  names.push(...(extra[region]?.[water]||[]));
+ if(water==="Agua dulce"){
+   const covered={"Los Ríos":["Río Coñaripe","Río Llanquihue"],"Aysén":["Río Paloma"],"La Araucanía":["Río Imperial","Río Toltén"],Magallanes:["Laguna Parrillar","Lago Fagnano"],"Los Lagos":["Lago Llanquihue","Lago Rupanco","Lago Puyehue"]};
+   names.push(...(covered[region]||[]));
+ }
  const distance=s=>{const rad=Math.PI/180,lat=regPosition.latitude*rad,dlat=(s[1]-regPosition.latitude)*rad,dlon=(s[2]-regPosition.longitude)*rad;return 6371*2*Math.asin(Math.sqrt(Math.min(1,Math.sin(dlat/2)**2+Math.cos(lat)*Math.cos(s[1]*rad)*Math.sin(dlon/2)**2)));};
  const ranked=regPosition?sites.filter(s=>names.includes(s[0])&&Number.isFinite(s[1])&&Number.isFinite(s[2])).sort((a,b)=>distance(a)-distance(b)):[];
  regNearest=ranked[0]?.[0]||null;
@@ -755,29 +770,21 @@ function regResult(){
  const a=$("regResult");a.replaceChildren();
  const heading=document.createElement("h3");heading.textContent=$("regSpecies").value||"Selecciona una especie";a.append(heading);
  text(a,[$("regRegion").value,$("regSector").value==="__other"?"Otro sector (no catalogado)":$("regSector").value||"Selecciona un sector",$("regDate").value].filter(Boolean).join(" · "));
- const species=$("regSpecies").value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(), water=$("regWater").value, sector=$("regSector").value, region=$("regRegion").value,date=$("regDate").value;
- const source="https://www.sernapesca.cl/app/uploads/2026/11/medidas_de_administracion_de_pesca_recreativa_en_chile_2026-2027_v20261104.pdf";
- let rule=null;
- if(water==="Mar"&&species==="corvina")rule={start:"1 de diciembre",end:"30 de septiembre",veda:"1 octubre – 30 noviembre",size:"Sin talla mínima",quota:"3 ejemplares por jornada; máximo conjunto 10 para especies Res. 443",gear:"Aparejos de uso personal",law:"D.E. 599/2015 y 758/2015; Res. 443/2025",closed:date.slice(5,7)==="10"||date.slice(5,7)==="11"};
- if(water==="Agua dulce"&&region==="Los Ríos"&&sector==="Río Calcurrupe"&&/trucha.*(arco|fario|cafe)|salm[oó]n.*chinook/.test(species)&&date>="2026-10-05"&&date<="2027-10-04"){
- const trout=species.includes("trucha");rule={start:"13 noviembre 2026",end:"2 mayo 2027",veda:"Fuera de temporada",quota:trout?"0 ejemplares retenidos":"3 ejemplares sin límite de peso",release:trout?"Obligatoria e inmediata":"No indicada para chinook",gear:trout?"Señuelo simple, anzuelo sin rebarba":"Caña y señuelo artificial; anzuelo simple o triple; plomada hasta 100 g",area:"Río y afluentes; radio de 1.000 m en nacimiento y desembocadura",law:"Res. Ex. 02256/2026",closed:date<"2026-11-13"||date>"2027-05-02"};}
- const values=rule?{"Inicio de temporada":rule.start,"Fin de temporada":rule.end,"Veda":rule.veda,"Talla mínima":rule.size,"Límite de captura":rule.quota,"Restricciones territoriales":rule.area,"Devolución obligatoria":rule.release,"Aparejos autorizados":rule.gear}:{}; 
- const status=document.createElement("strong");status.textContent=rule?(rule.closed?"Fuera de temporada o en veda según norma registrada":"Temporada según norma registrada · verificar restricciones locales"):"Normativa sin verificar";status.style.setProperty("color","#ca8a04","important");a.append(status);
- const grid=document.createElement("dl");grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0";
- for(const x of ["Inicio de temporada","Fin de temporada","Veda","Talla mínima","Límite de captura","Restricciones territoriales","Devolución obligatoria","Aparejos autorizados","Licencia requerida"]){
- const cell=document.createElement("div");cell.style.cssText="border:1px solid #7776;border-radius:10px;padding:10px;min-width:0";const dt=document.createElement("dt");dt.textContent=x;dt.style.fontWeight="600";const dd=document.createElement("dd");dd.textContent=values[x]||"Sin verificar";dd.style.cssText="margin:4px 0 0;font-size:.85em;opacity:.8";cell.append(dt,dd);grid.append(cell);}
- a.append(grid);if(rule){text(a,rule.law+" · Compendio SERNAPESCA 04/11/2026");const link=document.createElement("a");link.href=source;link.target="_blank";link.rel="noopener";link.textContent="Consultar documento oficial";a.append(link);}text(a,"Consulta la resolución oficial antes de pescar. Esta ficha no autoriza la pesca.");
+ const env=$("regWater").value,site=$("regSector").value;
+ const water=env==="Agua dulce" ? /^(Río|Lago|Laguna|Estero) /.exec(site)?.[1]||env : env;
+ Capture.showRules(a,{chile:true,mode:env==="Mar"?"sea":"fly",water,site,
+   region:$("regRegion").value,date:$("regDate").value,species:$("regSpecies").value});
 }
 const regions=["Arica y Parinacota","Tarapacá","Antofagasta","Atacama","Coquimbo","Valparaíso","Metropolitana","O’Higgins","Maule","Ñuble","Biobío","La Araucanía","Los Ríos","Los Lagos","Aysén","Magallanes"];
 for(const id of ["regRegion","regSector"]){const old=$(id),select=document.createElement("select");select.id=id;old.replaceWith(select);}
-$("regRegion").replaceChildren(...regions.map(n=>new Option(n,n)));$("regRegion").value="Los Ríos";
+$("regRegion").replaceChildren(new Option("Selecciona una región",""),...regions.map(n=>new Option(n,n)));
 $("regDate").value=today();
 $("water").onchange=catalog;
 $("regWater").onchange=()=>{regPlaces();regCatalog();};
 $("regRegion").onchange=()=>{regPlaces();regResult();};
 for(const id of ["regSpecies","regSector","regDate"])$(id).onchange=regResult;
 regPlaces();
-if(navigator.geolocation)navigator.geolocation.getCurrentPosition(({coords})=>{regPosition=coords;const previous=$("regSector").value;regPlaces();if(!previous&&regNearest)$("regSector").value=regNearest;regResult();},()=>{}, {timeout:7000,maximumAge:300000});
+if(navigator.geolocation)navigator.geolocation.getCurrentPosition(({coords})=>{regPosition=coords;regPlaces();regResult();},()=>{}, {timeout:7000,maximumAge:300000});
 function pointMode(p) {
   return p.mode || (String(p.water || "").startsWith("Mar") ? "sea" : "fly");
 }
@@ -876,6 +883,10 @@ $("fishApply").onclick = () => {
     return;
   }
   $("species").value = v;
+  $("regWater").value=$("water").value==="Estuario"?"Estuario":mode==="sea"?"Mar":"Agua dulce";
+  $("regDate").value=$("date").value;
+  $("regRegion").value="";
+  regPlaces();regCatalog();
   const sel = $("regSpecies");
   if (!Array.from(sel.options).some((o) => o.value === v))
     sel.add(new Option(v, v));
