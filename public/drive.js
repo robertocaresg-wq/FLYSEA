@@ -18,17 +18,20 @@ function configureDrive(host, accountEmail) {
         if (result.error || !result.access_token) return notice("Drive no autorizado.");
         token = result.access_token;
         expires = Date.now() + (Number(result.expires_in)-60)*1000;
-        Account.client.rpc("fs_access",{drive_seconds:Math.floor((expires-Date.now())/1000)}).then(()=>{});
+
         upload();
       },
     });
+    function reportDrive(seconds) {
+      return Account.client.rpc("fs_access",{drive_seconds:seconds});
+    }
     async function api(path, options={}) {
       Account.guard();
       const response = await fetch("https://www.googleapis.com/"+path,{
         ...options, redirect:"error",
         headers:{...options.headers, Authorization:"Bearer "+token},
       });
-      if(response.status===401){expires=0;Account.client.rpc("fs_access",{drive_seconds:0}).then(()=>{});}
+      if(response.status===401){expires=0;await reportDrive(0);}
       if(!response.ok) throw Error();
       return response.json();
     }
@@ -37,8 +40,15 @@ function configureDrive(host, accountEmail) {
         const {data:{user},error}=await Account.client.auth.getUser();
         if(error||user.id!==Account.uid||!user.email_confirmed_at) throw Error();
         const googleUser=await api("oauth2/v3/userinfo");
-        if(!googleUser.email_verified || googleUser.email.toLowerCase()!==user.email.toLowerCase())
+        if(!googleUser.email_verified || googleUser.email.toLowerCase()!==user.email.toLowerCase()){
+          expires=0;
+          token=null;
+          await reportDrive(0);
           return notice("Selecciona el correo verificado de tu cuenta FLYSEA.");
+        }
+        const seconds=Math.floor((expires-Date.now())/1000);
+        const access=await reportDrive(Math.max(0,seconds));
+        if(seconds<=0||access.error||!access.data)throw Error();
         const data=await backup(true);
         const folderType="application/vnd.google-apps.folder";
         const folder={name:"FLYSEA · Bitácora",mimeType:folderType,appProperties:{owner:Account.uid}};

@@ -41,9 +41,9 @@
       finally{button.disabled=false}
     };
   }
-  let checking=false,started=false;
+  let checking=false,started=false,failed=false;
   async function verify(){
-    if(checking)return;
+    if(checking||failed)return;
     checking=true;
     try{
       const {data:{session},error}=await client.auth.getSession();
@@ -81,7 +81,7 @@
       }
     }catch{
       lock();
-      if(started)location.reload();
+      failed=true;
       document.body.innerHTML='<main id="fsLogin"><p>No se pudo verificar la sesión. Necesitas conexión para continuar.</p><button>Reintentar</button></main>';
       document.querySelector('#fsLogin button').onclick=()=>location.reload();
     }finally{checking=false}
