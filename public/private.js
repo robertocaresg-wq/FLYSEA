@@ -99,6 +99,23 @@
     document.body.innerHTML='<main id="fsLogin"><img width="72" src="./flysea-icon-v8-192.png" alt=""><h1>FLYSEA</h1><h2>Acceso privado</h2><form><label>Nombre<input name="nickname" autocomplete="name" maxlength="60" required pattern=".*\\S.*"></label><label>Correo electrónico<input type="email" name="mail" autocomplete="email" maxlength="254" required></label><button>Continuar</button></form><p role="status"></p><small>La primera solicitud requiere autorización. Una vez aprobada, vuelve aquí y abre el enlace de tu correo en este navegador. La sesión se mantendrá en este dispositivo. Registramos las solicitudes y la actividad de acceso.</small></main>';
     const form=document.querySelector('#fsLogin form'),status=document.querySelector('#fsLogin p');
     if(panel)return adminLogin();
+    const system=matchMedia('(prefers-color-scheme: dark)');
+    form.insertAdjacentHTML('beforebegin','<label>Fondo<select id="loginTheme"><option value="auto">Automático</option><option value="dark">Negro</option><option value="light">Blanco</option></select></label>');
+    const selector=document.querySelector('#loginTheme');
+    selector.value=localStorage.getItem('flysea-appearance')||'auto';
+    function apply(){
+      const dark=selector.value==='dark'||(selector.value==='auto'&&system.matches);
+      root.dataset.loginTheme=dark?'dark':'light';
+      root.style.colorScheme=root.dataset.loginTheme;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#000000':'#ffffff');
+    }
+    selector.onchange=()=>{
+      localStorage.setItem('flysea-appearance',selector.value);
+      localStorage.setItem('flysea-login-theme',selector.value);
+      apply();
+    };
+    system.onchange=apply;
+    apply();
     const alternate=document.createElement('a');
     alternate.href='./admin.html';
     alternate.style.cssText='display:block;margin:12px 0;color:#8cf1db';

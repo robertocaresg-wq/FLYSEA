@@ -9,7 +9,12 @@ function theme(value){
  document.documentElement.style.colorScheme=dark?'dark':'light';
  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#101010':'#ffffff');
 }
-const preference=()=>localStorage.getItem(key)||'auto';
+const loginChoice=localStorage.getItem('flysea-login-theme');
+if(loginChoice && Account.uid){
+ localStorage.setItem(key,loginChoice);
+ localStorage.removeItem('flysea-login-theme');
+}
+const preference=()=>localStorage.getItem(key)||localStorage.getItem('flysea-appearance')||'auto';
 theme(preference());
 system.onchange=()=>theme(preference());
 function ageExemption(today,birth,resident){if(!resident||!/^\d{4}-\d{2}-\d{2}$/.test(birth||'')||birth>today)return false;const d=new Date(birth+'T00:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==birth)return false;const age=+today.slice(0,4)-+birth.slice(0,4)-(today.slice(5)<birth.slice(5)?1:0);return age<12||age>65;}
@@ -68,7 +73,7 @@ if(panel){
   refresh();addEventListener('pageshow',refresh);setInterval(refresh,60000);
   panel.insertAdjacentHTML('afterend','<label>Apariencia <select id="appearance"><option value="auto">Automática</option><option value="light">Blanca</option><option value="dark">Oscura</option></select></label>');
   el('appearance').value=preference();
-  el('appearance').onchange=e=>{localStorage.setItem(key,e.target.value);theme(e.target.value)};
+  el('appearance').onchange=e=>{localStorage.setItem(key,e.target.value);localStorage.setItem('flysea-appearance',e.target.value);theme(e.target.value)};
   files();
  }
 }

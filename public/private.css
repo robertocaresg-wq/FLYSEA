@@ -7,3 +7,10 @@ html.locked body{display:block!important;background:#102a36!important;padding:0!
 #fsLogin button{background:#8cf1db;font-weight:bold}
 #fsLogin p{color:#8cf1db}
 #fsLogin small{color:#d2e4eb}
+
+html[data-login-theme=light]{--login-bg:#fff;--login-fg:#161619;--login-tint:#006854;--login-field:#f2f2f5;--login-line:#ccc}
+html[data-login-theme=dark]{--login-bg:#000;--login-fg:#fff;--login-tint:#8cf1db;--login-field:#202024;--login-line:#444}
+html.locked[data-login-theme] body,html[data-login-theme] #fsLogin{background:var(--login-bg)!important;color:var(--login-fg);border-color:var(--login-line)}
+html[data-login-theme] #fsLogin :is(h2,small,label){color:var(--login-fg)!important}
+html[data-login-theme] #fsLogin :is(h1,p,a){color:var(--login-tint)!important}
+html[data-login-theme] #fsLogin :is(input,select){display:block;box-sizing:border-box;width:100%;font:inherit;margin:6px 0 16px;padding:12px;border:1px solid var(--login-line);border-radius:12px;color:var(--login-fg);background:var(--login-field)}
