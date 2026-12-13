@@ -274,12 +274,22 @@ function verificationInput(email,value) {
 
 function emailAccess(anchor) {
   const form = document.createElement("form");
-  form.style.cssText="max-width:340px;margin:8px auto;padding:12px;border-radius:16px;background:#123849;color:white";
-  form.innerHTML='<label>Correo electrónico<input required type="email" autocomplete="email" placeholder="tu@correo.cl"></label><button>Enviar correo de acceso</button><output aria-live="polite"></output><details><summary>Verificar sin abrir el enlace</summary><input type="password" autocomplete="one-time-code" placeholder="Código o dirección copiada" aria-label="Código o dirección copiada"><button type="button">Verificar</button></details>';
-  const [email,token]=form.querySelectorAll("input");
-  const [send,verify]=form.querySelectorAll("button");
+  form.style.cssText="box-sizing:border-box;width:100%;max-width:340px;margin:8px auto;padding:12px;border-radius:16px;background:#123849;color:white";
+  form.innerHTML=`
+    <label>Correo electrónico<input required type="email" autocomplete="email" autocapitalize="none" placeholder="tu@correo.cl"></label>
+    <button type="submit">Enviar correo de acceso</button>
+    <output aria-live="polite"></output>
+    <label>Código de un solo uso<input type="text" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" spellcheck="false" placeholder="Código numérico"></label>
+    <button type="button">Verificar código</button>
+    <details><summary>¿Solo recibiste un enlace?</summary>
+      <p>Sin abrirlo, mantén pulsado el botón del correo y elige «Copiar enlace». Pégalo aquí. No compartas el enlace.</p>
+      <input type="password" autocomplete="off" aria-label="Enlace del correo">
+      <button type="button">Verificar enlace</button>
+    </details>`;
+  const [email,token,link]=form.querySelectorAll("input");
+  const [send,verify,verifyLink]=form.querySelectorAll("button");
   const status=form.querySelector("output");
-  for(const el of [email,token,send,verify])
+  for(const el of [email,token,link,send,verify,verifyLink])
     el.style.cssText="display:block;width:100%;box-sizing:border-box;padding:10px;border-radius:10px;margin:6px 0;background:white;color:#123849;font:inherit";
   anchor.before(form);
   const callback = new URL(location.href);
@@ -288,9 +298,19 @@ function emailAccess(anchor) {
     history.replaceState(history.state,"",callback.pathname);
   }
   const details=form.querySelector("details");
-  async function submit(check) {
+  async function submit(check, useLink=false) {
     if(send.disabled || !email.reportValidity()) return;
-    send.disabled=verify.disabled=true;
+    const value=useLink ? link.value.trim() : token.value.replace(/[\s-]/g,"");
+    if(check && !useLink && !/^\d{6,10}$/.test(value)) {
+      status.textContent="Introduce el código de 6 a 10 dígitos del correo.";
+      token.focus();
+      return;
+    }
+    if(check && useLink && !value.startsWith("https://")) {
+      status.textContent="Pega el enlace original del correo.";
+      return;
+    }
+    send.disabled=verify.disabled=verifyLink.disabled=email.disabled=true;
     status.textContent="Un momento…";
     try {
       const auth=Account.client.auth;
@@ -302,12 +322,12 @@ function emailAccess(anchor) {
         }
         const {error}=await auth.signInWithOtp({email:address,options:{emailRedirectTo:profileRedirect}});
         if(error) throw error;
-        details.open=true;
-        status.textContent="En el correo, mantén pulsado el botón de acceso o haz clic derecho y elige «Copiar enlace» sin abrirlo. Pégalo aquí y pulsa Verificar. Si recibiste un código numérico, escríbelo directamente. No lo compartas.";
+        token.value=link.value="";
+        details.open=false;
+        status.textContent="Revisa tu correo. Introduce el código si aparece. Si solo hay un botón, consulta «¿Solo recibiste un enlace?» sin abrirlo.";
         token.focus();
       } else {
-        const value=token.value.trim();
-        token.value="";
+        token.value=link.value="";
         const args=verificationInput(address,value);
         checkingEmail=true;
         const {data,error}=await auth.verifyOtp(args);
@@ -320,8 +340,12 @@ function emailAccess(anchor) {
       }
     } catch(e) {
       status.textContent=check?"Código o enlace inválido o vencido.":e.status===429?"Espera antes de volver a solicitar el correo.":"No se pudo enviar el correo. Comprueba la dirección o consulta al administrador.";
-    } finally {checkingEmail=false;send.disabled=verify.disabled=false;}
+    } finally {checkingEmail=false;send.disabled=verify.disabled=verifyLink.disabled=email.disabled=false;}
   }
-  form.onsubmit=e=>{e.preventDefault();submit(!!token.value)};
+  form.onsubmit=e=>{e.preventDefault();submit(false)};
+  for(const field of [token,link]) field.onkeydown=e=>{
+    if(e.key==="Enter"){ e.preventDefault(); submit(true,field===link); }
+  };
+  verifyLink.onclick=()=>submit(true,true);
   verify.onclick=()=>submit(true);
 }
