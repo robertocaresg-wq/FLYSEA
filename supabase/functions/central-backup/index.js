@@ -83,7 +83,11 @@ Deno.serve(async req=>{
         check(await rpc('fs_drive_token',{replacement:imported?JSON.stringify({client_id,client_secret,refresh_token}):refresh_token},true)==='ok')
       }
       return reply(200,'Autorización renovada y acceso a ambas carpetas comprobado')
-    }catch{return reply(200,'No se pudo renovar el acceso. Revisa la configuración de Google.')}
+    }catch{
+      if(kind==='import')return reply(200,'No se pudo guardar el JSON en el servidor. Conserva el archivo y vuelve a intentarlo.')
+      if(kind==='configuration')return reply(200,'No se pudo leer la configuración del servidor.')
+      return reply(200,'No se pudo completar la autorización de Drive.')
+    }
   }
   let state
   try{state=await rpc('fs_backup')}catch{}

@@ -104,3 +104,8 @@ assert.equal(JSON.parse(vault).refresh_token,'test-refresh-only');
 assert.equal((await uploadConfig(web)).status,409);
 assert.deepEqual(await configuration(),{clientId:web.client_id,message:'Configurado'});
 console.log('Importación aislada, protección del secreto y bloqueo de reemplazo correctos');
+vault=null;
+const workingRpc=ctx.fetch;
+ctx.fetch=async(url,opts)=>url.endsWith('/fs_drive_token')&&JSON.parse(opts.body).replacement
+  ? Response.json({}, {status:403}):workingRpc(url,opts);
+assert.match((await (await uploadConfig(web)).json()).message,/guardar el JSON en el servidor/);
