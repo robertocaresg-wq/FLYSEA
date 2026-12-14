@@ -109,3 +109,17 @@ const workingRpc=ctx.fetch;
 ctx.fetch=async(url,opts)=>url.endsWith('/fs_drive_token')&&JSON.parse(opts.body).replacement
   ? Response.json({}, {status:403}):workingRpc(url,opts);
 assert.match((await (await uploadConfig(web)).json()).message,/guardar el JSON en el servidor/);
+
+const version=readFileSync('public/sw.js','utf8').match(/flysea-shell-([\d.]+-\d+)/)[1];
+for(const page of ['admin','index','perfil','mar','mosca']){
+  const html=readFileSync('public/'+page+'.html','utf8');
+  assert.equal(html.match(/revision\.mjs\?v=([\d.]+)/)[1].replace(/\.(\d+)$/,'-$1'),version);
+}
+ctx.Deno.env.get=k=>'mock-'+k;
+ctx.fetch=async(url,opts)=>url.includes('oauth2.googleapis.com')?Response.json({error:'invalid_grant',error_description:'private'},{status:400}):workingRpc(url,opts);
+const rejection=await (await connect()).json();
+assert.match(rejection.message,/invalid_grant/);
+assert(!rejection.message.includes('private'));
+ctx.fetch=async(url,opts)=>url.includes('drive/v3/files/')?Response.json({},{status:404}):workingRpc(url,opts);
+assert.match((await (await connect()).json()).message,/Bitácora.*404/);
+console.log('Versión sincronizada y errores de Drive identificados sin revelar datos');

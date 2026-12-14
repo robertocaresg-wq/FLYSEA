@@ -286,6 +286,11 @@ importDrive.onclick=()=>{
 };
 drivePanel.append(driveTitle,driveMessage,importDrive,driveConnect,driveCheck);
 let codeClient,driveBusy=false,loadingGoogle=false;
+const lastDriveResult='drive-result-'+Account.uid;
+function showDriveResult(message){
+  driveMessage.textContent=message;
+  try{sessionStorage.setItem(lastDriveResult,JSON.stringify({message,at:Date.now()}));}catch{}
+}
 async function driveAction(kind,body={}){
   driveBusy=true;
   importDrive.disabled=driveConnect.disabled=driveCheck.disabled=true;
@@ -296,6 +301,13 @@ async function driveAction(kind,body={}){
     Account.guard();
     if(error||!data?.message)throw Error();
     driveMessage.textContent=data.message;
+    if(kind==='connect'||kind==='verify')showDriveResult(data.message);
+    if(kind==='configuration'&&data.clientId){
+      try{
+        const last=JSON.parse(sessionStorage.getItem(lastDriveResult));
+        if(last&&Date.now()-last.at<900000)driveMessage.textContent=data.message+' · Último intento: '+last.message;
+      }catch{}
+    }
     const missing=data.message.startsWith('Falta configurar');
     if(kind==='import'&&data.clientId)importDrive.hidden=true;
     if(kind==='configuration')importDrive.hidden=!missing;
@@ -317,9 +329,9 @@ async function driveAction(kind,body={}){
           ux_mode:'popup',select_account:true,
           callback:result=>{
             if(result.code)driveAction('connect',{code:result.code});
-            else driveMessage.textContent='Google no concedió acceso.';
+            else showDriveResult('Google no concedió acceso.');
           },
-          error_callback:()=>{driveMessage.textContent='Google no terminó la autorización. Comprueba si Safari bloqueó la ventana.';}
+          error_callback:()=>{if(!driveBusy)showDriveResult('Google no terminó la autorización. Abre el enlace en Safari.');}
         });
         driveConnect.disabled=driveBusy;
       };
@@ -329,7 +341,9 @@ async function driveAction(kind,body={}){
   finally{driveBusy=false;importDrive.disabled=driveCheck.disabled=false;driveConnect.disabled=!codeClient;}
 }
 driveConnect.disabled=true;
-driveConnect.onclick=()=>{Account.guard();codeClient.requestCode();};
+driveConnect.onclick=()=>{Account.guard();
+  driveMessage.textContent='Esperando la respuesta de Google…';
+  try{codeClient.requestCode();}catch{showDriveResult('No se pudo abrir Google. Abre el enlace en Safari.');}};
 driveCheck.onclick=()=>driveAction(codeClient?'verify':'configuration');
 drivePanel.ontoggle=()=>{
   if(drivePanel.open&&!driveBusy&&!driveMessage.textContent)driveAction('configuration');

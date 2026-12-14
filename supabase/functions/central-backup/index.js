@@ -5,7 +5,15 @@ const headers = {'Access-Control-Allow-Origin':'https://flysea.onrender.com','Ac
 const check = ok => {if(!ok) throw Error()}
 async function json(url,init){
   const r=await fetch(url,{...init,redirect:'error',signal:AbortSignal.timeout(45000)})
-  check(r.ok)
+  if(!r.ok){
+    const error=Error()
+    error.status=r.status
+    if(url==='https://oauth2.googleapis.com/token'){
+      const result=await r.json().catch(()=>({}))
+      if(['invalid_client','invalid_grant','redirect_uri_mismatch','unauthorized_client'].includes(result?.error))error.reason=result.error
+    }
+    throw error
+  }
   return r.json()
 }
 async function hash(blob){
@@ -39,6 +47,7 @@ Deno.serve(async req=>{
   }
   if(['connect','configuration','verify','import'].includes(kind)){
     try{check(await rpc('fs_backup_admin'))}catch{return reply(403,'Solo Administración')}
+    let step='vault'
     try{
       const current=await savedToken()
       if(kind==='import'){
@@ -64,29 +73,39 @@ Deno.serve(async req=>{
         check(req.headers.get('origin')===headers['Access-Control-Allow-Origin'])
         const {code}=await req.json()
         check(typeof code==='string'&&code.length>10&&code.length<4096)
+        step='exchange'
         const grant=await exchange({code,grant_type:'authorization_code',redirect_uri:headers['Access-Control-Allow-Origin']})
         refresh_token=grant.refresh_token
       }else refresh_token=current
-      if(!refresh_token)return reply(200,'Google no concedió acceso sin conexión. Vuelve a autorizar.')
+      if(!refresh_token){
+        console.warn('drive-backup: missing_refresh')
+        return reply(200,'Google no devolvió un permiso de renovación. La conexión sigue pendiente.')
+      }
+      step='refresh'
       const token=await exchange({refresh_token,grant_type:'refresh_token'})
       check(token.access_token)
       for(const root of Object.values(roots)){
+        step=root===roots.media?'Capturas':'Bitácora'
         const file=await json('https://www.googleapis.com/drive/v3/files/'+root+
           '?fields=id,mimeType,ownedByMe,trashed,shared,capabilities(canAddChildren)',
-          {headers:{Authorization:'Bearer '+token.access_token}}).catch(()=>null)
+          {headers:{Authorization:'Bearer '+token.access_token}})
         if(!file?.ownedByMe||file.shared!==false||file.trashed!==false||
           file.mimeType!==folder||!file.capabilities?.canAddChildren)
-          return reply(200,'No se pudo confirmar acceso privado a ambas carpetas. Revisa la cuenta y el permiso de Drive.')
+          return reply(200,'No se confirmó la propiedad, privacidad o escritura de la carpeta '+step+'.')
       }
       if(kind==='connect'){
+        step='save'
         check(await rpc('fs_backup_admin'))
         check(await rpc('fs_drive_token',{replacement:imported?JSON.stringify({client_id,client_secret,refresh_token}):refresh_token},true)==='ok')
       }
       return reply(200,'Autorización renovada y acceso a ambas carpetas comprobado')
-    }catch{
+    }catch(error){
+      console.warn('drive-backup:',kind,step,error.status||0,error.reason||'')
       if(kind==='import')return reply(200,'No se pudo guardar el JSON en el servidor. Conserva el archivo y vuelve a intentarlo.')
       if(kind==='configuration')return reply(200,'No se pudo leer la configuración del servidor.')
-      return reply(200,'No se pudo completar la autorización de Drive.')
+      if(step==='Capturas'||step==='Bitácora')return reply(200,'Google no permitió abrir la carpeta '+step+' ('+(error.status||'sin conexión')+').')
+      if(step==='save'||step==='vault')return reply(200,'No se pudo leer o guardar el permiso en el servidor.')
+      return reply(200,'Google rechazó '+(step==='refresh'?'la renovación':'el código de autorización')+' ('+(error.reason||error.status||'sin conexión')+').')
     }
   }
   let state
