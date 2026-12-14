@@ -1,6 +1,8 @@
 // Sólo se ejecuta después del control de acceso de private.js.
 const centralBackup = (() => {
   const {client,uid,prefix,guard}=Account;
+  const notice='¿Autorizas respaldar automáticamente tus licencias, fotografías originales, capturas, ubicaciones y bitácoras de tus dispositivos en el Drive privado de Roberto Cares? Roberto podrá consultarlas. Puedes cambiar tu decisión en Mi perfil.';
+  let asked=false;
   let running=false, button, label;
   const result = async request => {
     const {data,error}=await request;
@@ -18,7 +20,7 @@ const centralBackup = (() => {
     button.textContent=state.enabled?'Desactivar respaldo automático':'Activar respaldo automático';
     label.textContent=state.enabled?state.status+(state.verified?' · Última verificación '+new Date(state.verified).toLocaleString():''):'Respaldo desactivado';
     button.onclick=async()=>{
-      if(!confirm(state.enabled?'¿Detener las próximas copias? Las ya guardadas se conservarán.':'¿Autorizas respaldar automáticamente tus licencias, fotografías originales, capturas, ubicaciones y bitácoras de tus dispositivos en el Drive privado de Roberto Cares? Roberto podrá consultarlas. Puedes desactivar futuras copias aquí.'))return;
+      if(!confirm(state.enabled?'¿Detener las próximas copias? Las ya guardadas se conservarán.':notice))return;
       button.disabled=true;
       try{
         const next=await consent(!state.enabled);
@@ -62,7 +64,15 @@ const centralBackup = (() => {
     running=true;
     let local=false;
     try{
-      const state=await consent();
+      let state=await consent();
+      if(!asked && state.enabled===false && !state.owner){
+        if(document.hidden || document.documentElement.classList.contains('locked') ||
+           document.querySelector('dialog[open]'))return;
+        asked=true;
+        const choice=confirm(notice+'\n\nAceptar activa el respaldo. Cancelar permite seguir usando FLYSEA sin respaldo.');
+        state=await consent();
+        if(!state.owner && state.enabled===false)state=await consent(choice);
+      }
       show(state);
       if(!state.enabled||state.owner!==uid)return;
       const data={...Account.snapshot(),licenses:{},files:[]};
@@ -113,6 +123,7 @@ const centralBackup = (() => {
   }
   addEventListener('online',runCopy);
   document.addEventListener('visibilitychange',runCopy);
+  document.addEventListener('close',()=>{if(!asked)setTimeout(runCopy,500)},true);
   setInterval(runCopy,300000);
   setTimeout(runCopy,2000);
   return host=>{

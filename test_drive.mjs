@@ -179,3 +179,23 @@ assert.deepEqual(requests,['start','media','media','journal']);
 assert(history.includes('Enviando archivo 2 de 2…'));
 assert.equal(label.textContent,'Verificado');
 console.log('Progreso de fotografías y bitácora probado con datos simulados');
+for(const accept of [false,true]){
+  requests.length=0;
+  let prompts=0, saved=[];
+  let state={enabled:false};
+  const first={...mobile,document:{...mobile.document,documentElement:{classList:{contains:()=>false}},querySelector:()=>null},
+    confirm(){prompts++;return accept},
+    Account:{...mobile.Account,client:{...mobile.Account.client,rpc:async(name,{choice})=>{
+      if(choice!==null){saved.push(choice);state={owner:'user',enabled:choice}}
+      return {data:state};
+    }}}};
+  for(let visit=0;visit<2;visit++){
+    vm.runInNewContext(readFileSync('public/drive.js','utf8'),{...first});
+    await runMobile();
+    if(!visit)assert.deepEqual(requests,accept?['start','media','media','journal']:[]);
+  }
+  assert.equal(prompts,1);
+  assert.deepEqual(saved,[accept]);
+  if(!accept)assert.equal(requests.length,0);
+}
+console.log('Primer ingreso y decisión persistente probados');
