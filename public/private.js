@@ -113,9 +113,40 @@
   }
   function login(message){
     lock();
-    document.body.innerHTML='<main id="fsLogin"><img width="72" src="./flysea-icon-v8-192.png" alt=""><h1>FLYSEA</h1><h2>Acceso privado</h2><form><label>Nombre<input name="nickname" autocomplete="name" maxlength="60" required pattern=".*\\S.*"></label><label>Correo electrónico<input type="email" name="mail" autocomplete="email" maxlength="254" required></label><button>Continuar</button></form><p role="status"></p><small>La primera solicitud requiere autorización. Una vez aprobada, vuelve aquí y abre el enlace de tu correo en este navegador. La sesión se mantendrá en este dispositivo. Registramos las solicitudes y la actividad de acceso.</small></main>';
+    document.body.innerHTML='<main id="fsLogin"><img width="72" src="./flysea-icon-v8-192.png" alt=""><h1>FLYSEA</h1><h2>Acceso privado</h2><form><label>Nombre<input name="nickname" autocomplete="name" maxlength="60" required pattern=".*\\S.*"></label><label>Correo electrónico<input type="email" name="mail" autocomplete="email" maxlength="254" required></label><button>Continuar</button></form><p role="status"></p><small>La primera solicitud requiere autorización. Una vez aprobada, vuelve aquí y abre el enlace de tu correo en este navegador. La sesión se conserva en este navegador. Registramos las solicitudes y la actividad de acceso.</small></main>';
     const form=document.querySelector('#fsLogin form'),status=document.querySelector('#fsLogin p');
     if(panel)return adminLogin();
+    // A tab can return from the background after sign-in in another tab.
+    async function resume(){
+      if(!form.isConnected)return false;
+      const {data,error}=await client.auth.getSession();
+      if(error)throw error;
+      if(!data.session)return false;
+      location.replace('./');
+      return true;
+    }
+    function onReturn(){
+      if(!document.hidden)resume().catch(()=>{
+        status.textContent='No pudimos comprobar la sesión. Revisa la conexión y vuelve a abrir FLYSEA.';
+      });
+    }
+    document.addEventListener('visibilitychange',onReturn);
+    addEventListener('pageshow',e=>{if(e.persisted)onReturn()});
+    addEventListener('online',onReturn);
+    const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+    if(ios){
+      const help=document.createElement('div');
+      help.style.cssText='font-size:15px;margin:12px 0';
+      help.textContent='¿Ya ingresaste? Abre FLYSEA donde iniciaste sesión. Chrome, Safari y el icono de inicio pueden guardar sesiones distintas.';
+      if(!/CriOS/.test(navigator.userAgent)){
+        const chrome=document.createElement('a');
+        chrome.href='googlechromes://flysea.onrender.com/';
+        chrome.textContent='Abrir FLYSEA en Chrome';
+        chrome.style.cssText='display:block;margin:10px 0;color:inherit;font-weight:600';
+        help.append(chrome);
+      }
+      form.before(help);
+    }
     const system=matchMedia('(prefers-color-scheme: dark)');
     form.insertAdjacentHTML('beforebegin','<label>Fondo<select id="loginTheme"><option value="auto">Automático</option><option value="dark">Negro</option><option value="light">Blanco</option></select></label>');
     const selector=document.querySelector('#loginTheme');
@@ -200,6 +231,7 @@
       button.disabled=true;
       status.textContent='Consultando…';
       try{
+        if(await resume())return;
         showOption();
         const mail=form.mail.value.trim().toLowerCase();
         const {data,error}=await client.rpc('fs_begin_login',{mail,nickname:form.nickname.value.trim()}).abortSignal(AbortSignal.timeout(10000));
@@ -210,6 +242,7 @@
           waitForApproval(data.ticket);
           return;
         }
+        if(await resume()||generation!==revision)return;
         status.textContent="Enviando el enlace a tu correo…";
         if(coolingDown())return;
         button.disabled=true;
@@ -253,10 +286,17 @@
       const {data:{session},error}=await client.auth.getSession();
       if(error)throw error;
       if(!session&&started)return location.replace('./');
-      if(!session)return login(callback||location.search.includes('error')||location.hash.includes('error=')?'No se pudo validar el enlace. Abre el último correo en el mismo navegador donde lo pediste. En iPhone usa Safari en ambos pasos.':'');
+      if(!session)return login(callback||location.search.includes('error')||location.hash.includes('error=')?'No se pudo validar el enlace. Abre el último correo en el mismo navegador donde lo pediste. Usa el mismo navegador en ambos pasos.':'');
       localStorage.removeItem(waitKey);
       if(session.user.id!==uid)return location.reload();
-      const result=await client.rpc('fs_access',{panel}).abortSignal(AbortSignal.timeout(16000));
+      const checkAccess=()=>client.rpc('fs_access',{panel}).abortSignal(AbortSignal.timeout(16000));
+      let result=await checkAccess();
+      if(result.status===401&&result.error?.code==='PGRST301'){
+        const renewed=await client.auth.refreshSession();
+        if(renewed.error||!renewed.data.session)throw Error();
+        Account.guard();
+        result=await checkAccess();
+      }
       if(result.error)throw result.error;
       if(!result.data){
         lock();
