@@ -1,78 +1,111 @@
-// OAuth GIS. El token de Drive solo vive en memoria durante esta página.
-function configureDrive(host, accountEmail) {
-  if (!flyConfig.googleClientId) return;
-  const button = document.createElement("button");
-  button.textContent = "Respaldar bitácora en Google Drive";
-  button.disabled = true;
-  host.append(button);
-  const script = document.createElement("script");
-  script.src = "https://accounts.google.com/gsi/client";
-  script.onerror = () => notice("Google Drive no disponible.");
-  script.onload = () => {
-    let token, expires = 0;
-    const auth = google.accounts.oauth2.initTokenClient({
-      client_id: flyConfig.googleClientId,
-      scope: "openid email https://www.googleapis.com/auth/drive.file",
-      hint: accountEmail,
-      callback(result) {
-        if (result.error || !result.access_token) return notice("Drive no autorizado.");
-        token = result.access_token;
-        expires = Date.now() + (Number(result.expires_in)-60)*1000;
-
-        upload();
-      },
-    });
-    function reportDrive(seconds) {
-      return Account.client.rpc("fs_access",{drive_seconds:seconds});
-    }
-    async function api(path, options={}) {
-      Account.guard();
-      const response = await fetch("https://www.googleapis.com/"+path,{
-        ...options, redirect:"error",
-        headers:{...options.headers, Authorization:"Bearer "+token},
-      });
-      if(response.status===401){expires=0;await reportDrive(0);}
-      if(!response.ok) throw Error();
-      return response.json();
-    }
-    function upload(){
-      return run(async()=>{
-        const {data:{user},error}=await Account.client.auth.getUser();
-        if(error||user.id!==Account.uid||!user.email_confirmed_at) throw Error();
-        const googleUser=await api("oauth2/v3/userinfo");
-        if(!googleUser.email_verified || googleUser.email.toLowerCase()!==user.email.toLowerCase()){
-          expires=0;
-          token=null;
-          await reportDrive(0);
-          return notice("Selecciona el correo verificado de tu cuenta FLYSEA.");
-        }
-        const seconds=Math.floor((expires-Date.now())/1000);
-        const access=await reportDrive(Math.max(0,seconds));
-        if(seconds<=0||access.error||!access.data)throw Error();
-        const data=await backup(true);
-        const folderType="application/vnd.google-apps.folder";
-        const folder={name:"FLYSEA · Bitácora",mimeType:folderType,appProperties:{owner:Account.uid}};
-        const fields="id,ownedByMe,shared";
-        const q="trashed=false and mimeType='"+folderType+"' and appProperties has { key='owner' and value='"+Account.uid+"' }";
-        const list=await api("drive/v3/files?fields=files("+fields+")&q="+encodeURIComponent(q));
-        const target=list.files.find(x=>x.ownedByMe&&x.shared===false)||
-          await api("drive/v3/files?fields="+fields,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(folder)});
-        if(!target.ownedByMe||target.shared!==false||!target.id) throw Error();
-        const form=new FormData();
-        const meta={name:"FLYSEA-"+new Date().toISOString()+".json",parents:[target.id]};
-        form.append("metadata",new Blob([JSON.stringify(meta)],{type:"application/json"}));
-        form.append("file",new Blob([JSON.stringify(data)],{type:"application/json"}));
-        const saved=await api("upload/drive/v3/files?uploadType=multipart&fields="+fields,{method:"POST",body:form});
-        if(!saved.id||!saved.ownedByMe||saved.shared!==false) throw Error();
-        notice("Copia privada creada en Drive. Incluye originales y coordenadas.");
-      });
-    }
-    button.disabled=false;
-    button.onclick=()=>{
-      if(!confirm("¿Guardar una nueva copia privada con fotografías originales y ubicaciones en tu Drive?"))return;
-      if(token&&Date.now()<expires) upload();
-      else auth.requestAccessToken({prompt:""});
-    };
+// Sólo se ejecuta después del control de acceso de private.js.
+const centralBackup = (() => {
+  const {client,uid,prefix,guard}=Account;
+  let running=false, button, label;
+  const result = async request => {
+    const {data,error}=await request;
+    guard();
+    if(error)throw error;
+    return data;
   };
-  document.head.append(script);
-}
+  function consent(choice=null){
+    guard();
+    return result(client.rpc('fs_backup',{choice}));
+  }
+  function show(state){
+    if(!button)return;
+    button.disabled=false;
+    button.textContent=state.enabled?'Desactivar respaldo automático':'Activar respaldo automático';
+    label.textContent=state.enabled?state.status+(state.verified?' · Última verificación '+new Date(state.verified).toLocaleString():''):'Respaldo desactivado';
+    button.onclick=async()=>{
+      if(!confirm(state.enabled?'¿Detener las próximas copias? Las ya guardadas se conservarán.':'¿Autorizas respaldar automáticamente tus licencias, fotografías originales, capturas, ubicaciones y bitácoras de tus dispositivos en el Drive privado de Roberto Cares? Roberto podrá consultarlas. Puedes desactivar futuras copias aquí.'))return;
+      button.disabled=true;
+      try{
+        const next=await consent(!state.enabled);
+        show(next);
+        if(next.enabled)await runCopy();
+      }catch{button.disabled=false;label.textContent='No se pudo confirmar el cambio';}
+    };
+  }
+  function documents(){
+    return new Promise((resolve,reject)=>{
+      const req=indexedDB.open('flysea-documents',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('docs');
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>{
+        const db=req.result,tx=db.transaction('docs','readonly');
+        const files=[];
+        for(const key of ['','license-sea-','license-inland-']){
+          const read=tx.objectStore('docs').get(prefix+key+'pdf');
+          read.onsuccess=()=>{
+            const file=read.result;
+            if(file)files.push({id:key+'pdf',blob:file instanceof Blob?file:new Blob([file.bytes],{type:file.type})});
+          };
+        }
+        tx.onabort=()=>reject(tx.error);
+        tx.oncomplete=()=>resolve(files);
+        db.close();
+      };
+    });
+  }
+  async function send(kind,body={}){
+    guard();
+    const response=await result(client.functions.invoke('central-backup?kind='+kind,{body}));
+    return response.message;
+  }
+  async function runCopy(){
+    if(!uid||running||document.hidden||!navigator.onLine)return;
+    running=true;
+    let local=false;
+    try{
+      const state=await consent();
+      show(state);
+      if(!state.enabled||state.owner!==uid)return;
+      const data={...Account.snapshot(),licenses:{},files:[]};
+      for(const key of ['licenseWater','sharedLicense',...['','license-sea-','license-inland-'].flatMap(p=>['start','expiry','reviewed'].map(k=>p+k))]){
+        data.licenses[key]=localStorage.getItem(prefix+key);
+      }
+      local=true;
+      const docs=await documents();
+      const fingerprint=JSON.stringify([state.changed,data,await Promise.all(docs.map(async d=>[d.id,Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await d.blob.arrayBuffer())))]))]);
+      const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(fingerprint)))).join('-');
+      const marker=prefix+'drive-verified';
+      if(state.status==='Verificado'&&Date.now()-Date.parse(state.verified)<86400000&&localStorage.getItem(marker)===digest)return;
+      local=false;
+      await send('start');
+      async function file(kind,id,blob){
+        if(!blob?.size)throw Error();
+        local=false;
+        const key=await send(kind,blob);
+        data.files.push({id,key,type:blob.type,name:blob.name});
+        local=true;
+      }
+      local=true;
+      for(const d of docs)await file('license',d.id,d.blob);
+      for(const id of new Set(data.points.map(p=>p.photoId).filter(Boolean))){
+        const pair=await Capture.store(id);
+        for(const part of ['original','card'])await file('media',id+'-'+part,pair[part]);
+      }
+      local=false;
+      await send('journal',new Blob([JSON.stringify(data)],{type:'application/json'}));
+      localStorage.setItem(marker,digest);
+      show(await consent());
+    }catch{
+      if(local)await send('missing').catch(()=>{});
+      if(label)label.textContent='Respaldo pendiente · Se reintentará con la aplicación abierta';
+    }finally{running=false;}
+  }
+  addEventListener('online',runCopy);
+  document.addEventListener('visibilitychange',runCopy);
+  setInterval(runCopy,300000);
+  setTimeout(runCopy,2000);
+  return host=>{
+    button=document.createElement('button');
+    label=document.createElement('small');
+    button.disabled=true;
+    button.textContent='Consultar respaldo automático';
+    host.append(button,label);
+    consent().then(show).catch(()=>{label.textContent='Estado no disponible';});
+  };
+})();
+function configureDrive(host){centralBackup(host);}

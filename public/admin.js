@@ -35,6 +35,7 @@ async function loadDirectory(index) {
     if (id !== request) return;
     Account.guard();
     const report=await Account.client.rpc("fs_admin");
+    const backups=await Account.client.rpc("fs_backup_admin");
     if(id!==request)return;
     if(report.error||!report.data){
       dashboard.hidden=false;
@@ -69,6 +70,7 @@ async function loadDirectory(index) {
     page = index;
     for (const u of data.users.filter(u=>matches(u,selected))) {
       const card = document.createElement("article");
+      const copy=backups.data?.[u.owner];
       if(u.photo){
         const photo=new Image(72,72);
         photo.src=u.photo;photo.alt="Foto de perfil";photo.style.borderRadius="50%";card.append(photo);
@@ -80,7 +82,7 @@ async function loadDirectory(index) {
         ["p", "Registro · " + date(u.registered)],
         ["p", "Última conexión · " + date(u.seen)],
         ["p",u.visits+" visitas · nueva visita tras 30 min sin actividad"],
-        ["p","Google Drive · "+(!flyConfig.googleClientId?"Sin configurar":u.drive?"Autorización vigente":"Sin autorización vigente")],
+        ["p","Google Drive · "+(backups.error?"Estado no disponible":!copy?.enabled?"Sin consentimiento activo":copy.status+(copy.attempted?" · "+date(copy.attempted):""))+(copy?.verified?" · Última copia verificada "+date(copy.verified):"")],
       ]) {
         const node = document.createElement(tag);
         node.textContent = label;

@@ -1,28 +1,41 @@
-import {readFileSync} from "node:fs";
-import vm from "node:vm";
-import assert from "node:assert/strict";
-const reports=[];
-let script,button,calls=0,uploads=0,email="ana@example.com",pending;
-const ctx={
- document:{head:{append(s){script=s}},createElement(){return {}}},
- google:{accounts:{oauth2:{initTokenClient(opts){return {requestAccessToken(){calls++;opts.callback({access_token:'mock',expires_in:3600})}}}}}},
- flyConfig:{googleClientId:"example"},Account:{uid:"user",guard(){},client:{rpc:async(name,{drive_seconds})=>{assert.equal(name,"fs_access");reports.push(drive_seconds);return {data:{admin:false}}},auth:{getUser:async()=>({data:{user:{id:"user",email:"ana@example.com",email_confirmed_at:"test"}}})}}},
- notice(){},confirm:()=>true,run:fn=>pending=fn(),backup:async()=>({points:[]}),FormData,Blob,
- fetch:async(url,opts)=>{
-  assert.equal(opts.headers.Authorization,"Bearer mock");
-  const folder={id:"private",ownedByMe:true,shared:false};
-  if(url.includes("upload/")){
-    uploads++;
-    assert.deepEqual(JSON.parse(await opts.body.get("metadata").text()).parents,["private"]);
-  }
-  return {ok:true,json:async()=>url.includes("userinfo")?{email,email_verified:true}:url.includes("?fields=files")?{files:[{id:"public",ownedByMe:true,shared:true},folder]}:folder};
- }
-};
-vm.runInNewContext(readFileSync("public/drive.js","utf8"),ctx);
-ctx.configureDrive({append(b){button=b}},email);
-script.onload();
-for(let i=0;i<2;i++){button.onclick();await pending}
-email="otro@example.com";button.onclick();await pending;
-assert.ok(reports[0]>0 && reports[1]>0);assert.equal(reports[2],0);
-assert.equal(uploads,2);assert.equal(calls,1);
-console.log("Drive simulado: carpeta privada, reutilización y correo ajeno OK");
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+let handler,enabled=false,shared=false;
+const statuses=[],calls=[];
+const reply=data=>Response.json(data);
+const folder={id:'folder',ownedByMe:true,shared:false,trashed:false,mimeType:'application/vnd.google-apps.folder'};
+const sample=JSON.stringify({points:[],files:[]});
+const hash=Buffer.from(await webcrypto.subtle.digest('SHA-256',Buffer.from(sample))).toString('hex');
+const ctx={Response,URL,URLSearchParams,AbortSignal,Blob,crypto:webcrypto,
+  Deno:{serve:fn=>handler=fn,env:{get:k=>'mock-'+k}},
+  fetch:async(url,opts)=>{
+    calls.push(url);
+    if(url.endsWith('/fs_backup'))return reply({enabled,owner:'user',changed:'now'});
+    if(url.endsWith('/fs_backup_report')){
+      assert.equal(opts.headers.Authorization,'Bearer mock-SUPABASE_SERVICE_ROLE_KEY');
+      statuses.push(JSON.parse(opts.body).outcome);
+      return reply(true);
+    }
+    if(url.includes('oauth2.googleapis.com'))return reply({access_token:'mock'});
+    assert.equal(opts.headers.Authorization,'Bearer mock');
+    if(url.includes('upload/'))return reply({...folder,id:'copy',parents:['folder'],sha256Checksum:hash});
+    if(url.includes('files?fields=')){
+      const query=new URL(url).searchParams.get('q');
+      return reply({files:query.includes("name='user'")?[{...folder,parents:[query.split("'")[1]]}]:[]});
+    }
+    return reply({...folder,shared});
+  }};
+vm.runInNewContext(readFileSync('supabase/functions/central-backup/index.js','utf8'),ctx);
+const run=()=>handler(new Request('https://example.test/?kind=journal',{method:'POST',headers:{authorization:'Bearer mock-user'},body:sample}));
+assert.equal((await run()).status,403);
+assert.equal(calls.length,1);
+enabled=shared=true;
+assert.equal((await run()).status,503);
+assert(!calls.some(x=>x.includes('upload/')));
+shared=false;
+assert.equal((await run()).status,200);
+assert.equal(statuses.at(-1),'Verificado');
+assert.equal(calls.filter(x=>x.includes('upload/')).length,1);
+console.log('Consentimiento, privacidad, renovación simulada y verificación correctos');
