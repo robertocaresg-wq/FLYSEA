@@ -136,7 +136,7 @@
   }
   function login(message){
     lock();
-    document.body.innerHTML='<main id="fsLogin"><img width="72" src="./flysea-icon-v8-192.png" alt=""><h1>FLYSEA</h1><h2>Acceso privado</h2><form><label>Nombre<input name="nickname" autocomplete="name" maxlength="60" required pattern=".*\\S.*"></label><label>Correo electrónico<input type="email" name="mail" autocomplete="email" maxlength="254" required></label><button>Continuar</button></form><p role="status"></p><small>La primera solicitud requiere autorización. Una vez aprobada, vuelve aquí y abre el enlace de tu correo en este navegador. La sesión se conserva en este navegador. Registramos las solicitudes y la actividad de acceso.</small></main>';
+    document.body.innerHTML='<main id="fsLogin"><img width="72" src="./flysea-icon-v8-192.png" alt=""><h1>FLYSEA</h1><h2>Acceso privado</h2><form><label>Nombre<input name="nickname" autocomplete="name" maxlength="60" required pattern=".*\\S.*"></label><label>Correo electrónico<input type="email" name="mail" autocomplete="email" maxlength="254" required></label><button>Solicitar acceso</button></form><p role="status"></p><small>El administrador autoriza cada navegador. No se enviarán correos. Tu sesión quedará guardada aquí. Registramos las solicitudes y la actividad de acceso.</small></main>';
     const form=document.querySelector('#fsLogin form'),status=document.querySelector('#fsLogin p');
     if(panel){
       adminLogin();
@@ -202,110 +202,97 @@
     form.mail.oninput=showOption;
     showOption();
     status.textContent=message;
-    let poll,revision=0;
     const button=form.querySelector('button');
-    let countdown;
-    function coolingDown(){
-      clearTimeout(countdown);
-      const seconds=Math.ceil((Number(localStorage.getItem(waitKey)||0)-Date.now())/1000);
-      if(seconds>0&&seconds<=600){
-        button.disabled=true;
-        button.textContent='Volver a intentar en '+seconds+' s';
-        countdown=setTimeout(coolingDown,1000);
-        return true;
-      }
-      button.disabled=false;
-      if(button.textContent.startsWith('Volver a intentar'))button.textContent='Continuar';
-      return false;
+    const pendingKey='flysea-pending-device';
+    const device=/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android':ios?'iPad':'Computador';
+    let timer,busy=false;
+    const cancel=document.createElement('button');
+    cancel.type='button';
+    cancel.hidden=true;
+    cancel.textContent='Cancelar solicitud';
+    cancel.style.cssText='background:transparent;color:inherit;border:1px solid currentColor';
+    status.after(cancel);
+    cancel.onclick=async()=>{
+      const pending=localStorage.getItem(pendingKey);
+      if(!pending||busy||!confirm('¿Cancelar la solicitud de este navegador?'))return;
+      busy=true;button.disabled=true;
+      clearTimeout(timer);
+      try{
+        const {proof_key}=JSON.parse(pending);
+        const {error}=await client.rpc('fs_cancel_request',{proof_key}).abortSignal(AbortSignal.timeout(10000));
+        if(error)throw error;
+        restoreForm('Puedes corregir tus datos o volver a solicitar acceso.');
+      }catch{status.textContent='Revisa la conexión y vuelve a intentar la cancelación.'}
+      finally{busy=false;button.disabled=false}
+    };
+    function restoreForm(text){
+      clearTimeout(timer);
+      cancel.hidden=true;
+      localStorage.removeItem(pendingKey);
+      status.textContent=text;
+      button.textContent='Solicitar acceso';
+      form.nickname.readOnly=form.mail.readOnly=false;
     }
-    if(coolingDown()&&!message)status.textContent='Revisa el último correo. Abre el enlace en este mismo navegador.';
-    function stopWaiting(){
-      revision++;
-      clearTimeout(poll);
-      if(!button.disabled)button.textContent='Continuar';
-    }
-    form.addEventListener('input',stopWaiting);
-    function waitForApproval(ticket){
-      const generation=revision,until=Date.now()+14*60000;
-      status.textContent='Solicitud en revisión. Deja esta pantalla abierta para saber cuándo puedes entrar.';
-      button.textContent='Consultar de nuevo';
-      async function check(){
-        if(generation!==revision||!form.isConnected)return;
-        if(Date.now()>until){status.textContent='Pulsa Consultar de nuevo para actualizar el estado.';return}
-        if(!document.hidden){
-          try{
-            const result=await client.rpc('fs_login_ready',{code:ticket}).abortSignal(AbortSignal.timeout(8000));
-            if(generation!==revision)return;
-            if(result.data===true){
-              button.textContent='Recibir enlace de acceso';
-              status.textContent='¡Acceso aprobado! Pulsa Recibir enlace de acceso y revisa tu correo.';
-              button.focus();
-              return;
-            }
-            if(result.error)throw result.error;
-            status.textContent='Solicitud en revisión. Te avisaremos aquí al aprobarse.';
-          }catch{if(generation===revision)status.textContent='Reconectando para consultar la aprobación…'}
-        }
-        poll=setTimeout(check,6000);
-      }
-      poll=setTimeout(check,5000);
-    }
-    form.onsubmit=async e=>{
-      e.preventDefault();
-      if(button.disabled||coolingDown())return;
-      stopWaiting();
-      const generation=revision;
+    async function requestDevice(create=false){
+      if(busy||!form.isConnected)return;
+      clearTimeout(timer);
+      busy=true;
       button.disabled=true;
-      status.textContent='Consultando…';
+      let pending=localStorage.getItem(pendingKey);
       try{
         if(await resume())return;
-        showOption();
-        const mail=form.mail.value.trim().toLowerCase();
-        const {data,error}=await client.rpc('fs_begin_login',{mail,nickname:form.nickname.value.trim()}).abortSignal(AbortSignal.timeout(10000));
-        if(generation!==revision)return;
-        if(error)throw error;
-        if(!data?.approved){
-          if(!data?.ticket)throw Error();
-          waitForApproval(data.ticket);
+        if(create&&!pending){
+          const mail=form.mail.value.trim().toLowerCase();
+          if(mail===ownerMail)return location.assign('./admin.html');
+          if(!form.nickname.value.trim()){status.textContent='Escribe tu nombre.';return}
+          const bytes=crypto.getRandomValues(new Uint8Array(32));
+          const proof_key=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+          pending=JSON.stringify({mail,nick:form.nickname.value.trim(),proof_key});
+          localStorage.setItem(pendingKey,pending);
+        }
+        if(!pending)return;
+        cancel.hidden=false;
+        const saved=JSON.parse(pending);
+        form.mail.value=saved.mail;form.nickname.value=saved.nick;
+        form.nickname.readOnly=form.mail.readOnly=true;
+        const args={proof_key:saved.proof_key};
+        if(create)Object.assign(args,{mail:saved.mail,nick:saved.nick,device});
+        const {data,error}=await client.rpc('fs_device_request',args).abortSignal(AbortSignal.timeout(12000));
+        if(error||!data)throw Error();
+        if(data.state==='Aprobado'){
+          status.textContent='Dispositivo aprobado. Iniciando sesión…';
+          const result=await client.functions.invoke('device-access',{body:{proof_key:saved.proof_key}});
+          if(result.error||!result.data?.access_token)throw Error();
+          const auth=await client.auth.setSession(result.data);
+          if(auth.error||!auth.data.session)throw Error();
+          localStorage.removeItem(pendingKey);
+          return location.replace('./');
+        }
+        if(data.state==='Pendiente'||data.state==='En proceso'){
+          button.textContent='Consultar estado';
+          status.textContent=data.state==='Pendiente'
+            ?'Solicitud en revisión · '+data.ref+' · Confirma esta referencia con el administrador. La aplicación se abrirá al aprobarse. Puedes volver aquí desde este navegador.'
+            :'Comprobando la sesión…';
+          timer=setTimeout(()=>{if(!document.hidden)requestDevice()},6000);
           return;
         }
-        if(await resume()||generation!==revision)return;
-        status.textContent="Enviando el enlace a tu correo…";
-        if(coolingDown())return;
-        button.disabled=true;
-        const previous=localStorage.getItem(verifierKey);
-        localStorage.setItem(waitKey,String(Date.now()+61000));
-        const result=await client.auth.signInWithOtp({email:mail,options:{
-          emailRedirectTo:location.origin+'/',shouldCreateUser:mail!=='roberto.caresg@gmail.com'
-        }});
-        if(result.error){
-          // A rejected resend must not invalidate the previous link in this browser.
-          if(previous&&!localStorage.getItem('flysea-auth'))localStorage.setItem(verifierKey,previous);
-          if(result.error.status===429){
-            const delay=result.error.message?.match(/after (\d+) seconds?/i);
-            const quota=!delay && (result.error.code==='over_email_send_rate_limit'||/email rate limit/i.test(result.error.message));
-            const seconds=delay?Math.min(600,Number(delay[1])+1):61;
-            localStorage.setItem(waitKey,String(Date.now()+seconds*1000));
-            status.textContent=quota?'El servicio alcanzó el límite de correos. El contador solo indica cuándo puedes volver a intentar. Si recibiste un enlace, usa el más reciente.':'Aún es pronto para reenviar. Si recibiste un correo, abre el enlace más reciente aquí.';
-            return;
-          }
-        }
-        if(!result.error&&mail==='roberto.caresg@gmail.com'&&!document.querySelector('#adminOTP')){
-          const fallback=document.createElement('details');
-          fallback.id='adminOTP';
-          fallback.innerHTML='<summary>¿Recibiste un código de administrador?</summary><input aria-label="Código de administrador" autocomplete="one-time-code" inputmode="numeric"><button>Verificar</button>';
-          status.after(fallback);
-          fallback.querySelector('button').onclick=async()=>{
-            const token=fallback.querySelector('input').value.trim();
-            const verified=await client.auth.verifyOtp({email:mail,token,type:'email'});
-            if(verified.error)status.textContent='Código no válido o vencido.';
-            else location.replace('./perfil.html');
-          };
-        }
-        status.textContent=result.error?(result.error.status>=500?'El servicio de correo no pudo enviar el enlace. Inténtalo más tarde.':'No se pudo enviar el enlace. Comprueba el correo o inténtalo más tarde.'):'Revisa tu correo y abre el enlace más reciente aquí. Si el correo usa otro navegador, mantén pulsado el enlace, cópialo y pégalo en la barra de direcciones de esta pestaña. No lo compartas.';
-      }catch{status.textContent='No se pudo consultar el acceso. Revisa tu conexión.'}
-      finally{coolingDown()}
-    };
+        if(data.state==='Conectado'&&await resume())return;
+        restoreForm(({Rechazado:'Solicitud rechazada. Consulta al administrador.',Revocado:'Acceso revocado. Consulta al administrador.',Espera:'Demasiadas solicitudes. Espera diez minutos.'})[data.state]||'La solicitud caducó. Puedes pedir acceso de nuevo.');
+      }catch{
+        status.textContent='No se pudo comprobar la solicitud. Revisa la conexión y pulsa Consultar estado.';
+        button.textContent='Consultar estado';
+      }finally{
+        busy=false;
+        button.disabled=false;
+      }
+    }
+    form.onsubmit=e=>{e.preventDefault();requestDevice(!localStorage.getItem(pendingKey))};
+    function recheck(){
+      if(!document.hidden&&localStorage.getItem(pendingKey))requestDevice();
+    }
+    document.addEventListener('visibilitychange',recheck);
+    addEventListener('online',recheck);
+    recheck();
   }
   let checking=false,started=false,failed=false;
   async function verify(){
@@ -317,9 +304,10 @@
       if(!session&&started)return location.replace('./');
       if(!session){
         if(callback&&!started&&await finishLogin())return;
-        return login(callback||linkError?'No se pudo verificar este enlace. Si ya lo abriste, pide uno nuevo solo una vez. Copia el enlace del nuevo correo sin abrirlo y pégalo en la barra de direcciones del navegador donde lo pediste.':'');
+        return login(callback||linkError?'Este enlace ya no sirve. Solicita acceso desde este navegador.':'');
       }
       localStorage.removeItem(waitKey);
+      localStorage.removeItem("flysea-pending-device");
       if(session.user.id!==uid)return location.reload();
       const checkAccess=()=>client.rpc('fs_access',{panel}).abortSignal(AbortSignal.timeout(16000));
       let result=await checkAccess();

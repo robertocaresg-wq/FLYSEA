@@ -9,31 +9,22 @@ with sync_playwright() as pw:
   errors=[]
   p.on('pageerror',lambda e:errors.append(str(e)))
   def auth(route):
-   if '/rpc/fs_begin_login' in route.request.url:
-    return route.fulfill(json={'approved':True})
+   if '/rpc/fs_device_request' in route.request.url:
+    return route.fulfill(json={'state':'Pendiente','ref':'qa123456'})
    if '/auth/v1/otp' in route.request.url:
     sent.append(True)
-    if len(sent)==1:return route.fulfill(json={})
-    return route.fulfill(status=429,json={'code':'over_email_send_rate_limit','message':'email rate limit exceeded'})
+    return route.abort()
    route.abort()
   p.route('https://*.supabase.co/**',auth)
   p.goto(os.getenv('SITE',base))
   p.fill('[name=nickname]','QA')
   p.fill('[name=mail]','qa@example.invalid')
   p.click('#fsLogin form button')
-  p.get_by_text('Revisa tu correo y abre',exact=False).wait_for()
+  p.get_by_text('Solicitud en revisión',exact=False).wait_for()
   assert not p.context.service_workers
-  assert p.locator('#fsLogin form button').is_disabled()
-  saved=p.evaluate("localStorage.getItem('flysea-auth-code-verifier')")
-  assert saved
   p.reload()
-  p.wait_for_selector('#fsLogin form button:disabled')
-  p.evaluate("localStorage.removeItem('flysea-link-wait-v2')")
-  p.fill('[name=nickname]','QA')
-  p.fill('[name=mail]','qa@example.invalid')
+  p.get_by_text('Consultar estado',exact=True).wait_for()
   p.click('#fsLogin form button')
-  p.get_by_text('El servicio alcanzó',exact=False).wait_for()
-  assert p.evaluate("localStorage.getItem('flysea-auth-code-verifier')")==saved
-  assert len(sent)==2 and not errors,errors
-  print(device,'OK',flush=True)
+  assert not sent and not errors,errors
+  print(device,'No email OK',flush=True)
   b.close()

@@ -14,3 +14,5 @@ html.locked[data-login-theme] body,html[data-login-theme] #fsLogin{background:va
 html[data-login-theme] #fsLogin :is(h2,small,label){color:var(--login-fg)!important}
 html[data-login-theme] #fsLogin :is(h1,p,a){color:var(--login-tint)!important}
 html[data-login-theme] #fsLogin :is(input,select){display:block;box-sizing:border-box;width:100%;font:inherit;margin:6px 0 16px;padding:12px;border:1px solid var(--login-line);border-radius:12px;color:var(--login-fg);background:var(--login-field)}
+
+#fsLogin button[hidden]{display:none!important}

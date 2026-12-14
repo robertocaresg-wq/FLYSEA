@@ -65,6 +65,7 @@ async function loadDirectory(index) {
     totals.textContent="Activos · "+count("Activo")+"   |   Inactivos · "+count("Inactivo")+"   |   Pendientes · "+count("Pendiente");
     filter.style.cssText="font:inherit;width:100%;padding:12px;border-radius:12px;margin-bottom:12px";
     dashboard.prepend(title,totals,filter);
+    renderDevices(id).catch(()=>{if(id===request)summary.textContent='No se pudieron consultar los dispositivos.'});
     page = index;
     for (const u of data.users.filter(u=>matches(u,selected))) {
       const card = document.createElement("article");
@@ -88,6 +89,7 @@ async function loadDirectory(index) {
       list.append(card);
       if (u.owner !== Account.uid) {
         for (const [label, desired] of [[u.state==="Pendiente"?"Autorizar":"Reactivar","Autorizado"],["Rechazar","Rechazado"],["Desactivar","Desactivado"],["Bloquear","Bloqueado"]]) {
+          if (u.state==="Pendiente"&&desired==="Autorizado")continue;
           if (desired===u.state || (desired==="Rechazado" && u.state!=="Pendiente")) continue;
           const button = document.createElement("button");
           button.textContent = label;
@@ -112,7 +114,7 @@ async function loadDirectory(index) {
     nav.hidden = false;
     prev.hidden=next.hidden=true;
 
-    timer = setTimeout(() => loadDirectory(page), 60000);
+    timer = setTimeout(() => loadDirectory(page), 30000);
   } catch {
     if (id === request) {
       clearPanel();
@@ -200,4 +202,50 @@ function renderDashboard(data){
   }
 
   queueMicrotask(filter);
+}
+
+async function renderDevices(id){
+  const {data,error}=await Account.client.rpc('fs_devices');
+  if(id!==request)return;
+  const box=document.createElement('section');
+  dashboard.prepend(box);
+  const title=document.createElement('h2');
+  box.append(title);
+  if(error||!Array.isArray(data)){
+    title.textContent='No se pudieron consultar los dispositivos. Pulsa Actualizar.';
+    return;
+  }
+  title.textContent='Dispositivos pendientes · '+data.filter(d=>d.state==='Pendiente').length;
+  const active=document.createElement('details');
+  active.innerHTML='<summary>Dispositivos autorizados</summary>';
+  box.append(active);
+  for(const d of data){
+    const pending=d.state==='Pendiente';
+    const card=document.createElement('article');
+    const name=document.createElement('strong'),info=document.createElement('p');
+    name.textContent=d.name+' · '+d.device+' · '+d.id.slice(0,8);
+    info.textContent=d.email+' · '+date(d.created)+' · '+d.state;
+    card.append(name,info);
+    if(pending){
+      const warning=document.createElement('p');
+      warning.textContent='Correo declarado sin verificar. Comprueba la referencia con la persona por un medio de confianza antes de autorizar.';
+      card.append(warning);
+    }
+    for(const [label,decision] of pending?[['Autorizar dispositivo','Aprobado'],['Rechazar dispositivo','Rechazado']]:[['Revocar dispositivo','Revocado']]){
+      const button=document.createElement('button');
+      button.textContent=label;
+      button.onclick=async()=>{
+        const question=decision==='Aprobado'
+          ?'¿Confirmaste con la persona la referencia '+d.id.slice(0,8)+'? Este navegador tendrá acceso a los datos de '+d.email+'.'
+          :label+' · '+d.email+' · '+d.id.slice(0,8)+'?';
+        if(!confirm(question))return;
+        button.disabled=true;
+        const result=await Account.client.rpc('fs_devices',{request_id:d.id,decision});
+        if(result.error){button.disabled=false;alert('No se pudo aplicar el cambio. Actualiza el panel.');return}
+        loadDirectory(0);
+      };
+      card.append(button);
+    }
+    if(pending)box.insertBefore(card,active);else active.append(card);
+  }
 }

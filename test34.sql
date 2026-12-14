@@ -17,6 +17,8 @@ select id into strict person from flysea_private.members where owner is null and
 perform set_config('request.jwt.claims',json_build_object('sub',adm,'session_id',aid)::text,true);
 assert public.fs_access(panel=>true) is not null;
 assert public.fs_manage(person,'Autorizado') is not null;
+update flysea_private.members set owner=test_user where id=person;
+insert into flysea_private.device_requests(member,proof,label,nickname,state,session_id) values(person,sha256(uuid_send(gen_random_uuid())),'Prueba','QA','Conectado',sid);
 perform set_config('request.jwt.claims',json_build_object('sub',test_user,'session_id',sid)::text,true);
 assert public.fs_access() is not null; assert flysea_private.allowed();
 assert public.fs_access(panel=>true) is null;

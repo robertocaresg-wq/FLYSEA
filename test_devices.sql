@@ -1,0 +1,38 @@
+begin;
+do $$
+declare a uuid; aid uuid:=gen_random_uuid(); uid uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid();
+key1 text:=encode(sha256(uuid_send(gen_random_uuid())),'hex'); key2 text:=encode(sha256(uuid_send(gen_random_uuid())),'hex');
+mid uuid; rid uuid;
+begin
+select owner into strict a from flysea_private.administrators;
+insert into auth.sessions(id,user_id) values(aid,a);
+assert not has_function_privilege('anon','public.fs_redeem_device(text,uuid,uuid)','execute');
+assert not has_function_privilege('authenticated','public.fs_redeem_device(text,uuid,uuid)','execute');
+assert public.fs_device_request(key1,'qa-device@example.invalid','QA','iPhone')->>'state'='Pendiente';
+assert public.fs_redeem_device(key1) is null;
+select id into strict mid from flysea_private.members where email='qa-device@example.invalid';
+select id into strict rid from flysea_private.device_requests where member=mid;
+perform set_config('request.jwt.claims',json_build_object('sub',a,'session_id',aid)::text,true);
+assert public.fs_access(panel=>true) is not null;
+perform public.fs_devices(rid,'Aprobado');
+assert public.fs_device_request(key2,'qa-device@example.invalid','QA','Android')->>'state'='Pendiente';
+assert public.fs_redeem_device(key2) is null;
+assert public.fs_redeem_device(key1)->>'email'='qa-device@example.invalid';
+assert public.fs_redeem_device(key1) is null;
+insert into auth.users(id,email,email_confirmed_at) values(uid,'qa-device@example.invalid',now());
+insert into auth.sessions(id,user_id) values(sid,uid);
+assert public.fs_redeem_device(key1,a,aid) is null;
+assert public.fs_redeem_device(key1,uid,sid) is not null;
+perform set_config('request.jwt.claims',json_build_object('sub',uid,'session_id',sid)::text,true);
+assert flysea_private.allowed();
+assert public.fs_access() is not null;
+assert public.fs_redeem_device(key1) is null;
+assert public.fs_access(panel=>true) is null;
+perform set_config('request.jwt.claims',json_build_object('sub',a,'session_id',aid)::text,true);
+perform public.fs_devices(rid,'Revocado');
+assert not exists(select from auth.sessions where id=sid);
+perform public.fs_manage(mid,'Bloqueado');
+assert public.fs_device_request(key2)->>'state'='Revocado';
+end $$;
+select 'ok' result;
+rollback;

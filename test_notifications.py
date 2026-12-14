@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     auth:{getSession:async()=>({data:{session:localStorage.test?{user:{id:'test'}}:null}})},
     rpc(name,args={}){
       if(name==='fs_notices'&&args.enabled!=null)window.enabled=args.enabled;
-      const data=({fs_begin_login:{ticket:'demo'},fs_login_ready:true,
+      const data=({fs_device_request:{state:'Pendiente',ref:'12345678'},
         fs_access:{admin:localStorage.test==='admin'},
         fs_notices:{pending:1,key:'A'.repeat(87),subscribed:!!window.enabled}})[name];
       return {abortSignal:async()=>({data})};
@@ -27,7 +27,7 @@ with sync_playwright() as pw:
   p.fill('[name=nickname]','Prueba')
   p.fill('[name=mail]','test@example.invalid')
   p.click('form button')
-  p.get_by_text('Recibir enlace de acceso',exact=True).wait_for()
+  p.get_by_text('Consultar estado',exact=True).wait_for()
   p.evaluate("localStorage.test='user'")
   p.goto(base+'perfil.html')
   p.wait_for_selector('#documentMode')
