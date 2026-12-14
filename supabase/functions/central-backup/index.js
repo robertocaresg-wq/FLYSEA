@@ -21,6 +21,44 @@ Deno.serve(async req=>{
     const key=env(server?'SUPABASE_SERVICE_ROLE_KEY':'SUPABASE_ANON_KEY')
     return json(env('SUPABASE_URL')+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:key,Authorization:server?'Bearer '+key:auth,'Content-Type':'application/json'},body:JSON.stringify(args)})
   }
+  const kind=new URL(req.url).searchParams.get('kind')
+  const client_id='461229513431-tg6fadr6v29ub0g68oa37m1j08of6951.apps.googleusercontent.com'
+  const client_secret=env('GOOGLE_CLIENT_SECRET')
+  const exchange=params=>json('https://oauth2.googleapis.com/token',{
+    method:'POST',body:new URLSearchParams({client_id,client_secret,...params})
+  })
+  const savedToken=async()=>await rpc('fs_drive_token',{},true)||env('GOOGLE_REFRESH_TOKEN')
+  if(['connect','configuration','verify'].includes(kind)){
+    try{check(await rpc('fs_backup_admin'))}catch{return reply(403,'Solo Administración')}
+    try{
+      if(!client_secret)return reply(200,'Falta configurar GOOGLE_CLIENT_SECRET en Supabase')
+      if(kind==='configuration')return reply(200,await savedToken()?'Configurado':'Sin vincular')
+      let refresh_token
+      if(kind==='connect'){
+        check(req.headers.get('origin')===headers['Access-Control-Allow-Origin'])
+        const {code}=await req.json()
+        check(typeof code==='string'&&code.length>10&&code.length<4096)
+        const grant=await exchange({code,grant_type:'authorization_code',redirect_uri:headers['Access-Control-Allow-Origin']})
+        refresh_token=grant.refresh_token
+      }else refresh_token=await savedToken()
+      if(!refresh_token)return reply(200,'Google no concedió acceso sin conexión. Vuelve a autorizar.')
+      const token=await exchange({refresh_token,grant_type:'refresh_token'})
+      check(token.access_token)
+      for(const root of Object.values(roots)){
+        const file=await json('https://www.googleapis.com/drive/v3/files/'+root+
+          '?fields=id,mimeType,ownedByMe,trashed,shared,capabilities(canAddChildren)',
+          {headers:{Authorization:'Bearer '+token.access_token}}).catch(()=>null)
+        if(!file?.ownedByMe||file.shared!==false||file.trashed!==false||
+          file.mimeType!==folder||!file.capabilities?.canAddChildren)
+          return reply(200,'No se pudo confirmar acceso privado a ambas carpetas. Revisa la cuenta y el permiso de Drive.')
+      }
+      if(kind==='connect'){
+        check(await rpc('fs_backup_admin'))
+        check(await rpc('fs_drive_token',{replacement:refresh_token},true)==='ok')
+      }
+      return reply(200,'Autorización renovada y acceso a ambas carpetas comprobado')
+    }catch{return reply(200,'No se pudo renovar el acceso. Revisa la configuración de Google.')}
+  }
   let state
   try{state=await rpc('fs_backup')}catch{}
   if(!state?.enabled||!state.owner)return reply(403,'Sin autorización')
@@ -28,12 +66,11 @@ Deno.serve(async req=>{
   const report=async outcome=>check(await rpc('fs_backup_report',{person:uid,consent_at:state.changed,outcome},true))
   let problem='Autorización de Google pendiente'
   try{
-    const kind=new URL(req.url).searchParams.get('kind')
     if(kind==='missing'){problem='Archivos locales incompletos';throw Error()}
     check(['journal','media','license','start'].includes(kind))
-    const client_id=env('GOOGLE_CLIENT_ID'),client_secret=env('GOOGLE_CLIENT_SECRET'),refresh_token=env('GOOGLE_REFRESH_TOKEN')
+    const refresh_token=await savedToken()
     check(client_id&&client_secret&&refresh_token)
-    const token=await json('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({client_id,client_secret,refresh_token,grant_type:'refresh_token'})})
+    const token=await exchange({refresh_token,grant_type:'refresh_token'})
     check(token.access_token)
     const drive=(path,init={})=>json('https://www.googleapis.com/'+path,{...init,headers:{Authorization:'Bearer '+token.access_token,...init.headers}})
     const fields='id,name,mimeType,shared,ownedByMe,trashed,parents,sha256Checksum'

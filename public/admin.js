@@ -50,6 +50,7 @@ async function loadDirectory(index) {
       log.append(row);
     }
     dashboard.prepend(log);
+    dashboard.prepend(drivePanel);
     const filter=document.createElement("select");
     filter.setAttribute("aria-label","Estado");
     const matches=(u,state)=>state==="Registrados"||state===u.state||
@@ -251,3 +252,63 @@ async function renderDevices(id){
     if(pending)box.insertBefore(card,active);else active.append(card);
   }
 }
+
+// El código de un solo uso pasa directamente al servidor. El panel se
+// vuelve a montar al regresar de la ventana de Google en Safari.
+const drivePanel=document.createElement('details');
+const driveTitle=document.createElement('summary');
+const driveMessage=document.createElement('p');
+const driveConnect=document.createElement('button');
+const driveCheck=document.createElement('button');
+driveTitle.textContent='Google Drive · Respaldo central';
+driveMessage.setAttribute('role','status');
+driveConnect.textContent='Autorizar Drive de Roberto';
+driveCheck.textContent='Comprobar conexión';
+drivePanel.append(driveTitle,driveMessage,driveCheck,driveConnect);
+let codeClient,driveBusy=false,loadingGoogle=false;
+async function driveAction(kind,body={}){
+  driveBusy=true;
+  driveConnect.disabled=driveCheck.disabled=true;
+  driveMessage.textContent='Comprobando conexión…';
+  try{
+    Account.guard();
+    const {data,error}=await Account.client.functions.invoke('central-backup?kind='+kind,{body});
+    Account.guard();
+    if(error||!data?.message)throw Error();
+    driveMessage.textContent=data.message;
+    const missing=data.message.includes('GOOGLE_CLIENT_SECRET');
+    driveConnect.hidden=missing;
+    if(!missing&&!codeClient&&!loadingGoogle){
+      loadingGoogle=true;
+      const script=document.createElement('script');
+      script.src='https://accounts.google.com/gsi/client';
+      script.onerror=()=>{
+        loadingGoogle=false;
+        driveMessage.textContent='Google no disponible. Pulsa Comprobar conexión para reintentar.';
+      };
+      script.onload=()=>{
+        loadingGoogle=false;
+        codeClient=google.accounts.oauth2.initCodeClient({
+          client_id:flyConfig.googleClientId,
+          scope:'https://www.googleapis.com/auth/drive.file',
+          include_granted_scopes:false,
+          ux_mode:'popup',select_account:true,
+          callback:result=>{
+            if(result.code)driveAction('connect',{code:result.code});
+            else driveMessage.textContent='Google no concedió acceso.';
+          },
+          error_callback:()=>{driveMessage.textContent='Google no terminó la autorización. Comprueba si Safari bloqueó la ventana.';}
+        });
+        driveConnect.disabled=driveBusy;
+      };
+      document.head.append(script);
+    }
+  }catch{driveMessage.textContent='No se pudo consultar el servidor de respaldo.';}
+  finally{driveBusy=false;driveCheck.disabled=false;driveConnect.disabled=!codeClient;}
+}
+driveConnect.disabled=true;
+driveConnect.onclick=()=>{Account.guard();codeClient.requestCode();};
+driveCheck.onclick=()=>driveAction('verify');
+drivePanel.ontoggle=()=>{
+  if(drivePanel.open&&!driveBusy&&!driveMessage.textContent)driveAction('configuration');
+};

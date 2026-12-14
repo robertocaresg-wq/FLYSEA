@@ -12,6 +12,7 @@ const ctx={Response,URL,URLSearchParams,AbortSignal,Blob,crypto:webcrypto,
   Deno:{serve:fn=>handler=fn,env:{get:k=>'mock-'+k}},
   fetch:async(url,opts)=>{
     calls.push(url);
+    if(url.endsWith('/fs_drive_token'))return reply(null);
     if(url.endsWith('/fs_backup'))return reply({enabled,owner:'user',changed:'now'});
     if(url.endsWith('/fs_backup_report')){
       assert.equal(opts.headers.Authorization,'Bearer mock-SUPABASE_SERVICE_ROLE_KEY');
@@ -39,3 +40,34 @@ assert.equal((await run()).status,200);
 assert.equal(statuses.at(-1),'Verificado');
 assert.equal(calls.filter(x=>x.includes('upload/')).length,1);
 console.log('Consentimiento, privacidad, renovación simulada y verificación correctos');
+
+let admin=false,stored=false;
+const original=ctx.fetch;
+ctx.fetch=async(url,opts)=>{
+  if(url.endsWith('/fs_backup_admin'))return admin?reply({}):Response.json({}, {status:403});
+  if(url.endsWith('/fs_drive_token')){
+    assert.equal(opts.headers.Authorization,'Bearer mock-SUPABASE_SERVICE_ROLE_KEY');
+    assert.equal(JSON.parse(opts.body).replacement,'test-refresh-only');
+    stored=true;
+    return reply('ok');
+  }
+  if(url.includes('oauth2.googleapis.com')){
+    if(opts.body.get('grant_type')==='authorization_code')return reply({refresh_token:'test-refresh-only'});
+    assert.equal(opts.body.get('refresh_token'),'test-refresh-only');
+    return reply({access_token:'mock'});
+  }
+  if(url.includes('drive/v3/files/'))return reply({...folder,shared,capabilities:{canAddChildren:true}});
+  return original(url,opts);
+};
+const connect=()=>handler(new Request('https://example.test/?kind=connect',{method:'POST',
+  headers:{authorization:'Bearer mock-user',origin:'https://flysea.onrender.com'},
+  body:JSON.stringify({code:'testing-authorization'})}));
+assert.equal((await connect()).status,403);
+admin=shared=true;
+await connect();
+assert(!stored);
+shared=false;
+const response=await (await connect()).json();
+assert(stored);
+assert(!response.message.includes('test-refresh-only'));
+console.log('Acceso de administrador y validación previa al almacenamiento correctos');
