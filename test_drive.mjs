@@ -123,3 +123,26 @@ assert(!rejection.message.includes('private'));
 ctx.fetch=async(url,opts)=>url.includes('drive/v3/files/')?Response.json({},{status:404}):workingRpc(url,opts);
 assert.match((await (await connect()).json()).message,/Bitácora.*404/);
 console.log('Versión sincronizada y errores de Drive identificados sin revelar datos');
+ctx.fetch=workingRpc;
+ctx.Deno.env.get=k=>k.startsWith("FLYSEA_DRIVE_")?undefined:"mock-"+k;
+await uploadConfig(web);
+const mediaRoot='1CSV-JRSoQwucuaHdP02d6BXvs5VgwQ6o';
+let parentId='1hZyqGTecMsiD2Taz7pswNvZniy7Uyc1W',created=0;
+ctx.fetch=async(url,opts)=>{
+  if(url.includes('/files/'+mediaRoot))return Response.json({},{status:404});
+  if(url.includes('/files?fields=')&&opts.method==='POST'){
+    created++;
+    assert.deepEqual(JSON.parse(opts.body).parents,[parentId]);
+    return reply({...folder,id:'staged',parents:[parentId],capabilities:{canAddChildren:true}});
+  }
+  if(url.includes('/files/staged'))return reply({...folder,id:'staged',parents:[parentId],capabilities:{canAddChildren:true}});
+  return workingRpc(url,opts);
+};
+const verify=async()=> (await handler(new Request('https://example.test/?kind=verify',{method:'POST',headers:{authorization:'Bearer mock-user'}}))).json();
+assert.match((await (await connect()).json()).message,/Falta ubicar/);
+assert.equal(JSON.parse(vault).mediaId,'staged');
+assert.match((await verify()).message,/Falta ubicar/);
+parentId=mediaRoot;
+assert.match((await verify()).message,/ambas carpetas comprobado/);
+assert.equal(created,1);
+console.log('Subcarpeta privada pendiente y verificación de destino correctas');

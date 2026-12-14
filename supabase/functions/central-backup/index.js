@@ -35,7 +35,7 @@ Deno.serve(async req=>{
   const exchange=params=>json('https://oauth2.googleapis.com/token',{
     method:'POST',body:new URLSearchParams({client_id,client_secret,...params})
   })
-  let imported=false
+  let imported=false,mediaId=null
   async function savedToken(){
     const saved=await rpc('fs_drive_token',{},true)
     if(!saved?.startsWith('{'))return saved
@@ -43,6 +43,7 @@ Deno.serve(async req=>{
     client_id=config.client_id
     client_secret=config.client_secret
     imported=true
+    mediaId=config.mediaId||null
     return config.refresh_token
   }
   if(['connect','configuration','verify','import'].includes(kind)){
@@ -67,7 +68,7 @@ Deno.serve(async req=>{
         check(await rpc('fs_drive_token',{replacement:JSON.stringify({client_id,client_secret})},true)==='ok')
       }
       if(!client_id||!client_secret)return reply(200,'Falta configurar el respaldo. Selecciona el archivo JSON del cliente web FLYSEA RESPALDO.')
-      if(kind==='configuration'||kind==='import')return Response.json({clientId:client_id,message:current?'Configurado':'Falta aceptar la autorización de Google'},{headers})
+      if(kind==='configuration'||kind==='import')return Response.json({clientId:client_id,message:current?(mediaId?'Permiso guardado. Pulsa Comprobar conexión para verificar Capturas.':'Configurado'):'Falta aceptar la autorización de Google'},{headers})
       let refresh_token
       if(kind==='connect'){
         check(req.headers.get('origin')===headers['Access-Control-Allow-Origin'])
@@ -84,20 +85,42 @@ Deno.serve(async req=>{
       step='refresh'
       const token=await exchange({refresh_token,grant_type:'refresh_token'})
       check(token.access_token)
-      for(const root of Object.values(roots)){
-        step=root===roots.media?'Capturas':'Bitácora'
-        const file=await json('https://www.googleapis.com/drive/v3/files/'+root+
-          '?fields=id,mimeType,ownedByMe,trashed,shared,capabilities(canAddChildren)',
-          {headers:{Authorization:'Bearer '+token.access_token}})
-        if(!file?.ownedByMe||file.shared!==false||file.trashed!==false||
-          file.mimeType!==folder||!file.capabilities?.canAddChildren)
-          return reply(200,'No se confirmó la propiedad, privacidad o escritura de la carpeta '+step+'.')
-      }
-      if(kind==='connect'){
+      const fields='id,mimeType,ownedByMe,trashed,shared,parents,capabilities(canAddChildren)'
+      const authHeaders={Authorization:'Bearer '+token.access_token}
+      const getFolder=id=>json('https://www.googleapis.com/drive/v3/files/'+id+'?fields='+fields,{headers:authHeaders})
+      const privateFolder=f=>f?.ownedByMe&&f.shared===false&&f.trashed===false&&
+        f.mimeType===folder&&f.capabilities?.canAddChildren
+      async function save(){
         step='save'
         check(await rpc('fs_backup_admin'))
-        check(await rpc('fs_drive_token',{replacement:imported?JSON.stringify({client_id,client_secret,refresh_token}):refresh_token},true)==='ok')
+        const replacement=imported?JSON.stringify({client_id,client_secret,refresh_token,mediaId}):refresh_token
+        check(await rpc('fs_drive_token',{replacement},true)==='ok')
       }
+      step='Bitácora'
+      if(!privateFolder(await getFolder(roots.journal)))return reply(200,'Bitácora debe ser privada, propia y permitir escritura.')
+      step='Capturas'
+      let media,created=false
+      try{
+        media=await getFolder(mediaId||roots.media)
+      }catch(error){
+        if(error.status!==404||mediaId||!imported)throw error
+        // The app can only manage folders it owns or was granted access to.
+        // Stage an EMPTY folder and wait for placement by the Drive owner.
+        media=await json('https://www.googleapis.com/drive/v3/files?fields='+fields,{
+          method:'POST',headers:{...authHeaders,'Content-Type':'application/json'},
+          body:JSON.stringify({name:'FLYSEA · Respaldos de capturas',mimeType:folder,parents:[roots.journal]})
+        })
+        check(media.id&&media.parents?.includes(roots.journal))
+        mediaId=media.id
+        created=true
+      }
+      if(!privateFolder(media))return reply(200,'Capturas debe ser privada, propia y permitir escritura.')
+      if(mediaId&&!media.parents?.includes(roots.media)){
+        check(media.parents?.includes(roots.journal))
+        if(kind==='connect'||created)await save()
+        return reply(200,'Permiso guardado. Falta ubicar la subcarpeta privada en Capturas. No vuelvas a autorizar.')
+      }
+      if(kind==='connect')await save()
       return reply(200,'Autorización renovada y acceso a ambas carpetas comprobado')
     }catch(error){
       console.warn('drive-backup:',kind,step,error.status||0,error.reason||'')
@@ -128,7 +151,9 @@ Deno.serve(async req=>{
       return x
     }
     async function directory(root){
-      const base=validate(await drive('drive/v3/files/'+root+'?fields='+fields))
+      const nested=root===roots.media&&mediaId
+      if(nested)root=mediaId
+      const base=validate(await drive('drive/v3/files/'+root+'?fields='+fields),nested?roots.media:null)
       check(base.mimeType===folder)
       const q="'"+root+"' in parents and name='"+uid+"' and trashed=false"
       const found=await drive('drive/v3/files?fields=files('+fields+')&q='+encodeURIComponent(q))
