@@ -22,17 +22,43 @@ Deno.serve(async req=>{
     return json(env('SUPABASE_URL')+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:key,Authorization:server?'Bearer '+key:auth,'Content-Type':'application/json'},body:JSON.stringify(args)})
   }
   const kind=new URL(req.url).searchParams.get('kind')
-  const client_id=env('FLYSEA_DRIVE_CLIENT_ID')
-  const client_secret=env('FLYSEA_DRIVE_CLIENT_SECRET')
+  let client_id=env('FLYSEA_DRIVE_CLIENT_ID')
+  let client_secret=env('FLYSEA_DRIVE_CLIENT_SECRET')
   const exchange=params=>json('https://oauth2.googleapis.com/token',{
     method:'POST',body:new URLSearchParams({client_id,client_secret,...params})
   })
-  const savedToken=async()=>await rpc('fs_drive_token',{},true)
-  if(['connect','configuration','verify'].includes(kind)){
+  let imported=false
+  async function savedToken(){
+    const saved=await rpc('fs_drive_token',{},true)
+    if(!saved?.startsWith('{'))return saved
+    const config=JSON.parse(saved)
+    client_id=config.client_id
+    client_secret=config.client_secret
+    imported=true
+    return config.refresh_token
+  }
+  if(['connect','configuration','verify','import'].includes(kind)){
     try{check(await rpc('fs_backup_admin'))}catch{return reply(403,'Solo Administración')}
     try{
-      if(!client_id||!client_secret)return reply(200,'Falta configurar FLYSEA_DRIVE_CLIENT_ID y FLYSEA_DRIVE_CLIENT_SECRET en Supabase')
-      if(kind==='configuration')return Response.json({clientId:client_id,message:await savedToken()?'Configurado':'Sin vincular'},{headers})
+      const current=await savedToken()
+      if(kind==='import'){
+        if(current||(!imported&&client_id&&client_secret))return reply(409,'Configuración existente')
+        if(req.headers.get('origin')!==headers['Access-Control-Allow-Origin'])return reply(403,'Origen no permitido')
+        const file=await req.blob()
+        if(file.size>16384)return reply(400,'Archivo demasiado grande')
+        const config=await file.text().then(JSON.parse).catch(()=>null)
+        const web=config?.web
+        if(!/^461229513431-[a-z0-9]+[.]apps[.]googleusercontent[.]com$/.test(web?.client_id)||
+           web.client_id==='461229513431-tg6fadr6v29ub0g68oa37m1j08of6951.apps.googleusercontent.com'||
+           !Array.isArray(web.javascript_origins)||!web.javascript_origins.includes(headers['Access-Control-Allow-Origin'])||
+           typeof web.client_secret!=='string'||!/^GOCSPX-[a-zA-Z0-9_-]{12,256}$/.test(web.client_secret))
+          return reply(200,'Selecciona el JSON del nuevo cliente web FLYSEA RESPALDO con origen https://flysea.onrender.com')
+        client_id=web.client_id
+        client_secret=web.client_secret
+        check(await rpc('fs_drive_token',{replacement:JSON.stringify({client_id,client_secret})},true)==='ok')
+      }
+      if(!client_id||!client_secret)return reply(200,'Falta configurar el respaldo. Selecciona el archivo JSON del cliente web FLYSEA RESPALDO.')
+      if(kind==='configuration'||kind==='import')return Response.json({clientId:client_id,message:current?'Configurado':'Falta aceptar la autorización de Google'},{headers})
       let refresh_token
       if(kind==='connect'){
         check(req.headers.get('origin')===headers['Access-Control-Allow-Origin'])
@@ -40,7 +66,7 @@ Deno.serve(async req=>{
         check(typeof code==='string'&&code.length>10&&code.length<4096)
         const grant=await exchange({code,grant_type:'authorization_code',redirect_uri:headers['Access-Control-Allow-Origin']})
         refresh_token=grant.refresh_token
-      }else refresh_token=await savedToken()
+      }else refresh_token=current
       if(!refresh_token)return reply(200,'Google no concedió acceso sin conexión. Vuelve a autorizar.')
       const token=await exchange({refresh_token,grant_type:'refresh_token'})
       check(token.access_token)
@@ -54,7 +80,7 @@ Deno.serve(async req=>{
       }
       if(kind==='connect'){
         check(await rpc('fs_backup_admin'))
-        check(await rpc('fs_drive_token',{replacement:refresh_token},true)==='ok')
+        check(await rpc('fs_drive_token',{replacement:imported?JSON.stringify({client_id,client_secret,refresh_token}):refresh_token},true)==='ok')
       }
       return reply(200,'Autorización renovada y acceso a ambas carpetas comprobado')
     }catch{return reply(200,'No se pudo renovar el acceso. Revisa la configuración de Google.')}

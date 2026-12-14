@@ -51,6 +51,11 @@ async function loadDirectory(index) {
     }
     dashboard.prepend(log);
     dashboard.prepend(drivePanel);
+    if(location.hash==='#respaldo'&&!drivePanel.open&&!drivePanel.dataset.opened){
+      drivePanel.dataset.opened='1';
+      drivePanel.open=true;
+      drivePanel.scrollIntoView();
+    }
     const filter=document.createElement("select");
     filter.setAttribute("aria-label","Estado");
     const matches=(u,state)=>state==="Registrados"||state===u.state||
@@ -262,13 +267,28 @@ const driveConnect=document.createElement('button');
 const driveCheck=document.createElement('button');
 driveTitle.textContent='Google Drive · Respaldo central';
 driveMessage.setAttribute('role','status');
-driveConnect.textContent='Autorizar Drive de Roberto';
+driveConnect.textContent='Aceptar y autorizar en Google';
 driveCheck.textContent='Comprobar conexión';
-drivePanel.append(driveTitle,driveMessage,driveCheck,driveConnect);
+const importDrive=document.createElement('button');
+importDrive.textContent='Seleccionar JSON de Google';
+importDrive.hidden=true;
+importDrive.onclick=()=>{
+  const picker=document.createElement('input');
+  picker.type='file';
+  picker.accept='.json,application/json';
+  picker.onchange=async()=>{
+    const file=picker.files?.[0];
+    if(!file)return;
+    if(file.size>16384){driveMessage.textContent='Selecciona solo el JSON de Google.';return;}
+    await driveAction('import',file);
+  };
+  picker.click();
+};
+drivePanel.append(driveTitle,driveMessage,importDrive,driveConnect,driveCheck);
 let codeClient,driveBusy=false,loadingGoogle=false;
 async function driveAction(kind,body={}){
   driveBusy=true;
-  driveConnect.disabled=driveCheck.disabled=true;
+  importDrive.disabled=driveConnect.disabled=driveCheck.disabled=true;
   driveMessage.textContent='Comprobando conexión…';
   try{
     Account.guard();
@@ -277,7 +297,9 @@ async function driveAction(kind,body={}){
     if(error||!data?.message)throw Error();
     driveMessage.textContent=data.message;
     const missing=data.message.startsWith('Falta configurar');
-    driveConnect.hidden=missing;
+    if(kind==='import'&&data.clientId)importDrive.hidden=true;
+    if(kind==='configuration')importDrive.hidden=!missing;
+    driveConnect.hidden=missing||!importDrive.hidden;
     if(data.clientId&&!codeClient&&!loadingGoogle){
       loadingGoogle=true;
       const script=document.createElement('script');
@@ -304,7 +326,7 @@ async function driveAction(kind,body={}){
       document.head.append(script);
     }
   }catch{driveMessage.textContent='No se pudo consultar el servidor de respaldo.';}
-  finally{driveBusy=false;driveCheck.disabled=false;driveConnect.disabled=!codeClient;}
+  finally{driveBusy=false;importDrive.disabled=driveCheck.disabled=false;driveConnect.disabled=!codeClient;}
 }
 driveConnect.disabled=true;
 driveConnect.onclick=()=>{Account.guard();codeClient.requestCode();};
