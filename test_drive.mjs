@@ -148,3 +148,34 @@ assert.equal(created,1);
 console.log('Subcarpeta privada pendiente y verificación de destino correctas');
 
 assert.equal((await configuration()).ready,true);
+
+let runMobile,label;
+const history=[],requests=[];
+const consentState={enabled:true,owner:'user',status:'Pendiente'};
+const mobile={
+  navigator:{onLine:true},document:{hidden:false,addEventListener(){},createElement:()=>({setAttribute(){},set textContent(v){this.value=v;history.push(v)},get textContent(){return this.value}})},
+  Blob,AbortController,TextEncoder,crypto:webcrypto,addEventListener(){},setInterval(){},
+  setTimeout(fn,ms){if(ms===2000)runMobile=fn},clearTimeout(){},
+  localStorage:{getItem(){return null},setItem(){}},
+  indexedDB:{open(){
+    const tx={objectStore:()=>({get(){return {}}})};
+    const req={result:{transaction:()=>tx,close(){}}};
+    queueMicrotask(()=>{req.onsuccess();tx.oncomplete()});
+    return req;
+  }},
+  Capture:{store:async()=>({original:new Blob(['test']),card:new Blob(['card'])})},
+  Account:{uid:'user',prefix:'test',guard(){},snapshot:()=>({points:[{photoId:'sample'}]}),client:{
+    rpc:async()=>({data:consentState}),functions:{invoke:async path=>{
+      const kind=path.split('=')[1];requests.push(kind);
+      if(kind==='journal')consentState.status='Verificado';
+      return {data:{message:'mock'}};
+    }}
+  }}
+};
+vm.runInNewContext(readFileSync('public/drive.js','utf8'),mobile);
+mobile.configureDrive({append:(button,status)=>{label=status}});
+await runMobile();
+assert.deepEqual(requests,['start','media','media','journal']);
+assert(history.includes('Enviando archivo 2 de 2…'));
+assert.equal(label.textContent,'Verificado');
+console.log('Progreso de fotografías y bitácora probado con datos simulados');

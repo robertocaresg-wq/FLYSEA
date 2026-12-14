@@ -50,8 +50,12 @@ const centralBackup = (() => {
   }
   async function send(kind,body={}){
     guard();
-    const response=await result(client.functions.invoke('central-backup?kind='+kind,{body}));
-    return response.message;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),120000);
+    try{
+      const response=await result(client.functions.invoke('central-backup?kind='+kind,{body,signal:controller.signal}));
+      return response.message;
+    }finally{clearTimeout(timeout);}
   }
   async function runCopy(){
     if(!uid||running||document.hidden||!navigator.onLine)return;
@@ -72,27 +76,39 @@ const centralBackup = (() => {
       const marker=prefix+'drive-verified';
       if(state.status==='Verificado'&&Date.now()-Date.parse(state.verified)<86400000&&localStorage.getItem(marker)===digest)return;
       local=false;
+      const photos=new Set(data.points.map(p=>p.photoId).filter(Boolean));
+      let done=0;
+      const total=docs.length+photos.size*2;
+      const progress=text=>{if(label&&!button.disabled&&button.textContent.startsWith('Desactivar'))label.textContent=text;};
+      progress('Conectando con Drive…');
       await send('start');
       async function file(kind,id,blob){
         if(!blob?.size)throw Error();
         local=false;
+        progress('Enviando archivo '+(++done)+' de '+total+'…');
         const key=await send(kind,blob);
         data.files.push({id,key,type:blob.type,name:blob.name});
         local=true;
       }
       local=true;
       for(const d of docs)await file('license',d.id,d.blob);
-      for(const id of new Set(data.points.map(p=>p.photoId).filter(Boolean))){
+      for(const id of photos){
         const pair=await Capture.store(id);
         for(const part of ['original','card'])await file('media',id+'-'+part,pair[part]);
       }
       local=false;
+      progress('Verificando bitácora y archivos…');
       await send('journal',new Blob([JSON.stringify(data)],{type:'application/json'}));
       localStorage.setItem(marker,digest);
       show(await consent());
     }catch{
       if(local)await send('missing').catch(()=>{});
-      if(label)label.textContent='Respaldo pendiente · Se reintentará con la aplicación abierta';
+      if(label){
+        const latest=await consent().catch(()=>null);
+        if(latest)show(latest);
+        if(!latest||(latest.enabled&&['En curso','Pendiente'].includes(latest.status)))
+          label.textContent='Pendiente · Se reintentará con FLYSEA abierta';
+      }
     }finally{running=false;}
   }
   addEventListener('online',runCopy);
@@ -102,6 +118,7 @@ const centralBackup = (() => {
   return host=>{
     button=document.createElement('button');
     label=document.createElement('small');
+    label.setAttribute('role','status');
     button.disabled=true;
     button.textContent='Consultar respaldo automático';
     host.append(button,label);
