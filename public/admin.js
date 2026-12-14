@@ -302,7 +302,8 @@ async function driveAction(kind,body={}){
     if(error||!data?.message)throw Error();
     driveMessage.textContent=data.message;
     if(kind==='connect'||kind==='verify')showDriveResult(data.message);
-    if(kind==='configuration'&&data.clientId){
+    if(data.ready){try{sessionStorage.removeItem(lastDriveResult);}catch{}}
+    if(kind==='configuration'&&data.clientId&&!data.ready){
       try{
         const last=JSON.parse(sessionStorage.getItem(lastDriveResult));
         if(last&&Date.now()-last.at<900000)driveMessage.textContent=data.message+' · Último intento: '+last.message;
@@ -311,8 +312,8 @@ async function driveAction(kind,body={}){
     const missing=data.message.startsWith('Falta configurar');
     if(kind==='import'&&data.clientId)importDrive.hidden=true;
     if(kind==='configuration')importDrive.hidden=!missing;
-    driveConnect.hidden=missing||!importDrive.hidden;
-    if(data.clientId&&!codeClient&&!loadingGoogle){
+    driveConnect.hidden=data.ready||missing||!importDrive.hidden;
+    if(!data.ready&&data.clientId&&!codeClient&&!loadingGoogle){
       loadingGoogle=true;
       const script=document.createElement('script');
       script.src='https://accounts.google.com/gsi/client';

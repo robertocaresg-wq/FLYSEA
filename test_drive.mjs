@@ -102,7 +102,7 @@ assert.equal((await configuration()).clientId,web.client_id);
 await connect();
 assert.equal(JSON.parse(vault).refresh_token,'test-refresh-only');
 assert.equal((await uploadConfig(web)).status,409);
-assert.deepEqual(await configuration(),{clientId:web.client_id,message:'Configurado'});
+assert.equal((await configuration()).ready,true);
 console.log('Importación aislada, protección del secreto y bloqueo de reemplazo correctos');
 vault=null;
 const workingRpc=ctx.fetch;
@@ -146,3 +146,5 @@ parentId=mediaRoot;
 assert.match((await verify()).message,/ambas carpetas comprobado/);
 assert.equal(created,1);
 console.log('Subcarpeta privada pendiente y verificación de destino correctas');
+
+assert.equal((await configuration()).ready,true);

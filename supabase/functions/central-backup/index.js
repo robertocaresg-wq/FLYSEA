@@ -68,7 +68,9 @@ Deno.serve(async req=>{
         check(await rpc('fs_drive_token',{replacement:JSON.stringify({client_id,client_secret})},true)==='ok')
       }
       if(!client_id||!client_secret)return reply(200,'Falta configurar el respaldo. Selecciona el archivo JSON del cliente web FLYSEA RESPALDO.')
-      if(kind==='configuration'||kind==='import')return Response.json({clientId:client_id,message:current?(mediaId?'Permiso guardado. Pulsa Comprobar conexión para verificar Capturas.':'Configurado'):'Falta aceptar la autorización de Google'},{headers})
+      if(kind==='import'||(kind==='configuration'&&!current))
+        return Response.json({clientId:client_id,message:'Falta aceptar la autorización de Google'},{headers})
+      const status=(message,ready=false)=>Response.json({clientId:client_id,message,ready},{headers})
       let refresh_token
       if(kind==='connect'){
         check(req.headers.get('origin')===headers['Access-Control-Allow-Origin'])
@@ -121,14 +123,15 @@ Deno.serve(async req=>{
         return reply(200,'Permiso guardado. Falta ubicar la subcarpeta privada en Capturas. No vuelvas a autorizar.')
       }
       if(kind==='connect')await save()
-      return reply(200,'Autorización renovada y acceso a ambas carpetas comprobado')
+      console.info('drive-backup: renewed and private folders verified')
+      return status('Autorización renovada y acceso a ambas carpetas comprobado',true)
     }catch(error){
       console.warn('drive-backup:',kind,step,error.status||0,error.reason||'')
       if(kind==='import')return reply(200,'No se pudo guardar el JSON en el servidor. Conserva el archivo y vuelve a intentarlo.')
-      if(kind==='configuration')return reply(200,'No se pudo leer la configuración del servidor.')
+      if(kind==='configuration'&&step==='vault')return reply(200,'No se pudo leer la configuración del servidor.')
       if(step==='Capturas'||step==='Bitácora')return reply(200,'Google no permitió abrir la carpeta '+step+' ('+(error.status||'sin conexión')+').')
       if(step==='save'||step==='vault')return reply(200,'No se pudo leer o guardar el permiso en el servidor.')
-      return reply(200,'Google rechazó '+(step==='refresh'?'la renovación':'el código de autorización')+' ('+(error.reason||error.status||'sin conexión')+').')
+      return Response.json({clientId:client_id,message:'Google rechazó '+(step==='refresh'?'la renovación':'el código de autorización')+' ('+(error.reason||error.status||'sin conexión')+').'},{headers})
     }
   }
   let state
