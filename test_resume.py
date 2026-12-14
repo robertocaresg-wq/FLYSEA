@@ -20,7 +20,7 @@ with sync_playwright() as pw:
   p.wait_for_selector('#fsLogin form')
   if device.startswith('iPhone'):
     assert p.get_by_text('Abrir FLYSEA en Chrome').get_attribute('href')=='googlechromes://flysea.onrender.com/'
-  p.evaluate("""s=>{localStorage.setItem('flysea-link-wait',Date.now()+300000);
+  p.evaluate("""s=>{localStorage.setItem('flysea-link-wait-v2',Date.now()+300000);
     localStorage.setItem('flysea-auth',JSON.stringify(s));window.dispatchEvent(new Event('online'))}""",session)
   p.wait_for_selector('html:not(.locked) #welcome')
   p.evaluate("s=>localStorage.setItem('flysea-auth',JSON.stringify(s))",dict(session,expires_at=int(time.time())-600))

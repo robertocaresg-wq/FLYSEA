@@ -7,6 +7,8 @@ const Account = (() => {
           auth: {
             storageKey: "flysea-auth",
             flowType: "pkce",
+            // private.js exchanges callbacks after checking for a reusable session.
+            detectSessionInUrl: false,
             persistSession: true,
             autoRefreshToken: true,
           },

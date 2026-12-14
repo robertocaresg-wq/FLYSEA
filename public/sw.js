@@ -1,4 +1,4 @@
-const cacheName = "flysea-shell-3.4-22";
+const cacheName = "flysea-shell-3.4-23";
 const shell = ["private.js","private.css","notices.mjs",
   "pdfjs/pdf.min.mjs","pdfjs/pdf.worker.min.mjs","revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
@@ -60,7 +60,7 @@ self.addEventListener("fetch", (e) => {
   )
     return;
   // Only public static assets of this release. HTML and auth stay network-first.
-  if(url.search==='?v=3.4.22' && !url.pathname.endsWith('/revision.mjs') && /[.](m?js|css)$/.test(url.pathname)){
+  if(url.search==='?v=3.4.23' && !url.pathname.endsWith('/revision.mjs') && /[.](m?js|css)$/.test(url.pathname)){
     e.respondWith(caches.open(cacheName).then(async cache=>
       (await cache.match(url.pathname)) || fetch(e.request)));
     return;

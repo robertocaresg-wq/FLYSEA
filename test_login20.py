@@ -28,7 +28,7 @@ with sync_playwright() as pw:
   assert saved
   p.reload()
   p.wait_for_selector('#fsLogin form button:disabled')
-  p.evaluate("localStorage.removeItem('flysea-link-wait')")
+  p.evaluate("localStorage.removeItem('flysea-link-wait-v2')")
   p.fill('[name=nickname]','QA')
   p.fill('[name=mail]','qa@example.invalid')
   p.click('#fsLogin form button')

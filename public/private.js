@@ -1,8 +1,31 @@
 (async () => {
   const {client,uid}=Account;
-  const callback=new URLSearchParams(location.search).has('code');
-  const waitKey='flysea-link-wait';
+  const returnUrl=new URL(location.href);
+  const callback=returnUrl.searchParams.get('code');
+  const linkError=returnUrl.searchParams.has('error')||location.hash.includes('error=');
+  if(callback||linkError){
+    for(const key of ['code','error','error_code','error_description'])returnUrl.searchParams.delete(key);
+    returnUrl.hash='';
+    history.replaceState(history.state,'',returnUrl);
+  }
+  const waitKey='flysea-link-wait-v2';
   const verifierKey='flysea-auth-code-verifier';
+  // Keep the last successful request intact if a resend fails or a stale link opens.
+  async function finishLogin(){
+    const previous=localStorage.getItem(verifierKey);
+    if(!previous)return false;
+    try{
+      const {data,error}=await client.auth.exchangeCodeForSession(callback);
+      if(error||!data.session)return false;
+      localStorage.removeItem(waitKey);
+      location.reload();
+      return true;
+    }finally{
+      if(!localStorage.getItem('flysea-auth')&&!localStorage.getItem(verifierKey)){
+        localStorage.setItem(verifierKey,previous);
+      }
+    }
+  }
   const loading=document.createElement('main');
   loading.id='fsLogin';
   loading.textContent='Verificando acceso…';
@@ -115,7 +138,11 @@
     lock();
     document.body.innerHTML='<main id="fsLogin"><img width="72" src="./flysea-icon-v8-192.png" alt=""><h1>FLYSEA</h1><h2>Acceso privado</h2><form><label>Nombre<input name="nickname" autocomplete="name" maxlength="60" required pattern=".*\\S.*"></label><label>Correo electrónico<input type="email" name="mail" autocomplete="email" maxlength="254" required></label><button>Continuar</button></form><p role="status"></p><small>La primera solicitud requiere autorización. Una vez aprobada, vuelve aquí y abre el enlace de tu correo en este navegador. La sesión se conserva en este navegador. Registramos las solicitudes y la actividad de acceso.</small></main>';
     const form=document.querySelector('#fsLogin form'),status=document.querySelector('#fsLogin p');
-    if(panel)return adminLogin();
+    if(panel){
+      adminLogin();
+      if(message)status.textContent=message;
+      return;
+    }
     // A tab can return from the background after sign-in in another tab.
     async function resume(){
       if(!form.isConnected)return false;
@@ -255,9 +282,11 @@
           // A rejected resend must not invalidate the previous link in this browser.
           if(previous&&!localStorage.getItem('flysea-auth'))localStorage.setItem(verifierKey,previous);
           if(result.error.status===429){
-            const quota=result.error.code==='over_email_send_rate_limit'||/email rate limit/i.test(result.error.message);
-            if(quota)localStorage.setItem(waitKey,String(Date.now()+300000));
-            status.textContent=quota?'El servicio alcanzó el límite de correos. Si ya recibiste un enlace, abre el último en este navegador. Si no, espera a que se renueve el cupo.':'Espera un minuto. Si ya recibiste el correo, usa el último enlace en este navegador.';
+            const delay=result.error.message?.match(/after (\d+) seconds?/i);
+            const quota=!delay && (result.error.code==='over_email_send_rate_limit'||/email rate limit/i.test(result.error.message));
+            const seconds=delay?Math.min(600,Number(delay[1])+1):61;
+            localStorage.setItem(waitKey,String(Date.now()+seconds*1000));
+            status.textContent=quota?'El servicio alcanzó el límite de correos. El contador solo indica cuándo puedes volver a intentar. Si recibiste un enlace, usa el más reciente.':'Aún es pronto para reenviar. Si recibiste un correo, abre el enlace más reciente aquí.';
             return;
           }
         }
@@ -273,7 +302,7 @@
             else location.replace('./perfil.html');
           };
         }
-        status.textContent=result.error?(result.error.status>=500?'El servicio de correo no pudo enviar el enlace. Inténtalo más tarde.':'No se pudo enviar el enlace. Comprueba el correo o inténtalo más tarde.'):'Revisa tu correo y abre el enlace en este navegador.';
+        status.textContent=result.error?(result.error.status>=500?'El servicio de correo no pudo enviar el enlace. Inténtalo más tarde.':'No se pudo enviar el enlace. Comprueba el correo o inténtalo más tarde.'):'Revisa tu correo y abre el enlace más reciente aquí. Si el correo usa otro navegador, mantén pulsado el enlace, cópialo y pégalo en la barra de direcciones de esta pestaña. No lo compartas.';
       }catch{status.textContent='No se pudo consultar el acceso. Revisa tu conexión.'}
       finally{coolingDown()}
     };
@@ -286,7 +315,10 @@
       const {data:{session},error}=await client.auth.getSession();
       if(error)throw error;
       if(!session&&started)return location.replace('./');
-      if(!session)return login(callback||location.search.includes('error')||location.hash.includes('error=')?'No se pudo validar el enlace. Abre el último correo en el mismo navegador donde lo pediste. Usa el mismo navegador en ambos pasos.':'');
+      if(!session){
+        if(callback&&!started&&await finishLogin())return;
+        return login(callback||linkError?'No se pudo verificar este enlace. Si ya lo abriste, pide uno nuevo solo una vez. Copia el enlace del nuevo correo sin abrirlo y pégalo en la barra de direcciones del navegador donde lo pediste.':'');
+      }
       localStorage.removeItem(waitKey);
       if(session.user.id!==uid)return location.reload();
       const checkAccess=()=>client.rpc('fs_access',{panel}).abortSignal(AbortSignal.timeout(16000));
