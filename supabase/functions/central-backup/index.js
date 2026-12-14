@@ -22,17 +22,17 @@ Deno.serve(async req=>{
     return json(env('SUPABASE_URL')+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:key,Authorization:server?'Bearer '+key:auth,'Content-Type':'application/json'},body:JSON.stringify(args)})
   }
   const kind=new URL(req.url).searchParams.get('kind')
-  const client_id='461229513431-tg6fadr6v29ub0g68oa37m1j08of6951.apps.googleusercontent.com'
-  const client_secret=env('GOOGLE_CLIENT_SECRET')
+  const client_id=env('FLYSEA_DRIVE_CLIENT_ID')
+  const client_secret=env('FLYSEA_DRIVE_CLIENT_SECRET')
   const exchange=params=>json('https://oauth2.googleapis.com/token',{
     method:'POST',body:new URLSearchParams({client_id,client_secret,...params})
   })
-  const savedToken=async()=>await rpc('fs_drive_token',{},true)||env('GOOGLE_REFRESH_TOKEN')
+  const savedToken=async()=>await rpc('fs_drive_token',{},true)
   if(['connect','configuration','verify'].includes(kind)){
     try{check(await rpc('fs_backup_admin'))}catch{return reply(403,'Solo Administración')}
     try{
-      if(!client_secret)return reply(200,'Falta configurar GOOGLE_CLIENT_SECRET en Supabase')
-      if(kind==='configuration')return reply(200,await savedToken()?'Configurado':'Sin vincular')
+      if(!client_id||!client_secret)return reply(200,'Falta configurar FLYSEA_DRIVE_CLIENT_ID y FLYSEA_DRIVE_CLIENT_SECRET en Supabase')
+      if(kind==='configuration')return Response.json({clientId:client_id,message:await savedToken()?'Configurado':'Sin vincular'},{headers})
       let refresh_token
       if(kind==='connect'){
         check(req.headers.get('origin')===headers['Access-Control-Allow-Origin'])

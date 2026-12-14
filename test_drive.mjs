@@ -12,7 +12,7 @@ const ctx={Response,URL,URLSearchParams,AbortSignal,Blob,crypto:webcrypto,
   Deno:{serve:fn=>handler=fn,env:{get:k=>'mock-'+k}},
   fetch:async(url,opts)=>{
     calls.push(url);
-    if(url.endsWith('/fs_drive_token'))return reply(null);
+    if(url.endsWith('/fs_drive_token'))return reply("mock-refresh");
     if(url.endsWith('/fs_backup'))return reply({enabled,owner:'user',changed:'now'});
     if(url.endsWith('/fs_backup_report')){
       assert.equal(opts.headers.Authorization,'Bearer mock-SUPABASE_SERVICE_ROLE_KEY');
@@ -47,6 +47,7 @@ ctx.fetch=async(url,opts)=>{
   if(url.endsWith('/fs_backup_admin'))return admin?reply({}):Response.json({}, {status:403});
   if(url.endsWith('/fs_drive_token')){
     assert.equal(opts.headers.Authorization,'Bearer mock-SUPABASE_SERVICE_ROLE_KEY');
+    if(!JSON.parse(opts.body).replacement)return reply(null);
     assert.equal(JSON.parse(opts.body).replacement,'test-refresh-only');
     stored=true;
     return reply('ok');
@@ -71,3 +72,7 @@ const response=await (await connect()).json();
 assert(stored);
 assert(!response.message.includes('test-refresh-only'));
 console.log('Acceso de administrador y validación previa al almacenamiento correctos');
+const configuration=async()=> (await handler(new Request('https://example.test/?kind=configuration',{method:'POST',headers:{authorization:'Bearer mock-user'}}))).json();
+assert.deepEqual(await configuration(),{clientId:'mock-FLYSEA_DRIVE_CLIENT_ID',message:'Sin vincular'});
+ctx.Deno.env.get=k=>k.startsWith('FLYSEA_DRIVE_')?undefined:'mock-'+k;
+assert.match((await configuration()).message,/Falta configurar/);

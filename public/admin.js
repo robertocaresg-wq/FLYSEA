@@ -276,9 +276,9 @@ async function driveAction(kind,body={}){
     Account.guard();
     if(error||!data?.message)throw Error();
     driveMessage.textContent=data.message;
-    const missing=data.message.includes('GOOGLE_CLIENT_SECRET');
+    const missing=data.message.startsWith('Falta configurar');
     driveConnect.hidden=missing;
-    if(!missing&&!codeClient&&!loadingGoogle){
+    if(data.clientId&&!codeClient&&!loadingGoogle){
       loadingGoogle=true;
       const script=document.createElement('script');
       script.src='https://accounts.google.com/gsi/client';
@@ -289,7 +289,7 @@ async function driveAction(kind,body={}){
       script.onload=()=>{
         loadingGoogle=false;
         codeClient=google.accounts.oauth2.initCodeClient({
-          client_id:flyConfig.googleClientId,
+          client_id:data.clientId,
           scope:'https://www.googleapis.com/auth/drive.file',
           include_granted_scopes:false,
           ux_mode:'popup',select_account:true,
@@ -308,7 +308,7 @@ async function driveAction(kind,body={}){
 }
 driveConnect.disabled=true;
 driveConnect.onclick=()=>{Account.guard();codeClient.requestCode();};
-driveCheck.onclick=()=>driveAction('verify');
+driveCheck.onclick=()=>driveAction(codeClient?'verify':'configuration');
 drivePanel.ontoggle=()=>{
   if(drivePanel.open&&!driveBusy&&!driveMessage.textContent)driveAction('configuration');
 };
