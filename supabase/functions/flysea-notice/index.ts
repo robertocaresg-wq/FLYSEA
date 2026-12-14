@@ -31,11 +31,15 @@ Deno.serve(async req=>{
   if(data.setup)await authorization("https://web.push.apple.com/",key,"test");
   const results=await Promise.allSettled((data.targets||[]).map(async (device:string)=>{
     const auth=await authorization(device,key,data.key);
+    // Apple rejects the previous Topic. The worker groups alerts by notification tag.
     const res=await fetch(device,{method:"POST",redirect:"error",body:new Uint8Array(),signal:AbortSignal.timeout(8000),
-      headers:{Authorization:auth,TTL:"1800",Urgency:"high",Topic:"flysea-access"}});
-    await res.body?.cancel();
+      headers:{Authorization:auth,TTL:"1800",Urgency:"high"}});
+    const info=res.ok?{}:await res.json().catch(()=>({}));
+    const reason=/^[a-zA-Z_]{1,60}$/.test(info?.reason||"")?info.reason:undefined;
+    if(res.ok)await res.body?.cancel();
     if([404,410].includes(res.status))await rpc("fs_expire_device",{device});
-    else if(!res.ok)throw Error("Push "+res.status);
+    return {status:res.status,reason};
   }));
-  return new Response(null,{status:results.some(r=>r.status==="rejected")?502:204});
+  const delivery=results.map(r=>r.status==="fulfilled"?r.value:{status:0,reason:r.reason?.name==="TimeoutError"?"Timeout":"TransportError"});
+  return Response.json({delivery},{status:delivery.some(r=>r.status<200||r.status>=300)?502:200});
 });
