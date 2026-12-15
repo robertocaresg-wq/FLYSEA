@@ -1489,6 +1489,7 @@ function menuIcon(label){
     section.hidden = !g;
     window.scrollTo(0, 0);
     if (g?.open) g.open();
+    if(activityOpen) activity.dispatchEvent(new Event("flysea-summary-open"));
     if (g === mapGroup && window.L && typeof map !== "undefined") {
       setTimeout(() => window.dispatchEvent(new Event("resize")), 100);
     }
