@@ -61,6 +61,7 @@ function solunar(lat, lon, start, end) {
 }
 function actividad(el, sites, sea) {
   sites = sites.slice();
+  const tidePorts=sea?sites.filter(s=>!["Curiñanco","Calfuco","Mehuín","Niebla","Buchupureo","Pichilemu"].includes(s[0])):[];let tidePort=null;
   const extra = fetch("./aguas.json")
     .then((r) => r.json())
     .then((rows) => {
@@ -228,7 +229,7 @@ function actividad(el, sites, sea) {
 const panel=document.createElement("section");panel.style.cssText="width:100%;max-width:760px;margin:auto;padding:12px;box-sizing:border-box";tabDialog.append(panel);
 const heading=t=>{const h=document.createElement("h2");h.textContent=t;h.style.cssText="font-size:clamp(22px,6vw,30px);margin:20px 0 12px";panel.append(h);};
 const line=t=>{const p=document.createElement("p");p.textContent=t;panel.append(p);};
-const a=menuReadings.sea_level_height_msl||[],valid=a.map((v,i)=>({v,i})).filter(r=>Number.isFinite(r.v));heading("Estado actual");
+const a=menuReadings.sea_level_height_msl||[],valid=a.map((v,i)=>({v,i})).filter(r=>Number.isFinite(r.v));heading("Estado actual");line("Puerto de referencia: "+(tidePort?.[0]||"No disponible"));
 if(!valid.length){line("Nivel marino no disponible para este lugar y fecha. Consulta las tablas oficiales del SHOA.");return;}
 const hour=Math.max(0,Math.min(23,summaryHour)),current=a[hour],delta=Number.isFinite(a[hour+1])&&Number.isFinite(current)?a[hour+1]-current:null;
 const events=[];for(let i=1;i<a.length-1;i++){if(![a[i-1],a[i],a[i+1]].every(Number.isFinite))continue;const high=a[i]>a[i-1]&&a[i]>=a[i+1],low=a[i]<a[i-1]&&a[i]<=a[i+1];if(high||low)events.push({i,v:a[i],high});}
@@ -377,6 +378,7 @@ function openTab(name){if(name==="Opciones"&&tabDialog.open){openSideMenu();retu
         ? "America/Punta_Arenas"
         : "America/Santiago";
     const river = /^(Río|Estero)\b/i.test(type || name);
+    const distance=s=>{const rad=Math.PI/180;return Math.sin((s[1]-lat)*rad/2)**2+Math.cos(lat*rad)*Math.cos(s[1]*rad)*Math.sin((s[2]-lon)*rad/2)**2;};tidePort=sea?tidePorts.reduce((best,s)=>!best||distance(s)<distance(best)?s:best,null):null;
     const iso = (d) =>
       new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(d);
     const clock = (t) =>
@@ -558,8 +560,8 @@ function openTab(name){if(name==="Opciones"&&tabDialog.open){openSideMenu();retu
     async function fetchModel(host, path, keys, step = "hourly") {
       try {
         const q = new URLSearchParams({
-          latitude: lat,
-          longitude: lon,
+          latitude: keys==="sea_level_height_msl"&&tidePort?tidePort[1]:lat,
+          longitude: keys==="sea_level_height_msl"&&tidePort?tidePort[2]:lon,
           timezone: zone,
           start_date: dates[index],
           end_date: dates[index],
