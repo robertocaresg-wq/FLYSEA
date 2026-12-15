@@ -171,13 +171,13 @@ function actividad(el, sites, sea) {
     target.scrollIntoView({block:"start"});
   };
   el.querySelector("[data-list]").onclick=()=>jump(".periodList");
-  let pressureRows=[], menuReadings={}, menuTimes=[];
+  let pressureRows=[], menuReadings={}, menuTimes=[], solarDay=null;
   const tabDialog=document.createElement("div");
   tabDialog.setAttribute("role","dialog");tabDialog.setAttribute("aria-modal","true");
   tabDialog.style.cssText="position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,720px);max-width:100%;max-height:82dvh;overflow:auto;box-sizing:border-box;padding:18px;border:1px solid #777;border-radius:18px 18px 0 0;background:Canvas;color:CanvasText;font:16px system-ui";
   document.body.append(tabDialog);
   tabDialog.style.display="none";tabDialog.style.zIndex="2147483647";tabDialog.style.boxShadow="0 0 0 100vmax #0009";
-  tabDialog.close=()=>{tabDialog.open=false;tabDialog.style.display="none";};
+  tabDialog.close=()=>{tabDialog.open=false;tabDialog.style.display="none";historyTabs.length=0;};
   let activeTab="";
   function tabContent(){
     tabDialog.replaceChildren();
@@ -211,9 +211,9 @@ function actividad(el, sites, sea) {
       const paths={list:"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",water:"M2 8q5-5 10 0t10 0 M2 15q5-5 10 0t10 0",sun:"M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2 M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12",moon:"M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12",fish:"M2 12q8-12 16-3l4-4v14l-4-4Q10 24 2 12z",gauge:"M3 18a10 10 0 1 1 18 0 M12 15l5-7",wave:"M2 20Q4 2 18 5Q8 8 14 15Q18 20 22 16",wind:"M2 8h14q6 0 3-5 M2 12h18 M2 16h12q6 0 3 5",cloud:"M5 18a5 5 0 0 1 0-10q5-8 11 0a5 5 0 1 1 2 10z",bars:"M4 20V9h3v11z M10 20V3h3v17z M16 20V13h3v7z",air:"M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20 M7 9h1 M15 7h1 M13 16h1"};
       for(const [name,key] of entries){const b=document.createElement("button");b.type="button";b.style.cssText="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:88px;margin:0;border-radius:0;background:Canvas;color:CanvasText;width:100%;font-size:15px";b.innerHTML='<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>';b.append(document.createTextNode(name));b.onclick=()=>openTab(name);grid.append(b);}tabDialog.append(grid);
     }else if(activeTab!=="Ayuda"){
-      const fields={"Mareas":[["sea_level_height_msl","Nivel marino modelado (no tabla oficial)","m"]],"Nivel del agua":[["river_discharge","Caudal modelado (no altura del agua)","m³/s"]],"Caudal":[["river_discharge","Caudal modelado","m³/s"]],"Oleaje":[["wave_height","Altura de ola","m"]],"Viento":[["wind_speed_10m","Viento","km/h"]],"Tiempo":[["temperature_2m","Temperatura","°C"],["rain","Lluvia","mm"]],"Mar":[["wave_height","Oleaje","m"],["sea_level_height_msl","Nivel marino","m"]],"Agua dulce":[["river_discharge","Caudal","m³/s"],["temperature_2m","Temperatura del aire","°C"]],"Aire":[["temperature_2m","Temperatura","°C"],["surface_pressure","Presión","hPa"]],"Resumen":[["temperature_2m","Aire","°C"],["wind_speed_10m","Viento","km/h"],["surface_pressure","Presión","hPa"]]};
+      const fields={"Mareas":[["sea_level_height_msl","Nivel marino modelado (no tabla oficial)","m"]],"Nivel del agua":[["river_discharge","Caudal modelado (no altura del agua)","m³/s"]],"Caudal":[["river_discharge","Caudal modelado","m³/s"]],"Oleaje":[["wave_height","Altura de ola","m"]],"Viento":[["wind_speed_10m","Viento","km/h"]],"Tiempo":[["temperature_2m","Temperatura","°C"],["rain","Lluvia","mm"],["visibility","Visibilidad (indicador de niebla)","m"],["relative_humidity_2m","Humedad","%"],["precipitation_probability","Probabilidad de precipitación","%"]],"Mar":[["wave_height","Oleaje","m"],["sea_level_height_msl","Nivel marino","m"]],"Agua dulce":[["river_discharge","Caudal","m³/s"],["temperature_2m","Temperatura del aire","°C"]],"Aire":[["temperature_2m","Temperatura","°C"],["surface_pressure","Presión","hPa"]],"Resumen":[["temperature_2m","Aire","°C"],["wind_speed_10m","Viento","km/h"],["surface_pressure","Presión","hPa"]]};
       if(activeTab==="Actividad"){const plot=box.querySelector(".plot");if(plot)tabDialog.append(plot.cloneNode(true));}
-      else if(activeTab==="Sol"){const lunar=box.querySelector(".lunar");if(lunar)for(let n=lunar.nextElementSibling;n;n=n.nextElementSibling)if(/amanecer|atardecer|solar|sol/i.test(n.textContent))tabDialog.append(n.cloneNode(true));}
+      else if(activeTab==="Sol"){if(solarDay){const {start,end,lat,lon,sun}=solarDay,A=Astronomy,o=new A.Observer(lat,lon,0);const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 340 155");svg.style.cssText="width:100%;height:auto";function add(tag,attrs,t){const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(t)n.textContent=t;svg.append(n);}const points=[];for(let i=0;i<=48;i++){const t=new Date(start+(end-start)*i/48),eq=A.Equator("Sun",t,o,true,true),alt=A.Horizon(t,o,eq.ra,eq.dec,"normal").altitude;points.push([20+i*300/48,75-alt*0.7]);}add("line",{x1:20,x2:320,y1:75,y2:75,stroke:"currentColor",opacity:.5});add("polyline",{points:points.map(p=>p.join(",")).join(" "),fill:"none",stroke:"#f4b942","stroke-width":3});for(let i=0;i<=4;i++)add("text",{x:20+i*75,y:150,fill:"currentColor","font-size":11,"text-anchor":"middle"},String(i*6).padStart(2,"0")+":00");tabDialog.append(svg);for(const e of sun){const p=document.createElement("p");p.textContent=e.name+" · "+new Date(e.t).toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit",timeZone:"America/Santiago"});tabDialog.append(p);}}else tabDialog.append("Datos solares no disponibles.");}
       else if(activeTab==="Probabilidad"){tabDialog.append("No existe una probabilidad de captura verificada. Consulta el índice orientativo de actividad.");const b=document.createElement("button");b.textContent="Ver actividad";b.onclick=()=>openTab("Actividad");tabDialog.append(b);}
       else for(const [key,label,unit] of fields[activeTab]||[]){const h=document.createElement("h3");h.textContent=label;tabDialog.append(h);const rows=menuReadings[key]||[];if(!rows.some(Number.isFinite)){tabDialog.append("Sin datos disponibles para este lugar y fecha.");continue;}if(rows.filter(Number.isFinite).length>1){
  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 340 160");svg.setAttribute("role","img");svg.setAttribute("aria-label",label+" · evolución horaria");svg.style.cssText="display:block;width:100%;height:auto;margin:8px 0 12px";
@@ -230,8 +230,11 @@ function actividad(el, sites, sea) {
       const info=el.querySelector(".solContext");if(info){const copy=info.cloneNode(true);copy.open=true;tabDialog.append(copy);}
     }
   }
-  function openTab(name){activeTab=name;tabDialog.open=true;tabDialog.style.display="block";try{tabContent();}catch(error){const message=document.createElement("p");message.textContent="No se pudo cargar esta información. Intenta nuevamente.";tabDialog.append(message);console.error(error);}}
-  tabDialog.style.zIndex="2147483647";
+  const historyTabs=[];let goingBack=false;
+  function openTab(name){if(!goingBack&&tabDialog.open&&activeTab!==name)historyTabs.push(activeTab);activeTab=name;tabDialog.open=true;tabDialog.style.display="block";try{tabContent();}catch(error){const message=document.createElement("p");message.textContent="No se pudo cargar esta información. Intenta nuevamente.";tabDialog.append(message);console.error(error);}}
+  tabDialog.style.zIndex="2147483646";
+  const floatingBack=document.createElement("button");floatingBack.type="button";floatingBack.textContent="‹";floatingBack.setAttribute("aria-label","Volver a pantalla anterior");floatingBack.style.cssText="position:fixed;right:14px;bottom:calc(90px + env(safe-area-inset-bottom));width:46px;height:46px;min-height:46px;padding:0;margin:0;border-radius:50%;background:#26394d;color:white;border:1px solid #ffffff55;font:32px system-ui;z-index:2147483647;touch-action:none;display:none";document.body.append(floatingBack);
+  let drag=null;floatingBack.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,r:floatingBack.getBoundingClientRect(),m:false};floatingBack.setPointerCapture(e.pointerId);};floatingBack.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>6)drag.m=true;if(drag.m){floatingBack.style.right="auto";floatingBack.style.bottom="auto";floatingBack.style.left=Math.max(0,Math.min(innerWidth-46,drag.r.left+dx))+"px";floatingBack.style.top=Math.max(0,Math.min(innerHeight-46,drag.r.top+dy))+"px";}};floatingBack.onpointerup=e=>{if(!drag)return;const moved=drag.m;drag=null;if(!moved)backAction();};floatingBack.onpointercancel=()=>drag=null;floatingBack.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();backAction();}};function backAction(){if(tabDialog.open){if(historyTabs.length){goingBack=true;openTab(historyTabs.pop());goingBack=false;}else tabDialog.close();}else el.querySelector("[data-menu]")?.click();}new MutationObserver(()=>{floatingBack.style.display=document.body.classList.contains("activity-open")?"block":"none";}).observe(document.body,{attributes:true,attributeFilter:["class"]});
   el.querySelector(".solHead").style.zIndex="30";
   el.querySelector(".tabs").style.pointerEvents="auto";
   for(const [selector,name] of [["[data-luna]","Luna"],["[data-pressure]","Barómetro"],["[data-options]","Opciones"]]){const button=el.querySelector(selector);button.type="button";button.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openTab(name);});}
@@ -375,6 +378,7 @@ function actividad(el, sites, sea) {
     const kind=e=>e.r===1?'Mayor':'Menor';
     const eventName=e=>e.name==='Salida'?'Salida de la luna':e.name==='Puesta'?'Puesta de la luna':e.name;
     const x=t=>45+288*(t-start)/(end-start);
+    solarDay={start,end,lat,lon,sun};
     const rise=sun.find(e=>e.name==='Amanecer'),set=sun.find(e=>e.name==='Atardecer');
     const duration=(t,elapsed=false)=>{const m=(elapsed?Math.floor:Math.ceil)(t/60000);return Math.floor(m/60)+' h '+m%60+' min'};
     const score=week[index].score;
@@ -535,7 +539,7 @@ function actividad(el, sites, sea) {
     fetchModel(
       "api",
       "forecast",
-      "temperature_2m,wind_speed_10m,surface_pressure,rain,snowfall,weather_code" +
+      "temperature_2m,wind_speed_10m,surface_pressure,rain,snowfall,weather_code,visibility,relative_humidity_2m,precipitation_probability" +
         (sea ? "" : ",shortwave_radiation"),
     );
     if (sea)
