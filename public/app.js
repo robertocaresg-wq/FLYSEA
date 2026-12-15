@@ -875,12 +875,14 @@ $("flyMode").onclick = () => setMode("fly");
 catalog();
 regCatalog();
 renderFlies();
+let baseTiles;
+const attachBaseTiles=()=>{if(map&&baseTiles&&!map.hasLayer(baseTiles))baseTiles.addTo(map);};
 if (window.L) {
   map = L.map("map").setView([-40.07, -72.87], 9);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  baseTiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
     attribution: "© OpenStreetMap contributors",
-  }).addTo(map);
+  });
   layer = L.layerGroup().addTo(map);
   map.on("click", (e) => choose(e.latlng.lat, e.latlng.lng));
 } else msg("Mapa no disponible: requiere internet.");
@@ -918,19 +920,7 @@ $("fishApply").onclick = () => {
   document.dispatchEvent(new Event("regulations"));
   $("regResult").scrollIntoView({ behavior: "smooth" });
 };
-if ("serviceWorker" in navigator && location.protocol === "https:") {
-  navigator.serviceWorker
-    .register("./sw.js", { updateViaCache: "none" })
-    .then((reg) => {
-      const check = () => reg.update().catch(() => {});
-      check();
-      window.addEventListener("online", check);
-      document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) check();
-      });
-    })
-    .catch(console.warn);
-}
+// The authenticated shell registers and updates the service worker.
 let installEvent;
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
@@ -1184,11 +1174,12 @@ function menuIcon(label){
       groups.unshift({ name, nodes: [el], open: marinePanel(el, sites) });
       continue;
     }
-    let located = false;
+    let located = false, loadPlaces = () => {};
     const group = {
       name,
       nodes: [el],
       open: () => {
+        loadPlaces();
         if (!local || located) {
           render();
           return;
@@ -1255,7 +1246,7 @@ function menuIcon(label){
       filters.prepend(search);sel.parentElement.firstChild.textContent="Lugares destacados ";
       const fill=()=>{const old=sel.value;const q=search.value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();sel.replaceChildren();sites.forEach((s,i)=>{if(s[0].normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().includes(q))sel.add(new Option(s[0]+(s[3]?" · "+s[3]:""),i))});if([...sel.options].some(o=>o.value===old))sel.value=old;};
       let searchTimer;search.oninput=()=>{fill();clearTimeout(searchTimer);searchTimer=setTimeout(render,350)};
-      fetch("./aguas.json").then(r=>r.json()).then(rows=>{for(const [n,t,a,b] of rows){if(["Río","Estero","Lago","Laguna"].includes(t)&&Number.isFinite(a)&&Number.isFinite(b)&&!sites.some(s=>s[0]===n))sites.push([n,a,b,a< -43.8?"Aysén":""])}fill()}).catch(()=>{});
+      let placesPending=false;loadPlaces=()=>{if(placesPending)return;placesPending=true;fetch("./aguas.json").then(r=>r.json()).then(rows=>{const existing=new Set(sites.map(s=>s[0]));for(const [n,t,a,b] of rows){if(["Río","Estero","Lago","Laguna"].includes(t)&&Number.isFinite(a)&&Number.isFinite(b)&&!existing.has(n)){existing.add(n);sites.push([n,a,b,a< -43.8?"Aysén":""]);}}fill()}).catch(()=>{placesPending=false;});};
       fill();
     }
     date.value = new Intl.DateTimeFormat("sv-SE", {
@@ -1451,12 +1442,13 @@ function menuIcon(label){
     filters.append(btn);
   }
 
-  const activity = document.createElement("div");
+  const activity = document.createElement("div"), activitySites=sites.slice();
+  let openActivity;
   section.append(activity);
   groups.splice(1, 0, {
     name: "Actividad de los peces",
     nodes: [activity],
-    open: actividad(activity, sites, sea),
+    open: () => openActivity(),
   });
   const menu = document.createElement("nav");
   menu.style.cssText =
@@ -1477,6 +1469,7 @@ function menuIcon(label){
     $("status").hidden = g !== mapGroup;
     $("status").style.display = g === mapGroup ? "" : "none";
     const activityOpen=g?.nodes.includes(activity)||false;
+    if(activityOpen&&!openActivity)openActivity=actividad(activity,activitySites,sea);
     document.body.classList.toggle("activity-open",activityOpen);
     const panel=$("panel");
     if(panel){if(!panel._originalParent){panel._originalParent=panel.parentNode;panel._originalNext=panel.nextSibling;}if(activityOpen){activity.append(panel);}else if(panel._originalNext?.parentNode===panel._originalParent){panel._originalParent.insertBefore(panel,panel._originalNext);}else panel._originalParent.append(panel);}
@@ -1492,6 +1485,7 @@ function menuIcon(label){
     if (g?.open) g.open();
     if(activityOpen) activity.dispatchEvent(new Event("flysea-summary-open"));
     if (g === mapGroup && window.L && typeof map !== "undefined") {
+      attachBaseTiles();
       setTimeout(() => window.dispatchEvent(new Event("resize")), 100);
     }
   }

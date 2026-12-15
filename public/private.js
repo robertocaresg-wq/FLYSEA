@@ -33,6 +33,7 @@
   document.body.append(loading);
   function preload(){
     for(const node of document.querySelectorAll('script[data-private]')){
+      if(node.dataset.private.includes("visitas.js"))continue;
       const link=document.createElement('link');
       link.rel=node.dataset.private.includes('.mjs')?'modulepreload':'preload';
       link.as='script';link.href=node.dataset.private;document.head.append(link);
@@ -329,8 +330,9 @@
         window.member=result.data;
         if(panel&&result.data.admin)passwordSettings();
         const scripts=document.querySelectorAll('script[data-private]');
-        loading.remove();
+        const optional=[];
         for(const node of scripts){
+          if(node.dataset.private.includes("visitas.js")){optional.push(node);continue;}
           const script=document.createElement('script');
           script.src=node.dataset.private;
           if(script.src.includes('revision.mjs'))script.type='module';
@@ -338,6 +340,8 @@
             script.onload=ok;script.onerror=fail;document.body.append(script);
           });
         }
+        loading.remove();
+        if(optional.length){const later=()=>{for(const node of optional){const script=document.createElement("script");script.src=node.dataset.private;document.body.append(script);}};if("requestIdleCallback" in window)requestIdleCallback(later,{timeout:1200});else setTimeout(later,150);}
         if('serviceWorker' in navigator){
           setTimeout(()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{}),1500);
         }
