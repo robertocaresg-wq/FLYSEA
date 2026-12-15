@@ -508,3 +508,26 @@ if(el("user")){
  }
  for(const id of ["singlePDF","pdf","pdfInland","identityFile"])installTwoSides(el(id));
 }
+
+/* Lectura local del QR, independiente del guardado. No equivale a autenticidad. */
+if(el("user")){
+ const official="https://pescarecreativa.sernapesca.cl/validate-lic";
+ async function inspectQR(file){
+  if(!("BarcodeDetector" in window))return null;
+  const detector=new BarcodeDetector({formats:["qr_code"]});
+  if(file.type==="application/pdf"){
+   const pdfjs=await import("./pdfjs/pdf.min.mjs");pdfjs.GlobalWorkerOptions.workerSrc="./pdfjs/pdf.worker.min.mjs";
+   const pdf=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
+   try{for(let i=1;i<=Math.min(pdf.numPages,4);i++){const p=await pdf.getPage(i),v=p.getViewport({scale:2}),canvas=document.createElement("canvas");canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);await p.render({canvasContext:canvas.getContext("2d"),viewport:v}).promise;const codes=await detector.detect(canvas);if(codes.length)return codes[0].rawValue}}finally{await pdf.destroy()}
+  }else{const image=await createImageBitmap(file);try{return (await detector.detect(image))[0]?.rawValue||null}finally{image.close()}}
+  return null;
+ }
+ for(const id of ["singlePDF","pdf","pdfInland","identityFile"]){
+  const input=el(id);if(!input)continue;const identity=id==="identityFile";const status=document.createElement("div");status.setAttribute("role","status");status.style.cssText="font-size:13px;margin:6px 0";input.closest("label").after(status);let seq=0;
+  input.addEventListener("change",async()=>{const file=input.files[0],n=++seq;if(!file)return;status.textContent="Revisando código QR…";let qr=null;try{qr=await inspectQR(file)}catch{}if(n!==seq)return;
+   status.replaceChildren(document.createTextNode(qr?"QR leído. Autenticidad oficial pendiente.": "Verificación oficial pendiente. QR no leído o lector no disponible."));
+   if(!identity){let href=official;try{const u=new URL(qr);if(u.protocol==="https:"&&u.hostname==="pescarecreativa.sernapesca.cl"&&u.pathname.startsWith("/validate-lic"))href=u.href}catch{}const a=document.createElement("a");a.href=href;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Consultar SERNAPESCA";status.append(document.createElement("br"),a)}
+   else{const a=document.createElement("a");a.href="https://www.registrocivil.cl/";a.target="_blank";a.rel="noopener noreferrer";a.textContent="Consultar Registro Civil";status.append(document.createElement("br"),a)}
+  },true);
+ }
+}
