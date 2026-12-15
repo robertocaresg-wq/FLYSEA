@@ -172,9 +172,12 @@ function actividad(el, sites, sea) {
   };
   el.querySelector("[data-list]").onclick=()=>jump(".periodList");
   let pressureRows=[], menuReadings={}, menuTimes=[];
-  const tabDialog=document.createElement("dialog");
+  const tabDialog=document.createElement("div");
+  tabDialog.setAttribute("role","dialog");tabDialog.setAttribute("aria-modal","true");
   tabDialog.style.cssText="position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,720px);max-width:100%;max-height:82dvh;overflow:auto;box-sizing:border-box;padding:18px;border:1px solid #777;border-radius:18px 18px 0 0;background:Canvas;color:CanvasText;font:16px system-ui";
   document.body.append(tabDialog);
+  tabDialog.style.display="none";tabDialog.style.zIndex="2147483647";tabDialog.style.boxShadow="0 0 0 100vmax #0009";
+  tabDialog.close=()=>{tabDialog.open=false;tabDialog.style.display="none";};
   let activeTab="";
   function tabContent(){
     tabDialog.replaceChildren();
@@ -219,8 +222,8 @@ function actividad(el, sites, sea) {
       const info=el.querySelector(".solContext");if(info){const copy=info.cloneNode(true);copy.open=true;tabDialog.append(copy);}
     }
   }
-  function openTab(name){activeTab=name;tabContent();if(!tabDialog.open){try{tabDialog.showModal();}catch{tabDialog.setAttribute("open","");}}}
-  tabDialog.style.zIndex="30000";
+  function openTab(name){activeTab=name;tabDialog.open=true;tabDialog.style.display="block";try{tabContent();}catch(error){const message=document.createElement("p");message.textContent="No se pudo cargar esta información. Intenta nuevamente.";tabDialog.append(message);console.error(error);}}
+  tabDialog.style.zIndex="2147483647";
   el.querySelector(".solHead").style.zIndex="30";
   el.querySelector(".tabs").style.pointerEvents="auto";
   for(const [selector,name] of [["[data-luna]","Luna"],["[data-pressure]","Barómetro"],["[data-options]","Opciones"]]){const button=el.querySelector(selector);button.type="button";button.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openTab(name);});}
