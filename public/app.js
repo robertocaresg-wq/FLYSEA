@@ -977,7 +977,7 @@ window.addEventListener("appinstalled", () => (ib.hidden = true));
     current.nodes.push(el);
   }
 function menuIcon(label){
- const paths=[[/actividad|pique|especies/i,'<path d="M3 12c5-7 12-7 16 0l3-4v8l-3-4c-4 7-11 7-16 0Z"/><circle cx="8" cy="11" r=".6"/>'],[/mapa|lugares|ubicaci/i,'<path d="M12 22s7-7 7-13a7 7 0 0 0-14 0c0 6 7 13 7 13Z"/><circle cx="12" cy="9" r="2.5"/>'],[/registrar captura/i,'<rect x="3" y="6" width="18" height="15" rx="3"/><path d="M8 6l2-3h4l2 3"/><circle cx="12" cy="13" r="4"/>'],[/condiciones/i,'<path d="M3 16h16a3 3 0 0 0 0-6 6 6 0 0 0-11-2 4 4 0 0 0-5 8Z"/><path d="M7 19l-1 2m6-2-1 2m6-2-1 2"/>'],[/vedas/i,'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4"/>'],[/moscas|señuelos/i,'<path d="M4 4l13 9v4a5 5 0 0 1-10 0v-2l3 2M4 9l13 4M8 4v6"/><circle cx="19" cy="12" r="2"/>'],[/recorridos/i,'<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h8a4 4 0 0 1 0 8H9a3 3 0 0 0 0 6h8"/>'],[/respaldo/i,'<path d="M5 16v5h14v-5M12 3v13m-5-5 5 5 5-5"/>'],[/costa|ríos|lagos|lagunas|afluentes|desembocaduras/i,'<path d="M2 9q5-6 10 0t10 0M2 15q5-6 10 0t10 0M2 21q5-6 10 0t10 0"/>']];
+ const paths=[[/actividad|pique|especies/i,'<path d="M3 12c5-7 12-7 16 0l3-4v8l-3-4c-4 7-11 7-16 0Z"/><circle cx="8" cy="11" r=".6"/>'],[/mapa|lugares|ubicaci/i,'<path d="M12 22s7-7 7-13a7 7 0 0 0-14 0c0 6 7 13 7 13Z"/><circle cx="12" cy="9" r="2.5"/>'],[/registrar captura/i,'<rect x="3" y="6" width="18" height="15" rx="3"/><path d="M8 6l2-3h4l2 3"/><circle cx="12" cy="13" r="4"/>'],[/condiciones|tiempo/i,'<path d="M3 16h16a3 3 0 0 0 0-6 6 6 0 0 0-11-2 4 4 0 0 0-5 8Z"/><path d="M7 19l-1 2m6-2-1 2m6-2-1 2"/>'],[/vedas/i,'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4"/>'],[/moscas|señuelos/i,'<path d="M4 4l13 9v4a5 5 0 0 1-10 0v-2l3 2M4 9l13 4M8 4v6"/><circle cx="19" cy="12" r="2"/>'],[/recorridos/i,'<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h8a4 4 0 0 1 0 8H9a3 3 0 0 0 0 6h8"/>'],[/respaldo/i,'<path d="M5 16v5h14v-5M12 3v13m-5-5 5 5 5-5"/>'],[/costa|ríos|lagos|lagunas|afluentes|desembocaduras/i,'<path d="M2 9q5-6 10 0t10 0M2 15q5-6 10 0t10 0M2 21q5-6 10 0t10 0"/>']];
  const p=paths.find(([re])=>re.test(label))?.[1]||'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h4"/>';
  return '<svg aria-hidden="true" width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none">'+p+'</svg>';
  }
@@ -1440,6 +1440,31 @@ function menuIcon(label){
     btn.textContent = "Consultar";
     btn.onclick = render;
     filters.append(btn);
+  }
+
+  // Replace only the existing Conditions menu entry, preserving the original water panel.
+  const weatherGroup=groups.find(g=>g.name==="Condiciones de pesca");
+  if(weatherGroup){
+    const waterPanel=weatherGroup.nodes[0],openWater=weatherGroup.open;
+    const frame=document.createElement("div"),controls=document.createElement("div"),weatherMount=document.createElement("div");
+    controls.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 12px";
+    const weatherButton=document.createElement("button"),waterButton=document.createElement("button");
+    for(const b of [weatherButton,waterButton]){b.type="button";b.style.cssText="min-height:46px;width:100%;margin:0;padding:8px;font-size:14px;border-radius:10px";}
+    weatherButton.textContent="Tiempo";waterButton.textContent="Condiciones del agua";controls.append(weatherButton,waterButton);
+    waterPanel.replaceWith(frame);frame.append(controls,weatherMount,waterPanel);waterPanel.hidden=true;
+    weatherGroup.name="Tiempo";weatherGroup.nodes=[frame];
+    let ready,loading;
+    const showWeather=()=>{
+      waterPanel.hidden=true;weatherMount.hidden=false;document.body.classList.remove("marine-open");
+      weatherButton.setAttribute("aria-pressed","true");waterButton.setAttribute("aria-pressed","false");
+      weatherButton.style.border="2px solid #59cbe4";waterButton.style.border="";
+      if(ready){ready();return}if(loading)return;
+      weatherMount.textContent="Cargando tiempo…";
+      loading=import("./tiempo.mjs?v=1").then(({weatherPanel})=>{weatherMount.replaceChildren();ready=weatherPanel(weatherMount,sites.slice(),sea,placeSearchPanel);if(!weatherMount.hidden)ready();}).catch(()=>{weatherMount.replaceChildren();const retry=document.createElement("button");retry.textContent="Reintentar tiempo";retry.onclick=showWeather;weatherMount.append(retry);}).finally(()=>{loading=null;});
+    };
+    weatherButton.onclick=showWeather;
+    waterButton.onclick=()=>{weatherMount.hidden=true;waterPanel.hidden=false;document.body.classList.add("marine-open");weatherButton.setAttribute("aria-pressed","false");waterButton.setAttribute("aria-pressed","true");weatherButton.style.border="";waterButton.style.border="2px solid #59cbe4";openWater?.();};
+    weatherGroup.open=showWeather;
   }
 
   const activity = document.createElement("div"), activitySites=sites.slice();
