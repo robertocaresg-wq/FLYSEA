@@ -1,3 +1,39 @@
+
+// Catálogo compartido de lugares, sin asignar regiones no verificadas.
+const fishingRegions=["Arica y Parinacota","Tarapacá","Antofagasta","Atacama","Coquimbo","Valparaíso","Metropolitana","O’Higgins","Maule","Ñuble","Biobío","La Araucanía","Los Ríos","Los Lagos","Aysén","Magallanes"];
+const fishingFold=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[’‘]/g,"'");
+let fishingCatalogPromise;
+function fishingCatalog(sites,sea){
+  fishingCatalogPromise ||= fetch("./aguas.json").then(r=>{if(!r.ok)throw Error("catálogo");return r.json()}).catch(()=>[]);
+  return fishingCatalogPromise.then(rows=>{
+    const known=new Map(sites.filter(s=>s[3]).map(s=>[fishingFold(s[0]),s[3]]));
+    const keys=new Set(sites.map(s=>[fishingFold(s[0]),s[1],s[2]].join("|")));
+    for(const [n,t,a,b] of rows){
+      if(!(sea?["Playa","Desembocadura"]:["Río","Estero","Lago","Laguna"]).includes(t)||!Number.isFinite(a)||!Number.isFinite(b)||b< -80)continue;
+      const k=[fishingFold(n),a,b].join("|");if(keys.has(k))continue;keys.add(k);
+      sites.push([n,a,b,known.get(fishingFold(n))||"",t]);
+    }
+    return sites;
+  });
+}
+function fishingPicker(sel,sites,sea){
+  const region=document.createElement("select"), search=document.createElement("input"), status=document.createElement("small");
+  const wrap=document.createElement("div");wrap.style.cssText="display:grid;gap:6px;width:100%";
+  region.setAttribute("aria-label","Región");region.replaceChildren(new Option("Todas las regiones",""),...fishingRegions.map(n=>new Option(n,n)),new Option("Región sin identificar","unknown"));
+  search.type="search";search.placeholder="Buscar lugar o sector";search.setAttribute("aria-label","Buscar lugar de pesca");
+  status.setAttribute("aria-live","polite");wrap.append(region,search,status);sel.parentElement.before(wrap);
+  const fill=()=>{
+    const old=sel.value,q=fishingFold(search.value),reg=region.value;
+    const rows=sites.map((s,i)=>({s,i})).filter(({s})=>(!reg||(reg==="unknown"?!s[3]:fishingFold(s[3])===fishingFold(reg)))&&fishingFold(s[0]+" "+(s[3]||"")+" "+(s[4]||"")).includes(q)).sort((a,b)=>a.s[0].localeCompare(b.s[0],"es"));
+    sel.replaceChildren(new Option("Selecciona un lugar",""),...rows.map(({s,i})=>new Option(s[0]+(s[3]?" · "+s[3]:""),i)));
+    if(rows.some(x=>String(x.i)===old))sel.value=old;
+    status.textContent=rows.length+" lugares encontrados";
+  };
+  region.onchange=search.oninput=fill;
+  for(const s of sites)if(!s[3]&&["Curiñanco","Calfuco","Mehuín","Niebla","Río San Pedro","Lago Ranco"].includes(s[0]))s[3]="Los Ríos";
+  fill();const ready=fishingCatalog(sites,sea).then(fill);
+  return {ready,reset(){region.value=search.value="";fill();}};
+}
 const $ = (id) => document.getElementById(id),
   msg = (s) => ($("status").textContent = s);
 let mode = "sea",
@@ -1177,7 +1213,7 @@ function menuIcon(label){
           return;
         }
         const gpsRequest=request;
-        navigator.geolocation.getCurrentPosition(
+        picker.ready.then(()=>navigator.geolocation.getCurrentPosition(
           (p) => {
             if (request!==gpsRequest) return;
             const a = p.coords.latitude,
@@ -1201,7 +1237,7 @@ function menuIcon(label){
               " · GPS no disponible. Puedes cambiar el sector.";
           },
           { timeout: 8000 },
-        );
+        ));
       },
     };
     if (local) groups.unshift(group);
@@ -1228,13 +1264,10 @@ function menuIcon(label){
       heading.innerHTML='<div><small>CONDICIONES DE PESCA</small><h2></h2><span>Agua dulce · ubicación referencial, no indica acceso autorizado</span></div><button type="button">GPS</button>';
       el.querySelector("h2").replaceWith(heading);
       heading.querySelector("button").onclick=()=>{search.value='';fill();located=false;group.open()};
-      const search=document.createElement("input");search.type="search";search.placeholder="Buscar río, lago o sector";search.setAttribute("aria-label","Buscar lugar de pesca");
-      filters.prepend(search);sel.parentElement.firstChild.textContent="Lugares destacados ";
-      const fill=()=>{const old=sel.value;const q=search.value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();sel.replaceChildren();sites.forEach((s,i)=>{if(s[0].normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().includes(q))sel.add(new Option(s[0]+(s[3]?" · "+s[3]:""),i))});if([...sel.options].some(o=>o.value===old))sel.value=old;};
-      let searchTimer;search.oninput=()=>{fill();clearTimeout(searchTimer);searchTimer=setTimeout(render,350)};
-      fetch("./aguas.json").then(r=>r.json()).then(rows=>{for(const [n,t,a,b] of rows){if(["Río","Estero","Lago","Laguna"].includes(t)&&Number.isFinite(a)&&Number.isFinite(b)&&!sites.some(s=>s[0]===n))sites.push([n,a,b,a< -43.8?"Aysén":""])}fill()}).catch(()=>{});
-      fill();
+      heading.querySelector("button").onclick=()=>{picker.reset();located=false;group.open()};
+
     }
+    const picker=fishingPicker(sel,sites,sea);
     date.value = new Intl.DateTimeFormat("sv-SE", {
       timeZone: "America/Santiago",
       year: "numeric",
@@ -1248,7 +1281,7 @@ function menuIcon(label){
     let request = 0;
     async function render() {
       const id = ++request;
-      if(sel.selectedIndex<0){out.textContent="No se encontraron lugares. Cambia la búsqueda.";return;}
+      if(sel.selectedIndex<0||sel.value===""){out.textContent="No se encontraron lugares. Cambia la búsqueda.";return;}
       const [, lat, lon] = sites[+sel.value];
       if(local&&!sea)el.querySelector(".coast h2").textContent=sites[+sel.value][0];
       const day = date.value;
