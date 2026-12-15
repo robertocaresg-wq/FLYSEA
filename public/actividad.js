@@ -207,7 +207,7 @@ function actividad(el, sites, sea) {
     }
   };
   let selectedDate="";
-  calendar.onchange=()=>{if(calendar.value){selectedDate=calendar.value;render();log();}};
+  calendar.onchange=()=>{selectedDate=calendar.value||"";render();log();};
   function shiftDay(n){const d=new Date((calendar.value||new Date().toISOString().slice(0,10))+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);selectedDate=d.toISOString().slice(0,10);render();log();}
   el.querySelector("[data-prev]").onclick=()=>shiftDay(-1);
   el.querySelector("[data-next]").onclick=()=>shiftDay(1);
