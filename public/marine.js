@@ -55,7 +55,7 @@ function marinePanel(el, sites) {
           ),
         );
         const best = Math.min(...distances);
-        port.value = String(distances.indexOf(best));
+        port.value = String(distances.indexOf(best));picker.sync();
         load(
           "GPS · Referencia más cercana a " + Math.round(best / 1000) + " km",
         );
