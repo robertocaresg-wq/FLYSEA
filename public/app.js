@@ -1465,6 +1465,8 @@ function menuIcon(label){
   back.textContent = "Volver al menú";
   back.hidden = true;
   header.append(back);
+  header.classList.add("compactFishingHeader");
+  const compactStyle=document.createElement("style");compactStyle.textContent=`body:not(.activity-open) .compactFishingHeader{padding:6px 12px;min-height:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px} .compactFishingHeader h1{font-size:19px;letter-spacing:2px;margin:0} .compactFishingHeader>small{display:none} .compactFishingHeader>p{margin:0;font-size:12px} .compactFishingHeader #modeTitle{font-size:15px;margin:0;flex:1} .compactFishingHeader #modeLicense{font-size:12px;padding:2px 0;flex-basis:100%} .compactFishingHeader #panel{margin:0;flex-basis:100%} .compactFishingHeader #panel details{margin:0;padding:3px 8px} .compactFishingHeader #panel summary{min-height:30px;font-size:12px} .compactFishingHeader button:not([hidden]){min-height:34px;padding:4px 8px;margin:0;font-size:12px} .compactFishingHeader #installApp:not([hidden]){font-size:11px} `;document.head.append(compactStyle);
   document.addEventListener("openmap", () => show(mapGroup));
   function show(g) {
     const marineOpen =
