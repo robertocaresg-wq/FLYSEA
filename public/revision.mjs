@@ -490,3 +490,21 @@ async function readDocument(input,msg){
 }
 
 if(window.member?.admin)import('./notices.mjs').catch(()=>console.warn('Avisos no disponibles'));
+
+/* Captura adicional de dos caras: conserva el flujo de PDF existente. */
+if(el("user")){
+ function installTwoSides(input){
+  if(!input||input.dataset.twoSides)return;input.dataset.twoSides="yes";
+  const box=document.createElement("details");box.style.cssText="padding:10px;margin:8px 0";const title=document.createElement("summary");title.textContent="Fotografiar documento por ambos lados";box.append(title);
+  const sides=[];for(const name of ["Anverso","Reverso"]){const label=document.createElement("label");label.textContent=name;const f=document.createElement("input");f.type="file";f.accept="image/*";f.setAttribute("capture","environment");const preview=document.createElement("img");preview.hidden=true;preview.style.cssText="max-width:100%;max-height:180px;object-fit:contain";let url;f.onchange=()=>{if(url)URL.revokeObjectURL(url);preview.hidden=!f.files.length;if(f.files.length){url=URL.createObjectURL(f.files[0]);preview.src=url}};label.append(f,preview);box.append(label);sides.push(f)}
+  const msg=document.createElement("small");msg.setAttribute("role","status");const go=document.createElement("button");go.type="button";go.textContent="Usar ambas fotografías";box.append(go,msg);
+  go.onclick=async()=>{if(sides.some(f=>!f.files.length)){msg.textContent="Fotografía ambos lados primero.";return}if(input.disabled){msg.textContent="Espera a que esté disponible la carga.";return}go.disabled=true;try{
+   const images=[];for(const f of sides){const im=await createImageBitmap(f.files[0]);const scale=Math.min(1,1400/Math.max(im.width,im.height));const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(im.width*scale));canvas.height=Math.max(1,Math.round(im.height*scale));canvas.getContext("2d").drawImage(im,0,0,canvas.width,canvas.height);im.close();const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.82));if(!blob)throw Error();images.push({w:canvas.width,h:canvas.height,bytes:new Uint8Array(await blob.arrayBuffer())})}
+   const enc=new TextEncoder(),chunks=[],offsets=[0];let size=0;function push(v){const b=typeof v==="string"?enc.encode(v):v;chunks.push(b);size+=b.length}function obj(n,parts){offsets[n]=size;push(n+" 0 obj\n");for(const p of parts)push(p);push("\nendobj\n")}
+   push("%PDF-1.4\n");obj(1,["<< /Type /Catalog /Pages 2 0 R >>"]);obj(2,["<< /Type /Pages /Count 2 /Kids [3 0 R 6 0 R] >>"]);images.forEach((im,i)=>{const n=3+i*3,w=im.w,h=im.h;obj(n,["<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+w+" "+h+"] /Resources << /XObject << /Im "+(n+1)+" 0 R >> >> /Contents "+(n+2)+" 0 R >>"]);obj(n+1,["<< /Type /XObject /Subtype /Image /Width "+w+" /Height "+h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+im.bytes.length+" >>\nstream\n",im.bytes,"\nendstream"]);const draw="q "+w+" 0 0 "+h+" 0 0 cm /Im Do Q";obj(n+2,["<< /Length "+draw.length+" >>\nstream\n"+draw+"\nendstream"])});
+   const xref=size;push("xref\n0 9\n0000000000 65535 f \n");for(let i=1;i<=8;i++)push(String(offsets[i]).padStart(10,"0")+" 00000 n \n");push("trailer\n<< /Size 9 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF");const file=new File(chunks,"documento-ambos-lados.pdf",{type:"application/pdf"});if(file.size>8388608)throw Error();const dt=new DataTransfer();dt.items.add(file);input.files=dt.files;input.dispatchEvent(new Event("change",{bubbles:true}));msg.textContent="Ambas caras preparadas. Revisa los datos y continúa con el guardado habitual.";
+  }catch{msg.textContent="No se pudieron preparar las fotos. Intenta nuevamente."}finally{go.disabled=false}};
+  input.closest("label").after(box);
+ }
+ for(const id of ["singlePDF","pdf","pdfInland","identityFile"])installTwoSides(el(id));
+}
