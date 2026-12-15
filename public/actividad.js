@@ -211,7 +211,7 @@ function actividad(el, sites, sea) {
       txt(180,269,"Vis. "+fmt("visibility"," m")+" · Rad. "+fmt("shortwave_radiation"," W/m²"),11);txt(180,283,"Luna "+(moon===null?"—":moon+"%")+" · Actividad de peces",11);
       const score=solarDay?.score?.(solarDay.start+i*3600000);const count=Number.isFinite(score)?[0,60,70,80].filter(v=>score>=v).length:0;for(let j=0;j<4;j++){const x=111+j*36;n("path",{d:"M"+x+" 299q12-14 24 0l9-7v14l-9-7q-12 14-24 0Z",fill:"none",stroke:j<count?"#71df7c":"#7775","stroke-width":2,"stroke-linejoin":"round"});}txt(180,322,Number.isFinite(score)?"Índice orientativo":"Actividad sin datos",10);
       }
-      slider.oninput=drawSummary;const heading=document.createElement("div");heading.style.cssText="text-align:left;padding:4px 8px";const dateLabel=document.createElement("small");dateLabel.textContent=solarDay?new Intl.DateTimeFormat("es-CL",{dateStyle:"full"}).format(new Date(solarDay.start)):"";const state=document.createElement("div");state.textContent="Estado de las condiciones";state.style.cssText="font-size:clamp(15px,4vw,22px);font-weight:650";heading.append(dateLabel,state);const dialRow=document.createElement("div");dialRow.style.cssText="position:relative;width:100%";dialRow.append(dial);for(const [delta,side] of [[-1,"left"],[1,"right"]]){const arrow=document.createElement("button");arrow.type="button";arrow.textContent=delta<0?"‹":"›";arrow.setAttribute("aria-label",delta<0?"Hora anterior":"Hora siguiente");arrow.style.cssText="position:absolute;bottom:0;"+side+":0;width:28px;min-height:32px;padding:0;background:transparent;border:0;color:#168cff;font-size:28px";arrow.onclick=()=>{slider.value=String(Math.max(0,Math.min(23,Number(slider.value)+delta)));drawSummary();};dialRow.append(arrow);}wrap.append(heading,dialRow,slider);const ticks=document.createElement("div");ticks.style.cssText="display:flex;justify-content:space-between;font-size:11px";for(const t of ["00 h","06 h","12 h","18 h","23 h"]){const s=document.createElement("span");s.textContent=t;ticks.append(s);}wrap.append(ticks);const strip=document.createElement("div");strip.style.cssText="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:5px 0;width:100%";Array.from(day.options).slice(0,7).forEach((opt,j)=>{const btn=document.createElement("button");btn.type="button";const selected=day.value===opt.value;btn.style.setProperty("display","flex","important");btn.style.cssText+=";flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;width:100%;margin:0;padding:2px 0;border:0;background:transparent;color:CanvasText";const date=opt.text.split(" · ")[0],parts=date.split("/"),d=new Date(parts.reverse().join("-")+"T12:00:00");const label=document.createElement("small");label.textContent=Number.isFinite(+d)?new Intl.DateTimeFormat("es-CL",{weekday:"short"}).format(d):"";label.style.cssText="font-size:11px";const badge=document.createElement("span");const level=opt.text.split(" · ")[1]||"";badge.textContent=level;badge.style.cssText="font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:4px;padding:2px;color:#111;background:"+(/muy alta|excelente/i.test(level)?"#72ed78":/alta|buena/i.test(level)?"#a6df70":/media|moderada/i.test(level)?"#f4d66b":"#aeb8c7");const num=document.createElement("span");num.textContent=date.split("/")[0];num.style.cssText="display:grid;place-items:center;width:clamp(26px,9vw,42px);aspect-ratio:1;border:1px solid #59d5eb;border-radius:50%;font-size:13px;background:"+(selected?"#59d5eb":"transparent")+";color:"+(selected?"#163e48":"CanvasText");btn.setAttribute("aria-pressed",String(selected));btn.append(badge,num,label);btn.onclick=()=>{day.value=opt.value;day.onchange();tabContent();};strip.append(btn);});wrap.append(strip);const note=document.createElement("p");note.style.cssText="font-size:10px;margin:4px 0";note.textContent="Pronóstico modelado · — sin datos disponibles";wrap.append(note);tabDialog.append(wrap);drawSummary();
+      slider.oninput=drawSummary;const heading=document.createElement("div");heading.style.cssText="text-align:left;padding:4px 8px";const dateLabel=document.createElement("small");dateLabel.textContent=solarDay?new Intl.DateTimeFormat("es-CL",{dateStyle:"full"}).format(new Date(solarDay.start)):"";const state=document.createElement("div");state.textContent="Estado de las condiciones";state.style.cssText="font-size:clamp(15px,4vw,22px);font-weight:650";heading.append(dateLabel,state);const dialRow=document.createElement("div");dialRow.style.cssText="position:relative;width:100%";dialRow.append(dial);for(const [delta,side] of [[-1,"left"],[1,"right"]]){const arrow=document.createElement("button");arrow.type="button";arrow.textContent=delta<0?"‹":"›";arrow.setAttribute("aria-label",delta<0?"Hora anterior":"Hora siguiente");arrow.style.cssText="position:absolute;bottom:0;"+side+":0;width:28px;min-height:32px;padding:0;background:transparent;border:0;color:#168cff;font-size:28px";arrow.onclick=()=>{slider.value=String(Math.max(0,Math.min(23,Number(slider.value)+delta)));drawSummary();};dialRow.append(arrow);}wrap.append(heading,dialRow,slider);const ticks=document.createElement("div");ticks.style.cssText="display:flex;justify-content:space-between;font-size:11px";for(const t of ["00 h","06 h","12 h","18 h","23 h"]){const s=document.createElement("span");s.textContent=t;ticks.append(s);}wrap.append(ticks);const strip=document.createElement("div");strip.style.cssText="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:5px 0;width:100%";Array.from(day.options).slice(0,7).forEach((opt,j)=>{const btn=document.createElement("button");btn.type="button";const selected=day.value===opt.value;btn.style.setProperty("display","flex","important");btn.style.cssText+=";flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;width:100%;margin:0;padding:2px 0;border:0;background:transparent;color:CanvasText";const date=opt.text.split(" · ")[0],parts=date.split("/"),d=new Date(parts.reverse().join("-")+"T12:00:00");const label=document.createElement("small");label.textContent=Number.isFinite(+d)?new Intl.DateTimeFormat("es-CL",{weekday:"short"}).format(d):"";label.style.cssText="font-size:11px";const badge=document.createElement("span");const level=opt.text.split(" · ")[1]||"";badge.textContent=level;badge.style.cssText="font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:4px;padding:2px;color:#111;background:"+(/muy alta|excelente/i.test(level)?"#72ed78":/alta|buena/i.test(level)?"#a6df70":/media|moderada/i.test(level)?"#f4d66b":"#aeb8c7");const num=document.createElement("span");num.textContent=date.split("/")[0];num.style.cssText="display:grid;place-items:center;width:clamp(26px,9vw,42px);aspect-ratio:1;border:1px solid #59d5eb;border-radius:50%;font-size:13px;background:"+(selected?"#59d5eb":"transparent")+";color:"+(selected?"#163e48":"CanvasText");btn.setAttribute("aria-pressed",String(selected));btn.append(badge,num,label);btn.onclick=()=>{day.value=opt.value;day.onchange();tabContent();};strip.append(btn);});wrap.append(strip);const note=document.createElement("p");note.style.cssText="font-size:10px;margin:4px 0";note.textContent="Pronóstico modelado · — sin datos disponibles";wrap.append(note);const locationRow=document.createElement("div");locationRow.style.cssText="display:flex;gap:8px;align-items:center;width:100%;padding:8px 4px;box-sizing:border-box";const locationButton=document.createElement("button");locationButton.type="button";locationButton.style.cssText="flex:1;min-width:0;white-space:normal;text-align:left;font-size:15px";locationButton.textContent=(sites[+place.value]?.[0]||"Elegir lugar")+" ▾";locationButton.onclick=()=>place.click();const gpsButton=document.createElement("button");gpsButton.type="button";gpsButton.textContent="GPS";gpsButton.style.cssText="width:auto;min-width:64px";gpsButton.onclick=gps;locationRow.append(locationButton,gpsButton);wrap.append(locationRow);tabDialog.append(wrap);drawSummary();
     }else if(activeTab==="Luna"){
       const angle=Astronomy.MoonPhase(new Date((calendar.value||new Date().toISOString().slice(0,10))+"T12:00:00"));
       const fraction=(1-Math.cos(angle*Math.PI/180))/2;
@@ -578,6 +578,7 @@ function actividad(el, sites, sea) {
   place.onchange = () => {
     note.textContent = "Selección manual";
     render();
+    if(tabDialog.open)tabContent();
     log();
   };
   day.onchange = () => {
@@ -600,39 +601,29 @@ function actividad(el, sites, sea) {
     }
   }
   async function gps() {
-    await extra;
-    const id = serial;
-    note.textContent = "Buscando el sector más cercano…";
-    const fail = () => {
-      if (id === serial)
-        note.textContent =
-          "GPS no disponible. Selecciona el sector manualmente.";
-    };
-    if (!navigator.geolocation) return fail();
-    navigator.geolocation.getCurrentPosition(
-      ({ coords: c }) => {
-        if (id !== serial) return;
-        const distances = sites.map(
-          ([, a, b]) =>
-            111 *
-            Math.hypot(
-              a - c.latitude,
-              (b - c.longitude) * Math.cos((c.latitude * Math.PI) / 180),
-            ),
-        );
-        gpsCoords=c;
-        search.value = "";
-        options(distances.indexOf(Math.min(...distances)));
-        note.textContent =
-          "GPS · lugar más cercano · " +
-          Math.round(Math.min(...distances)) +
-          " km";
-        render();
-        log();
-      },
-      fail,
-      { timeout: 9000 },
-    );
+    const id=serial;
+    note.textContent="Localizando tu posición…";
+    const fail=()=>{if(id===serial){note.textContent="GPS no disponible. Selecciona el lugar manualmente.";if(tabDialog.open&&activeTab==="Resumen")tabContent();}};
+    if(!navigator.geolocation)return fail();
+    navigator.geolocation.getCurrentPosition(async ({coords:c})=>{
+      if(id!==serial)return;
+      gpsCoords=c;search.value="";
+      const fallback="Ubicación actual ("+c.latitude.toFixed(4)+", "+c.longitude.toFixed(4)+")";
+      let idx=sites.findIndex(s=>s[4]==="GPS");
+      const entry=[fallback,c.latitude,c.longitude,"","GPS"];
+      if(idx<0){idx=sites.length;sites.push(entry);}else sites[idx]=entry;
+      options(idx);render();if(tabDialog.open)tabContent();
+      const current=serial;
+      try{
+        const q=new URLSearchParams({lat:c.latitude,lon:c.longitude,format:"jsonv2",zoom:"14",addressdetails:"1","accept-language":"es"});
+        const response=await fetch("https://nominatim.openstreetmap.org/reverse?"+q,{signal:AbortSignal.timeout(6000)});
+        if(!response.ok)return;
+        const data=await response.json(),ad=data.address||{};
+        const name=ad.village||ad.town||ad.city||ad.hamlet||ad.suburb||ad.municipality||data.name;
+        if(name&&serial===current&&Number(place.value)===idx){entry[0]=name;entry[3]=ad.state||"";options(idx);if(tabDialog.open)tabContent();}
+      }catch{}
+      note.textContent="GPS · coordenadas actuales";
+    },fail,{enableHighAccuracy:true,timeout:12000,maximumAge:30000});
   }
   el.querySelector(".solLocation button").onclick = gps;
   return () => {
