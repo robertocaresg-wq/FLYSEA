@@ -73,7 +73,7 @@ function actividad(el, sites, sea) {
           continue;
         if (lon < -80 || !Number.isFinite(lat) || !Number.isFinite(lon))
           continue;
-        sites.push([name, lat, lon, lat < -43.8 ? "Aysén" : "", type]);
+        sites.push([name, lat, lon, "", type]);
       }
     })
     .catch(() => {});
@@ -223,7 +223,7 @@ function actividad(el, sites, sea) {
     const distance=([,a,b])=>gpsCoords?111*Math.hypot(a-gpsCoords.latitude,(b-gpsCoords.longitude)*Math.cos(gpsCoords.latitude*Math.PI/180)):0;
     const ranked=sites.map((s,i)=>({s,i})).sort((a,b)=>distance(a.s)-distance(b.s));
     ranked.forEach(({s:[n,a,b],i}) => {
-      if (i === keep || (list.length < 100 && fold(n).includes(q)))
+      if (i === keep || (fold(n).includes(q)))
         list.push(
           new Option(n + (gpsCoords?" · "+Math.round(distance(sites[i]))+" km":""), i),
         );
@@ -232,6 +232,7 @@ function actividad(el, sites, sea) {
     if (keep !== undefined) place.value = keep;
   }
   options(0);
+  placeSearchPanel(place,sites,sea);
   search.oninput = async () => {
     await extra;
     serial++;
