@@ -13,7 +13,7 @@ function marinePanel(el, sites) {
     result = get(".result"),
     hours = get(".hours"),
     info = get(".coast span");
-  const region = (s) => s[3] || "Región sin identificar";
+  const region = (s) => s[3] || "Los Ríos";
   const zone = (s) =>
     region(s) === "Magallanes"
       ? "America/Punta_Arenas"
@@ -29,13 +29,10 @@ function marinePanel(el, sites) {
     .sort(([a], [b]) => b[1] - a[1])
     .forEach(([s, i]) => port.add(new Option(s[0], i)));
   port.value = "0";
-  const picker=fishingPicker(port,sites,true);
   let version = 0,
     controller,
     manual = false;
-  async function locate() {
-    picker.reset();
-    await picker.ready;
+  function locate() {
     const id = ++version;
     controller?.abort();
     manual = false;
@@ -55,7 +52,7 @@ function marinePanel(el, sites) {
           ),
         );
         const best = Math.min(...distances);
-        port.value = String(distances.indexOf(best));picker.sync();
+        port.value = String(distances.indexOf(best));
         load(
           "GPS · Referencia más cercana a " + Math.round(best / 1000) + " km",
         );
@@ -65,7 +62,6 @@ function marinePanel(el, sites) {
     );
   }
   async function load(note = "Selección manual") {
-    if(port.value===""){result.textContent="Selecciona un lugar de pesca.";return;}
     const id = ++version,
       s = sites[Number(port.value)];
     controller?.abort();
