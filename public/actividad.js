@@ -144,7 +144,7 @@ function actividad(el, sites, sea) {
    <div class="tabs"><button data-luna>Luna</button><button class="chosen" data-top>Actividad</button><button data-pressure>Barómetro</button><button data-options aria-label="Opciones">•••</button></div>
    <div class="headline"><div class="emblem"></div><div class="caption">ACTIVIDAD DE LOS PECES</div><button data-list aria-label="Ver períodos">☷</button></div>
  </div>
- <label class="solPlace"><select aria-label="Lugar de pesca"></select></label><details class="solLocation"><summary>Buscar lugar de pesca · Región y sector</summary><label>Región<select class="locationRegion" aria-label="Región"></select></label><label>Buscar sector o localidad<input type="search" placeholder="Nombre del río, lago, playa o sector"></label><div class="locationCount" aria-live="polite"></div><div class="locationResults"></div><button type="button" data-gps>Usar GPS</button></details><small></small>
+ <label class="solPlace"><select aria-label="Lugar de pesca"></select></label><details class="solLocation"><summary>Buscar lugar de pesca · Región y sector</summary><label>Región<select class="locationRegion" aria-label="Región"></select></label><label>Localidad<input class="locationLocality" type="search" placeholder="Buscar localidad"></label><label>Lugar o sector<input class="locationSearch" type="search" placeholder="Nombre del río, lago, playa o sector"></label><div class="locationCount" aria-live="polite"></div><div class="locationResults"></div><button type="button" data-gps>Usar GPS</button></details><small></small>
  <label hidden>Fecha de actividad<select></select></label><div class="solNav" ><button type="button" data-prev aria-label="Día anterior">‹</button><input type="date" aria-label="Elegir día completo" style="flex:1;min-width:0"><button type="button" data-next aria-label="Día siguiente">›</button></div><div class="sol"></div>
  <details class="solContext"><summary>Información ambiental y metodología</summary><p>Estimación orientativa solunar, sin garantía científica de captura. El nivel diario resume el pico horario estimado según fase y pasos lunares, amanecer y atardecer. Los factores ambientales se muestran como contexto y no modifican el índice.</p>
  <p class="env"></p><a href="https://open-meteo.com/" target="_blank" rel="noopener">Modelos Open-Meteo</a></details>`;
@@ -152,7 +152,8 @@ function actividad(el, sites, sea) {
     box = el.querySelector(".sol"),
     note = el.querySelector("small"),
     env = el.querySelector(".env");
-  const search = el.querySelector(".solLocation input[type=search]");
+  const locality=el.querySelector(".locationLocality");
+  const search = el.querySelector(".locationSearch");
   const regionFilter=el.querySelector(".locationRegion"), results=el.querySelector(".locationResults"), count=el.querySelector(".locationCount");
   regionFilter.replaceChildren(new Option("Todas las regiones",""),...regions.map(n=>new Option(n,n)),new Option("Región sin identificar","unknown"));
   const calendar=el.querySelector("input[type=date]");
@@ -224,7 +225,7 @@ function actividad(el, sites, sea) {
   el.querySelector("[data-next]").onclick=()=>shiftDay(1);
   let gpsCoords=null;
   function options(keep) {
-    const q=fold(search.value), region=regionFilter.value;
+    const q=fold(search.value), loc=fold(locality.value), region=regionFilter.value;
     const distance=([,a,b])=>gpsCoords?111*Math.hypot(a-gpsCoords.latitude,(b-gpsCoords.longitude)*Math.cos(gpsCoords.latitude*Math.PI/180)):0;
     const ranked=sites.map((s,i)=>({s,i})).filter(({s})=>(!region||(region==="unknown"?!s[3]:fold(s[3])===fold(region)))&&fold(s[0]+" "+(s[3]||"")+" "+(s[4]||"")).includes(q)).sort((a,b)=>gpsCoords?distance(a.s)-distance(b.s):a.s[0].localeCompare(b.s[0],"es"));
     const label=s=>s[0]+(s[3]?" · "+s[3]:" · Región sin identificar")+(gpsCoords?" · "+Math.round(distance(s))+" km":"");
@@ -247,7 +248,7 @@ function actividad(el, sites, sea) {
     more();
   }
   options(0);
-  search.oninput=()=>options();
+  search.oninput=locality.oninput=()=>options();
   regionFilter.onchange=()=>options();
   extra.then(()=>options(Number(place.value)));
 
@@ -530,7 +531,7 @@ function actividad(el, sites, sea) {
             ),
         );
         gpsCoords=c;
-        search.value = "";
+        search.value = locality.value = "";
         regionFilter.value="";
         options(distances.indexOf(Math.min(...distances)));
         note.textContent =
