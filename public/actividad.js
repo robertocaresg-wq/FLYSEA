@@ -133,7 +133,7 @@ function actividad(el, sites, sea) {
  .fishActivity .solLocation input{width:100%}
  </style>
  <div class="solHead">
-   <div class="tabs"><button data-luna>Luna</button><button class="chosen" data-top>Actividad</button><button data-pressure>Barómetro</button><button data-options aria-label="Opciones">•••</button></div>
+   <div class="tabs"><button data-luna>Luna</button><button class="chosen" data-top>Actividad</button><button data-pressure>Barómetro</button><button data-options aria-label="Opciones" style="display:flex!important;visibility:visible!important;opacity:1!important;flex:0 0 48px;min-width:48px;justify-content:center;align-items:center;font-size:22px;position:relative;z-index:32">•••</button></div>
    <div class="headline"><div class="emblem"></div><div class="caption">ACTIVIDAD DE LOS PECES</div><button data-list aria-label="Ver períodos">☷</button></div>
  </div>
  <label class="solPlace"><select aria-label="Lugar de pesca"></select></label><details class="solLocation"><summary>Buscar otro lugar · GPS</summary><label>Buscar sector<input type="search" placeholder="Nombre del lugar"></label><button type="button">Usar GPS</button></details><small></small>
@@ -206,7 +206,7 @@ function actividad(el, sites, sea) {
       const line=document.createElementNS(svg.namespaceURI,"polyline");line.setAttribute("points",valid.map((r,i)=>(10+i*300/Math.max(1,valid.length-1))+","+(105-(r.value-lo)/Math.max(0.1,hi-lo)*90)).join(" "));line.setAttribute("fill","none");line.setAttribute("stroke","#229aff");line.setAttribute("stroke-width","2.5");svg.append(line);tabDialog.append(svg);
       for(const r of valid){const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #8885";const time=document.createElement("span"),value=document.createElement("span");time.textContent=r.time;value.textContent=r.value.toFixed(1)+" hPa";row.append(time,value);tabDialog.append(row);}
     }else if(activeTab==="Opciones"){
-      const overviewPlot=box.querySelector(".plot");if(overviewPlot){const preview=overviewPlot.cloneNode(true);preview.style.cursor="pointer";preview.onclick=()=>openTab("Actividad");tabDialog.append(preview);}
+      
       const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#7775";
       const entries=[["Resumen","list"],[sea?"Mareas":"Nivel del agua","water"],["Sol","sun"],["Luna","moon"],["Actividad","fish"],["Barómetro","gauge"],[sea?"Oleaje":"Caudal","wave"],["Viento","wind"],["Tiempo","cloud"],[sea?"Mar":"Agua dulce","water"],["Probabilidad","bars"],["Aire","air"]];
       const paths={list:"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",water:"M2 8q5-5 10 0t10 0 M2 15q5-5 10 0t10 0",sun:"M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2 M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12",moon:"M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12",fish:"M2 12q8-12 16-3l4-4v14l-4-4Q10 24 2 12z",gauge:"M3 18a10 10 0 1 1 18 0 M12 15l5-7",wave:"M2 20Q4 2 18 5Q8 8 14 15Q18 20 22 16",wind:"M2 8h14q6 0 3-5 M2 12h18 M2 16h12q6 0 3 5",cloud:"M5 18a5 5 0 0 1 0-10q5-8 11 0a5 5 0 1 1 2 10z",bars:"M4 20V9h3v11z M10 20V3h3v17z M16 20V13h3v7z",air:"M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20 M7 9h1 M15 7h1 M13 16h1"};
