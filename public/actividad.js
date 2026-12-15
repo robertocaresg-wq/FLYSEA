@@ -180,7 +180,7 @@ function actividad(el, sites, sea) {
     tabDialog.replaceChildren();
     const head=document.createElement("div");head.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:12px";
     const title=document.createElement("h2");title.textContent=activeTab;
-    const close=document.createElement("button");close.type="button";close.textContent="Cerrar";close.style.cssText="width:auto;white-space:nowrap";close.onclick=()=>tabDialog.close();head.append(title,close);tabDialog.append(head);
+    const close=document.createElement("button");close.type="button";close.textContent="Cerrar";close.style.cssText="width:auto;white-space:nowrap";close.onclick=()=>{tabDialog.close();tabDialog.removeAttribute("open");};head.append(title,close);tabDialog.append(head);
     const context=document.createElement("p");context.textContent=(sites[+place.value]?.[0]||"")+" · "+calendar.value;tabDialog.append(context);
     if(activeTab==="Luna"){
       const lunar=box.querySelector(".lunar");
@@ -199,11 +199,13 @@ function actividad(el, sites, sea) {
       const info=el.querySelector(".solContext");if(info){const copy=info.cloneNode(true);copy.open=true;tabDialog.append(copy);}
     }
   }
-  function openTab(name){activeTab=name;tabContent();if(!tabDialog.open)tabDialog.showModal();}
-  el.querySelector("[data-luna]").onclick=()=>openTab("Luna");
-  el.querySelector("[data-pressure]").onclick=()=>openTab("Barómetro");
+  function openTab(name){activeTab=name;tabContent();if(!tabDialog.open){try{tabDialog.showModal();}catch{tabDialog.setAttribute("open","");}}}
+  tabDialog.style.zIndex="30000";
+  el.querySelector(".solHead").style.zIndex="30";
+  el.querySelector(".tabs").style.pointerEvents="auto";
+  for(const [selector,name] of [["[data-luna]","Luna"],["[data-pressure]","Barómetro"],["[data-options]","Opciones"]]){const button=el.querySelector(selector);button.type="button";button.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openTab(name);});}
   el.querySelector("[data-env]").onclick=()=>jump(".solContext");
-  el.querySelector("[data-options]").onclick=()=>openTab("Opciones");
+
   el.querySelector("[data-top]").onclick=el.querySelector("[data-start]").onclick=()=>{el.scrollTop=0;el.onscroll();};
   el.querySelector("[data-map]").onclick=()=>jump(".solLocation");
   el.querySelector("[data-week]").onclick=()=>jump(".solWeekly");
