@@ -1460,7 +1460,7 @@ function menuIcon(label){
       weatherButton.style.border="2px solid #59cbe4";waterButton.style.border="";
       if(ready){ready();return}if(loading)return;
       weatherMount.textContent="Cargando tiempo…";
-      loading=import("./tiempo.mjs?v=4").then(({weatherPanel})=>{weatherMount.replaceChildren();ready=weatherPanel(weatherMount,sites.slice(),sea,placeSearchPanel);if(!weatherMount.hidden)ready();}).catch(()=>{weatherMount.replaceChildren();const retry=document.createElement("button");retry.textContent="Reintentar tiempo";retry.onclick=showWeather;weatherMount.append(retry);}).finally(()=>{loading=null;});
+      loading=import("./tiempo.mjs?v=5").then(({weatherPanel})=>{weatherMount.replaceChildren();ready=weatherPanel(weatherMount,sites.slice(),sea,placeSearchPanel);if(!weatherMount.hidden)ready();}).catch(()=>{weatherMount.replaceChildren();const retry=document.createElement("button");retry.textContent="Reintentar tiempo";retry.onclick=showWeather;weatherMount.append(retry);}).finally(()=>{loading=null;});
     };
     weatherButton.onclick=showWeather;
     waterButton.onclick=()=>{weatherMount.hidden=true;waterPanel.hidden=false;document.body.classList.add("marine-open");weatherButton.setAttribute("aria-pressed","false");waterButton.setAttribute("aria-pressed","true");weatherButton.style.border="";waterButton.style.border="2px solid #59cbe4";openWater?.();};
