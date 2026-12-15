@@ -344,19 +344,22 @@ window.showRisk=(host,rows)=>{
 const worker=navigator.serviceWorker;
 const buildVersion=new URL(import.meta.url).searchParams.get("v");
 const refreshVersion=el("refreshVersion");
-function offerRefresh(){
+let dismissedVersion="";
+function offerRefresh(version){
+  if(dismissedVersion===version)return;
   if(el("versionNotice"))return;
   const notice=document.createElement("div");
   notice.id="versionNotice";
-  notice.style.cssText="position:fixed;z-index:20000;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;align-items:center;justify-content:center;gap:12px;background:#14243c;color:white;padding:12px;font:15px system-ui";
-  notice.textContent="Nueva versión disponible. Guarda tus cambios antes de recargar.";
+  notice.style.cssText="position:fixed;z-index:20000;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:#14243c;color:white;padding:12px;box-sizing:border-box;font:14px system-ui";
+  const message=document.createElement("span");message.textContent="Nueva versión disponible. Guarda tus cambios antes de recargar.";message.style.cssText="flex:1 1 180px;min-width:0";notice.append(message);
+  const buttons=document.createElement("div");buttons.style.cssText="display:flex;gap:8px;flex:0 0 auto;margin-left:auto";notice.append(buttons);
   for(const label of ["Recargar","Luego"]){
     const button=document.createElement("button");
     button.type="button";
-    button.style.cssText="width:auto;margin:0;padding:8px;font-size:14px";
+    button.style.cssText="width:auto!important;min-width:max-content;flex:none;margin:0;padding:9px 12px;font-size:14px;white-space:nowrap;word-break:normal;overflow-wrap:normal;border-radius:9px";
     button.textContent=label;
-    button.onclick=()=>label==="Luego"?notice.remove():location.reload();
-    notice.append(button);
+    button.onclick=()=>{if(label==="Luego"){dismissedVersion=version;notice.remove();}else location.reload();};
+    buttons.append(button);
   }
   document.body.append(notice);
 }
@@ -364,7 +367,10 @@ if(worker){
   const askVersion=()=>worker.controller?.postMessage("flysea-version");
   worker.addEventListener("message",event=>{
     if(event.source===worker.controller && event.data?.type==="flysea-version" &&
-       event.data.cacheName!=="flysea-shell-"+buildVersion.replace(/\.(\d+)$/,"-$1"))offerRefresh();
+       event.data.cacheName!=="flysea-shell-"+buildVersion.replace(/\.(\d+)$/,"-$1")){
+      const version=event.data.cacheName;
+      fetch("./index.html?check=version",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error();return r.text();}).then(html=>{const latest=html.match(/revision\.mjs\?v=([\d.]+)"/)?.[1];if(latest&&latest!==buildVersion&&version==="flysea-shell-"+latest.replace(/\.(\d+)$/,"-$1"))offerRefresh(version);}).catch(()=>{});
+    }
   });
   worker.addEventListener("controllerchange",askVersion);
   async function checkUpdate(){
