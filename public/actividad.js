@@ -174,8 +174,8 @@ function actividad(el, sites, sea) {
    <button data-env><i>☼</i>${sea?'Mar':'Mosca'}</button>
    <button data-menu><i>☰</i>Menú</button></div>`);
   locationDetails.append(note);
-  box.after(locationDetails);
-  locationDetails.open=true;
+  const sheet=fishingSheet(place,sites,locationDetails,sea,()=>gps());
+  locationDetails.open=false;
   const jump=selector=>{
     const target=el.querySelector(selector);
     if(!target)return;
@@ -187,7 +187,7 @@ function actividad(el, sites, sea) {
   el.querySelector("[data-pressure]").onclick=el.querySelector("[data-env]").onclick=()=>jump(".solContext");
   el.querySelector("[data-options]").onclick=()=>jump(".help");
   el.querySelector("[data-top]").onclick=el.querySelector("[data-start]").onclick=()=>{el.scrollTop=0;el.onscroll();};
-  el.querySelector("[data-map]").onclick=()=>jump(".solLocation");
+  el.querySelector("[data-map]").onclick=()=>sheet.open();
   el.querySelector("[data-week]").onclick=()=>jump(".solWeekly");
   el.querySelector("[data-menu]").onclick=()=>Array.from(document.querySelectorAll("header button")).find(b=>b.textContent==="‹ Menú")?.click();
   const caption=el.querySelector(".caption");
@@ -234,13 +234,14 @@ function actividad(el, sites, sea) {
     if(Number.isInteger(selected)&&sites[selected]&&!ranked.some(x=>x.i===selected))list.unshift(new Option(label(sites[selected])+" (actual)",selected));
     place.replaceChildren(...list);
     if(Number.isInteger(selected)&&sites[selected])place.value=selected;
+    sheet.sync();
     count.textContent=ranked.length+" lugares encontrados"+(ranked.length>40?" · Desplázate o pulsa Ver más":"");
     results.replaceChildren();
     let shown=0;
     function more(){
       results.querySelector("[data-more]")?.remove();
       for(const {s,i} of ranked.slice(shown,shown+40)){
-        const b=document.createElement("button");b.type="button";b.textContent=label(s);b.onclick=()=>{place.value=i;place.onchange();};results.append(b);
+        const b=document.createElement("button");b.type="button";b.textContent=label(s);b.onclick=()=>{place.value=i;place.onchange();sheet.sync();sheet.close();};results.append(b);
       }
       shown+=40;
       if(shown<ranked.length){const b=document.createElement("button");b.type="button";b.dataset.more="";b.textContent="Ver más lugares";b.onclick=more;results.append(b);}
@@ -539,7 +540,7 @@ function actividad(el, sites, sea) {
           Math.round(Math.min(...distances)) +
           " km";
         render();
-        log();
+        log();sheet.sync();sheet.close();
       },
       fail,
       { timeout: 9000 },
