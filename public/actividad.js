@@ -171,9 +171,39 @@ function actividad(el, sites, sea) {
     target.scrollIntoView({block:"start"});
   };
   el.querySelector("[data-list]").onclick=()=>jump(".periodList");
-  el.querySelector("[data-luna]").onclick=()=>jump(".lunar");
-  el.querySelector("[data-pressure]").onclick=el.querySelector("[data-env]").onclick=()=>jump(".solContext");
-  el.querySelector("[data-options]").onclick=()=>jump(".help");
+  let pressureRows=[];
+  const tabDialog=document.createElement("dialog");
+  tabDialog.style.cssText="position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,720px);max-width:100%;max-height:82dvh;overflow:auto;box-sizing:border-box;padding:18px;border:1px solid #777;border-radius:18px 18px 0 0;background:Canvas;color:CanvasText;font:16px system-ui";
+  document.body.append(tabDialog);
+  let activeTab="";
+  function tabContent(){
+    tabDialog.replaceChildren();
+    const head=document.createElement("div");head.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:12px";
+    const title=document.createElement("h2");title.textContent=activeTab;
+    const close=document.createElement("button");close.type="button";close.textContent="Cerrar";close.style.cssText="width:auto;white-space:nowrap";close.onclick=()=>tabDialog.close();head.append(title,close);tabDialog.append(head);
+    const context=document.createElement("p");context.textContent=(sites[+place.value]?.[0]||"")+" · "+calendar.value;tabDialog.append(context);
+    if(activeTab==="Luna"){
+      const lunar=box.querySelector(".lunar");
+      if(lunar){for(let n=lunar.nextElementSibling;n;n=n.nextElementSibling)tabDialog.append(n.cloneNode(true));}
+      else tabDialog.append("Información lunar no disponible.");
+    }else if(activeTab==="Barómetro"){
+      const valid=pressureRows.filter(r=>Number.isFinite(r.value));
+      if(!valid.length){tabDialog.append("Presión atmosférica no disponible para esta fecha.");return;}
+      const lo=Math.min(...valid.map(r=>r.value)),hi=Math.max(...valid.map(r=>r.value));
+      const summary=document.createElement("p");summary.textContent="Presión en superficie · "+lo.toFixed(1)+" a "+hi.toFixed(1)+" hPa · Open-Meteo";tabDialog.append(summary);
+      const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 320 120");svg.style.cssText="width:100%;height:auto";
+      const line=document.createElementNS(svg.namespaceURI,"polyline");line.setAttribute("points",valid.map((r,i)=>(10+i*300/Math.max(1,valid.length-1))+","+(105-(r.value-lo)/Math.max(0.1,hi-lo)*90)).join(" "));line.setAttribute("fill","none");line.setAttribute("stroke","#229aff");line.setAttribute("stroke-width","2.5");svg.append(line);tabDialog.append(svg);
+      for(const r of valid){const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #8885";const time=document.createElement("span"),value=document.createElement("span");time.textContent=r.time;value.textContent=r.value.toFixed(1)+" hPa";row.append(time,value);tabDialog.append(row);}
+    }else{
+      const help=box.querySelector(".help");if(help){const copy=help.cloneNode(true);copy.querySelector("[data-rules]")?.addEventListener("click",()=>{tabDialog.close();help.querySelector("[data-rules]")?.click();});tabDialog.append(copy);}
+      const info=el.querySelector(".solContext");if(info){const copy=info.cloneNode(true);copy.open=true;tabDialog.append(copy);}
+    }
+  }
+  function openTab(name){activeTab=name;tabContent();if(!tabDialog.open)tabDialog.showModal();}
+  el.querySelector("[data-luna]").onclick=()=>openTab("Luna");
+  el.querySelector("[data-pressure]").onclick=()=>openTab("Barómetro");
+  el.querySelector("[data-env]").onclick=()=>jump(".solContext");
+  el.querySelector("[data-options]").onclick=()=>openTab("Opciones");
   el.querySelector("[data-top]").onclick=el.querySelector("[data-start]").onclick=()=>{el.scrollTop=0;el.onscroll();};
   el.querySelector("[data-map]").onclick=()=>jump(".solLocation");
   el.querySelector("[data-week]").onclick=()=>jump(".solWeekly");
@@ -249,6 +279,7 @@ function actividad(el, sites, sea) {
   const labels = ["Baja", "Media", "Alta", "Muy alta"];
   function render() {
     if (place.selectedIndex < 0) return;
+    pressureRows=[];
     const id = ++serial,
       [name, lat, lon, region, type] = sites[+place.value],
       zone = ["Aysén", "Magallanes"].includes(region)
@@ -448,6 +479,7 @@ function actividad(el, sites, sea) {
           )
         ).json();
         if(step==="hourly" && serial===id){
+          if(Array.isArray(data.hourly?.surface_pressure)){pressureRows=data.hourly.surface_pressure.map((value,i)=>({value,time:String(data.hourly.time[i]||"").slice(11,16)}));if(tabDialog.open&&activeTab==="Barómetro")tabContent();}
           for(const [key,series] of Object.entries(data.hourly))
             series.forEach((v,i)=>{(readings[i]??={})[key]=v});
           warning.replaceChildren();
