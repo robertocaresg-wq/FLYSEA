@@ -1,4 +1,4 @@
-const cacheName = "flysea-shell-3.4-98";
+const cacheName = "flysea-shell-3.4-99";
 const shell = ["private.js","private.css","notices.mjs",
   "pdfjs/pdf.min.mjs","pdfjs/pdf.worker.min.mjs","revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
@@ -32,7 +32,7 @@ const shell = ["private.js","private.css","notices.mjs",
 const initial = ["./","index.html","mar.html","mosca.html","perfil.html",
  "private.js?v=rapido-1","private.css?v=3.4.24","config.js","supabase.js","591.supabase.js","cuenta.js?v=3.4.24",
  "distribucion.js","mobile.css?v=2.9-rc1","mobile.css?v=rc4-36","revision.css?v=3.4.24",
- "revision.mjs?v=3.4.49","licencias.mjs","alertas.mjs","notices.mjs","inicio.js?v=34","drive.js?v=38","capture.js?v=ley-43","app.js?v=entrada-70","actividad.js?v=dial-102","manifest.webmanifest","flysea-icon-v8-192.png","flysea-icon-v8-512.png"];
+ "revision.mjs?v=3.4.49","licencias.mjs","alertas.mjs","notices.mjs","inicio.js?v=34","drive.js?v=38","capture.js?v=ley-43","app.js?v=entrada-71","actividad.js?v=dial-102","manifest.webmanifest","flysea-icon-v8-192.png","flysea-icon-v8-512.png"];
 const paths = new Set(
   shell.map((s) => new URL(s, self.location.href).pathname),
 );
