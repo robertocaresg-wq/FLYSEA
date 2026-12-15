@@ -1,4 +1,24 @@
 
+function fishingSheet(sel,sites,filters,sea,gpsAction){
+ const d=document.createElement("dialog");d.style.cssText="position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:none;max-height:80dvh;box-sizing:border-box;border:1px solid #7775;border-radius:20px 20px 0 0;padding:18px;background:var(--chrome,var(--paper,Canvas));color:var(--ink,CanvasText);overflow:auto;z-index:99999";
+ const title=document.createElement("h2");title.textContent="Mis lugares";
+ const close=document.createElement("button");close.type="button";close.textContent="Cerrar";close.onclick=()=>d.close();
+ const fav=document.createElement("div"), actions=document.createElement("div"), mapBox=document.createElement("div");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap";mapBox.style.cssText="height:280px;display:none";
+ const label=document.createElement("button");label.type="button";label.style.cssText="width:100%;text-align:left;min-height:44px";sel.style.display="none";sel.parentElement.append(label);
+ const remembered=new Set();let mapView;
+ const sync=()=>{const s=sites[Number(sel.value)];label.textContent=(sel.value!==""&&s?s[0]:"Elegir lugar")+" ▴";};
+ const choose=i=>{sel.value=String(i);if(sel.value==="")return;remembered.add(i);sel.dispatchEvent(new Event("change"));sync();d.close();};
+ const showFav=()=>{fav.replaceChildren();if(sel.value!=="")remembered.add(Number(sel.value));for(const i of remembered){if(!sites[i])continue;const b=document.createElement("button");b.type="button";b.style.cssText="display:block;width:100%;text-align:left";b.textContent=sites[i][0]+(sites[i][3]?" · "+sites[i][3]:"");b.onclick=()=>choose(i);fav.append(b);}};
+ const button=(name,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=name;b.onclick=fn;actions.append(b);};
+ button("GPS",()=>{if(gpsAction){gpsAction();return;}if(!navigator.geolocation)return; navigator.geolocation.getCurrentPosition(({coords})=>{let best=Infinity,idx=0;sites.forEach((s,i)=>{const v=(s[1]-coords.latitude)**2+((s[2]-coords.longitude)*Math.cos(coords.latitude*Math.PI/180))**2;if(v<best){best=v;idx=i;}});choose(idx);},()=>{title.textContent="GPS no disponible";});});
+ button("Mapa",()=>{filters.style.display="none";mapBox.style.display="block";if(!window.L){mapBox.textContent="Mapa no disponible. Usa Lista.";return;}if(!mapView){const s=sites[Number(sel.value)]||sites[0];mapView=L.map(mapBox).setView([s[1],s[2]],8);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(mapView);mapView.on("click",e=>{let best=Infinity,idx=0;sites.forEach((s,i)=>{const v=(s[1]-e.latlng.lat)**2+((s[2]-e.latlng.lng)*Math.cos(e.latlng.lat*Math.PI/180))**2;if(v<best){best=v;idx=i;}});L.popup().setLatLng([sites[idx][1],sites[idx][2]]).setContent((()=>{const b=document.createElement("button");b.textContent="Elegir "+sites[idx][0];b.onclick=()=>choose(idx);return b;})()).openOn(mapView);});}requestAnimationFrame(()=>mapView.invalidateSize());});
+ button("Lista",()=>{mapBox.style.display="none";filters.style.display="block";if(filters.tagName==="DETAILS")filters.open=true;});
+ d.append(title,close,fav,actions,mapBox,filters);document.body.append(d);
+ label.onclick=()=>{showFav();filters.style.display="none";mapBox.style.display="none";d.showModal();};
+ sel.addEventListener("change",()=>{sync();if(d.open)d.close();});sync();
+ return {sync,open:()=>label.click(),close:()=>d.close(),choose};
+}
+
 // Catálogo compartido de lugares, sin asignar regiones no verificadas.
 const fishingRegions=["Arica y Parinacota","Tarapacá","Antofagasta","Atacama","Coquimbo","Valparaíso","Metropolitana","O’Higgins","Maule","Ñuble","Biobío","La Araucanía","Los Ríos","Los Lagos","Aysén","Magallanes"];
 const fishingFold=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[’‘]/g,"'");
@@ -29,12 +49,15 @@ function fishingPicker(sel,sites,sea){
     const rows=sites.map((s,i)=>({s,i})).filter(({s})=>(!reg||(reg==="unknown"?!s[3]:fishingFold(s[3])===fishingFold(reg)))&&fishingFold(s[0]+" "+(s[3]||"")+" "+(s[4]||"")).includes(q)&&fishingFold(s[0]+" "+(s[5]||"")).includes(loc)).sort((a,b)=>a.s[0].localeCompare(b.s[0],"es"));
     sel.replaceChildren(new Option("Selecciona un lugar",""),...rows.map(({s,i})=>new Option(s[0]+(s[3]?" · "+s[3]:""),i)));
     if(rows.some(x=>String(x.i)===old))sel.value=old;
+    list.replaceChildren(new Option("Selecciona un lugar",""),...rows.map(({s,i})=>new Option(s[0]+(s[3]?" · "+s[3]:""),i)));sheet.sync();
     status.textContent=rows.length+" lugares encontrados";
   };
   region.onchange=search.oninput=locality.oninput=fill;
   for(const s of sites)if(!s[3]&&["Curiñanco","Calfuco","Mehuín","Niebla","Río San Pedro","Lago Ranco"].includes(s[0]))s[3]="Los Ríos";
+  const list=document.createElement("select");list.setAttribute("aria-label","Resultados de búsqueda");wrap.append(list);list.onchange=()=>{if(list.value!=="")sheet.choose(Number(list.value));};
+  const sheet=fishingSheet(sel,sites,wrap,sea);
   fill();const ready=fishingCatalog(sites,sea).then(fill);
-  return {ready,reset(){region.value=search.value=locality.value="";fill();}};
+  return {ready,sync:sheet.sync,reset(){region.value=search.value=locality.value="";fill();}};
 }
 const $ = (id) => document.getElementById(id),
   msg = (s) => ($("status").textContent = s);
@@ -1235,7 +1258,7 @@ function menuIcon(label){
                 sel.value = i;
               }
             });
-            render();
+            picker.sync();render();
           },
           () => {
             if (request!==gpsRequest) return;
