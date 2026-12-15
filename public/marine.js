@@ -29,6 +29,7 @@ function marinePanel(el, sites) {
     .sort(([a], [b]) => b[1] - a[1])
     .forEach(([s, i]) => port.add(new Option(s[0], i)));
   port.value = "0";
+  placeSearchPanel(port,sites,true);
   let version = 0,
     controller,
     manual = false;
