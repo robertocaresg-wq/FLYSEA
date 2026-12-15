@@ -1,3 +1,26 @@
+
+/* Selector de lugares: no altera el diseño ni la posición del control original. */
+function placeSearchPanel(select,sites,sea){
+ const fold=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ const regions=["Arica y Parinacota","Tarapacá","Antofagasta","Atacama","Coquimbo","Valparaíso","Metropolitana","O’Higgins","Maule","Ñuble","Biobío","La Araucanía","Los Ríos","Los Lagos","Aysén","Magallanes"];
+ const dialog=document.createElement("dialog");dialog.style.cssText="position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,720px);max-width:100%;max-height:80dvh;box-sizing:border-box;padding:16px;border:1px solid #888;border-radius:16px 16px 0 0;background:Canvas;color:CanvasText;overflow:auto";
+ const title=document.createElement("h2");title.textContent="Buscar lugar";
+ const actions=document.createElement("div"), body=document.createElement("div"), mapBox=document.createElement("div");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap";mapBox.style.cssText="height:260px;display:none";
+ const region=document.createElement("select"),query=document.createElement("input"),locality=document.createElement("input"),results=document.createElement("div");
+ region.append(new Option("Todas las regiones",""),...regions.map(x=>new Option(x,x)));query.type=locality.type="search";query.placeholder="Lugar o sector";locality.placeholder="Localidad";for(const x of [region,query,locality])x.style.cssText="display:block;width:100%;margin:8px 0;box-sizing:border-box";
+ body.append(region,locality,query,results);
+ let map,loaded=false;const recent=new Set();
+ function choose(i){if(!sites[i])return; if(!Array.from(select.options).some(o=>o.value===String(i)))select.add(new Option(sites[i][0],i));select.value=String(i);recent.add(i);select.dispatchEvent(new Event("change"));dialog.close();}
+ function showRows(rows){results.replaceChildren();let n=0;const more=()=>{results.querySelector("[data-more]")?.remove();for(const i of rows.slice(n,n+40)){const b=document.createElement("button");b.type="button";b.style.cssText="display:block;width:100%;text-align:left;margin:4px 0";b.textContent=sites[i][0]+(sites[i][3]?" · "+sites[i][3]:"");b.onclick=()=>choose(i);results.append(b);}n+=40;if(n<rows.length){const b=document.createElement("button");b.type="button";b.dataset.more="";b.textContent="Ver más";b.onclick=more;results.append(b);}};more();}
+ function list(){mapBox.style.display="none";body.style.display="block";for(const x of [region,query,locality])x.hidden=false;showRows(sites.map((s,i)=>i).filter(i=>{const s=sites[i];return (!region.value||fold(s[3])===fold(region.value))&&fold(s[0]).includes(fold(query.value))&&fold(s[0]).includes(fold(locality.value));}));}
+ function nearest(a,b){let best=Infinity,k=0;sites.forEach((s,i)=>{const d=(s[1]-a)**2+((s[2]-b)*Math.cos(a*Math.PI/180))**2;if(d<best){best=d;k=i;}});return k;}
+ function action(name,fn){const b=document.createElement("button");b.type="button";b.textContent=name;b.onclick=fn;actions.append(b);}
+ action("GPS",()=>navigator.geolocation?.getCurrentPosition(({coords})=>choose(nearest(coords.latitude,coords.longitude)),()=>{title.textContent="GPS no disponible";}));
+ action("Mapa",()=>{body.style.display="none";mapBox.style.display="block";if(!window.L){mapBox.textContent="Mapa no disponible. Usa Lista.";return;}if(!map){const s=sites[Number(select.value)]||sites[0];map=L.map(mapBox).setView([s[1],s[2]],8);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map);map.on("click",e=>{const i=nearest(e.latlng.lat,e.latlng.lng),b=document.createElement("button");b.textContent="Elegir "+sites[i][0];b.onclick=()=>choose(i);L.popup().setLatLng([sites[i][1],sites[i][2]]).setContent(b).openOn(map);});}requestAnimationFrame(()=>map.invalidateSize());});
+ action("Lista",list);action("Cerrar",()=>dialog.close());region.onchange=query.oninput=locality.oninput=list;dialog.append(title,actions,body,mapBox);document.body.append(dialog);
+ async function open(){if(dialog.open)return;title.textContent="Mis lugares";mapBox.style.display="none";body.style.display="block";for(const x of [region,query,locality])x.hidden=true;if(select.value!=="")recent.add(Number(select.value));showRows([...recent]);dialog.showModal();if(!loaded){loaded=true;try{const rows=await fetch("./aguas.json").then(r=>r.json());const keys=new Set(sites.map(s=>[s[0],s[1],s[2]].join("|")));for(const [n,t,a,b] of rows){if(!(sea?["Playa","Desembocadura"]:["Río","Estero","Lago","Laguna"]).includes(t)||!Number.isFinite(a)||!Number.isFinite(b)||b< -80)continue;const k=[n,a,b].join("|");if(!keys.has(k)){keys.add(k);sites.push([n,a,b,"",t]);}}}catch{}}}
+ select.addEventListener("pointerdown",e=>{e.preventDefault();open();});select.addEventListener("keydown",e=>{if(["Enter"," ","ArrowDown"].includes(e.key)){e.preventDefault();open();}});select.addEventListener("click",e=>{e.preventDefault();open();});
+}
 const $ = (id) => document.getElementById(id),
   msg = (s) => ($("status").textContent = s);
 let mode = "sea",
@@ -1421,6 +1444,7 @@ function menuIcon(label){
       }
     }
     sel.onchange = date.onchange = render;
+    placeSearchPanel(sel,sites,sea);
     const btn = document.createElement("button");
     btn.textContent = "Consultar";
     btn.onclick = render;
