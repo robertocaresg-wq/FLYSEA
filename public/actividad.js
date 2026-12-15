@@ -183,6 +183,14 @@ function actividad(el, sites, sea) {
     const close=document.createElement("button");close.type="button";close.textContent="Cerrar";close.style.cssText="width:auto;white-space:nowrap";close.onclick=()=>{tabDialog.close();tabDialog.removeAttribute("open");};head.append(title,close);tabDialog.append(head);
     const context=document.createElement("p");context.textContent=(sites[+place.value]?.[0]||"")+" · "+calendar.value;tabDialog.append(context);
     if(activeTab==="Luna"){
+      const angle=Astronomy.MoonPhase(new Date((calendar.value||new Date().toISOString().slice(0,10))+"T12:00:00"));
+      const fraction=(1-Math.cos(angle*Math.PI/180))/2;
+      const phaseNames=["Luna nueva","Creciente","Cuarto creciente","Gibosa creciente","Luna llena","Gibosa menguante","Cuarto menguante","Menguante"];
+      const moon=document.createElement("div");moon.style.cssText="text-align:center;padding:16px";
+      const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 120 120");svg.style.cssText="width:140px;height:140px";
+      const circle=document.createElementNS(svg.namespaceURI,"circle");for(const [k,v] of Object.entries({cx:60,cy:60,r:48,fill:"#343944",stroke:"#777"}))circle.setAttribute(k,v);svg.append(circle);
+      const lit=document.createElementNS(svg.namespaceURI,"path");const pts=[];for(let i=0;i<=80;i++){const y=-48+96*i/80,x=Math.sqrt(Math.max(0,2304-y*y));pts.push([60+(angle<180?-x:x),60+y]);}for(let i=80;i>=0;i--){const y=-48+96*i/80,x=Math.sqrt(Math.max(0,2304-y*y));pts.push([60+(angle<180?-1:1)*Math.cos(angle*Math.PI/180)*x,60+y]);}lit.setAttribute("d","M"+pts.map(p=>p.join(",")).join(" L")+" Z");lit.setAttribute("fill","#f1ead5");svg.append(lit);moon.append(svg);
+      const label=document.createElement("p");label.textContent=phaseNames[Math.round(angle/45)%8]+" · "+Math.round(fraction*100)+"% iluminada";moon.append(label);tabDialog.append(moon);
       const lunar=box.querySelector(".lunar");
       if(lunar){for(let n=lunar.nextElementSibling;n;n=n.nextElementSibling)tabDialog.append(n.cloneNode(true));}
       else tabDialog.append("Información lunar no disponible.");
