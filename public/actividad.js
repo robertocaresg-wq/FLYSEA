@@ -171,7 +171,7 @@ function actividad(el, sites, sea) {
     target.scrollIntoView({block:"start"});
   };
   el.querySelector("[data-list]").onclick=()=>jump(".periodList");
-  let pressureRows=[];
+  let pressureRows=[], menuReadings={}, menuTimes=[];
   const tabDialog=document.createElement("dialog");
   tabDialog.style.cssText="position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,720px);max-width:100%;max-height:82dvh;overflow:auto;box-sizing:border-box;padding:18px;border:1px solid #777;border-radius:18px 18px 0 0;background:Canvas;color:CanvasText;font:16px system-ui";
   document.body.append(tabDialog);
@@ -194,6 +194,18 @@ function actividad(el, sites, sea) {
       const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 320 120");svg.style.cssText="width:100%;height:auto";
       const line=document.createElementNS(svg.namespaceURI,"polyline");line.setAttribute("points",valid.map((r,i)=>(10+i*300/Math.max(1,valid.length-1))+","+(105-(r.value-lo)/Math.max(0.1,hi-lo)*90)).join(" "));line.setAttribute("fill","none");line.setAttribute("stroke","#229aff");line.setAttribute("stroke-width","2.5");svg.append(line);tabDialog.append(svg);
       for(const r of valid){const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #8885";const time=document.createElement("span"),value=document.createElement("span");time.textContent=r.time;value.textContent=r.value.toFixed(1)+" hPa";row.append(time,value);tabDialog.append(row);}
+    }else if(activeTab==="Opciones"){
+      const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#7775";
+      const entries=[["Resumen","list"],[sea?"Mareas":"Nivel del agua","water"],["Sol","sun"],["Luna","moon"],["Actividad","fish"],["Barómetro","gauge"],[sea?"Oleaje":"Caudal","wave"],["Viento","wind"],["Tiempo","cloud"],[sea?"Mar":"Agua dulce","water"],["Probabilidad","bars"],["Aire","air"]];
+      const paths={list:"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",water:"M2 8q5-5 10 0t10 0 M2 15q5-5 10 0t10 0",sun:"M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2 M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12",moon:"M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12",fish:"M2 12q8-12 16-3l4-4v14l-4-4Q10 24 2 12z",gauge:"M3 18a10 10 0 1 1 18 0 M12 15l5-7",wave:"M2 20Q4 2 18 5Q8 8 14 15Q18 20 22 16",wind:"M2 8h14q6 0 3-5 M2 12h18 M2 16h12q6 0 3 5",cloud:"M5 18a5 5 0 0 1 0-10q5-8 11 0a5 5 0 1 1 2 10z",bars:"M4 20V9h3v11z M10 20V3h3v17z M16 20V13h3v7z",air:"M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20 M7 9h1 M15 7h1 M13 16h1"};
+      for(const [name,key] of entries){const b=document.createElement("button");b.type="button";b.style.cssText="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:88px;margin:0;border-radius:0;background:Canvas;color:CanvasText;width:100%;font-size:15px";b.innerHTML='<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>';b.append(document.createTextNode(name));b.onclick=()=>openTab(name);grid.append(b);}tabDialog.append(grid);
+    }else if(activeTab!=="Ayuda"){
+      const fields={"Mareas":[["sea_level_height_msl","Nivel marino modelado (no tabla oficial)","m"]],"Nivel del agua":[["river_discharge","Caudal modelado (no altura del agua)","m³/s"]],"Caudal":[["river_discharge","Caudal modelado","m³/s"]],"Oleaje":[["wave_height","Altura de ola","m"]],"Viento":[["wind_speed_10m","Viento","km/h"]],"Tiempo":[["temperature_2m","Temperatura","°C"],["rain","Lluvia","mm"]],"Mar":[["wave_height","Oleaje","m"],["sea_level_height_msl","Nivel marino","m"]],"Agua dulce":[["river_discharge","Caudal","m³/s"],["temperature_2m","Temperatura del aire","°C"]],"Aire":[["temperature_2m","Temperatura","°C"],["surface_pressure","Presión","hPa"]],"Resumen":[["temperature_2m","Aire","°C"],["wind_speed_10m","Viento","km/h"],["surface_pressure","Presión","hPa"]]};
+      if(activeTab==="Actividad"){const plot=box.querySelector(".plot");if(plot)tabDialog.append(plot.cloneNode(true));}
+      else if(activeTab==="Sol"){const lunar=box.querySelector(".lunar");if(lunar)for(let n=lunar.nextElementSibling;n;n=n.nextElementSibling)if(/amanecer|atardecer|solar|sol/i.test(n.textContent))tabDialog.append(n.cloneNode(true));}
+      else if(activeTab==="Probabilidad"){tabDialog.append("No existe una probabilidad de captura verificada. Consulta el índice orientativo de actividad.");const b=document.createElement("button");b.textContent="Ver actividad";b.onclick=()=>openTab("Actividad");tabDialog.append(b);}
+      else for(const [key,label,unit] of fields[activeTab]||[]){const h=document.createElement("h3");h.textContent=label;tabDialog.append(h);const rows=menuReadings[key]||[];if(!rows.some(Number.isFinite)){tabDialog.append("Sin datos disponibles para este lugar y fecha.");continue;}rows.forEach((v,i)=>{if(!Number.isFinite(v))return;const row=document.createElement("p");row.style.cssText="margin:4px 0;padding:5px;border-bottom:1px solid #7774";row.textContent=(rows.length===1?"Diario":menuTimes[i]||String(i).padStart(2,"0")+":00")+" · "+v+" "+unit;tabDialog.append(row);});}
+      const back=document.createElement("button");back.textContent="Volver a opciones";back.onclick=()=>openTab("Opciones");tabDialog.append(back);
     }else{
       const help=box.querySelector(".help");if(help){const copy=help.cloneNode(true);copy.querySelector("[data-rules]")?.addEventListener("click",()=>{tabDialog.close();help.querySelector("[data-rules]")?.click();});tabDialog.append(copy);}
       const info=el.querySelector(".solContext");if(info){const copy=info.cloneNode(true);copy.open=true;tabDialog.append(copy);}
@@ -281,7 +293,7 @@ function actividad(el, sites, sea) {
   const labels = ["Baja", "Media", "Alta", "Muy alta"];
   function render() {
     if (place.selectedIndex < 0) return;
-    pressureRows=[];
+    pressureRows=[];menuReadings={};menuTimes=[];
     const id = ++serial,
       [name, lat, lon, region, type] = sites[+place.value],
       zone = ["Aysén", "Magallanes"].includes(region)
@@ -487,6 +499,7 @@ function actividad(el, sites, sea) {
           warning.replaceChildren();
           window.showRisk?.(warning,readings);
         }
+        if(serial===id){for(const key of keys.split(","))menuReadings[key]=data[step]?.[key]||[];if(step==="hourly"&&data[step]?.time)menuTimes=data[step].time.map(t=>t.slice(11,16));if(tabDialog.open&&!["Opciones","Luna","Barómetro","Actividad","Sol","Probabilidad"].includes(activeTab))tabContent();}
         for (const key of keys.split(",")) {
           const a = data[step][key]?.filter(Number.isFinite);
           if (a?.length)
