@@ -227,7 +227,7 @@ function actividad(el, sites, sea) {
   function options(keep) {
     const q=fold(search.value), loc=fold(locality.value), region=regionFilter.value;
     const distance=([,a,b])=>gpsCoords?111*Math.hypot(a-gpsCoords.latitude,(b-gpsCoords.longitude)*Math.cos(gpsCoords.latitude*Math.PI/180)):0;
-    const ranked=sites.map((s,i)=>({s,i})).filter(({s})=>(!region||(region==="unknown"?!s[3]:fold(s[3])===fold(region)))&&fold(s[0]+" "+(s[3]||"")+" "+(s[4]||"")).includes(q)).sort((a,b)=>gpsCoords?distance(a.s)-distance(b.s):a.s[0].localeCompare(b.s[0],"es"));
+    const ranked=sites.map((s,i)=>({s,i})).filter(({s})=>(!region||(region==="unknown"?!s[3]:fold(s[3])===fold(region)))&&fold(s[0]+" "+(s[3]||"")+" "+(s[4]||"")).includes(q)&&fold(s[0]+" "+(s[5]||"")).includes(loc)).sort((a,b)=>gpsCoords?distance(a.s)-distance(b.s):a.s[0].localeCompare(b.s[0],"es"));
     const label=s=>s[0]+(s[3]?" · "+s[3]:" · Región sin identificar")+(gpsCoords?" · "+Math.round(distance(s))+" km":"");
     const selected=keep===undefined?Number(place.value):keep;
     const list=ranked.map(({s,i})=>new Option(label(s),i));
