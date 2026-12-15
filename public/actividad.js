@@ -133,7 +133,7 @@ function actividad(el, sites, sea) {
  .fishActivity .solLocation input{width:100%}
  </style>
  <div class="solHead">
-   <div class="tabs"><button data-luna>Luna</button><button class="chosen" data-top>Actividad</button><button data-pressure>Barómetro</button><button data-options aria-label="Opciones" style="display:flex!important;visibility:visible!important;opacity:1!important;flex:0 0 48px;min-width:48px;justify-content:center;align-items:center;font-size:22px;position:relative;z-index:32">•••</button></div>
+   <div class="tabs"><button data-summary>Resumen</button><button data-luna>Luna</button><button class="chosen" data-top>Actividad</button><button data-pressure>Barómetro</button><button data-options aria-label="Opciones" style="display:flex!important;visibility:visible!important;opacity:1!important;flex:0 0 48px;min-width:48px;justify-content:center;align-items:center;font-size:22px;position:relative;z-index:32">•••</button></div>
    <div class="headline"><div class="emblem"></div><div class="caption">ACTIVIDAD DE LOS PECES</div><button data-list aria-label="Ver períodos">☷</button></div>
  </div>
  <label class="solPlace"><select aria-label="Lugar de pesca"></select></label><details class="solLocation"><summary>Buscar otro lugar · GPS</summary><label>Buscar sector<input type="search" placeholder="Nombre del lugar"></label><button type="button">Usar GPS</button></details><small></small>
@@ -171,7 +171,7 @@ function actividad(el, sites, sea) {
     target.scrollIntoView({block:"start"});
   };
   el.querySelector("[data-list]").onclick=()=>jump(".periodList");
-  let pressureRows=[], menuReadings={}, menuTimes=[], solarDay=null;
+  let pressureRows=[], menuReadings={}, menuTimes=[], solarDay=null, summaryHour=new Date().getHours();
   const tabDialog=document.createElement("div");
   tabDialog.setAttribute("role","dialog");tabDialog.setAttribute("aria-modal","true");
   tabDialog.style.cssText="position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,720px);max-width:100%;max-height:82dvh;overflow:auto;box-sizing:border-box;padding:18px;border:1px solid #777;border-radius:18px 18px 0 0;background:Canvas;color:CanvasText;font:16px system-ui";
@@ -185,7 +185,14 @@ function actividad(el, sites, sea) {
     const title=document.createElement("h2");title.textContent=activeTab;
     const close=document.createElement("button");close.type="button";close.textContent="Cerrar";close.style.cssText="width:auto;white-space:nowrap";close.onclick=()=>{tabDialog.close();tabDialog.removeAttribute("open");};const backButton=document.createElement("button");backButton.type="button";backButton.textContent="‹ Volver";backButton.style.cssText="width:auto;min-height:44px;white-space:nowrap;padding:6px 10px";backButton.onclick=backAction;head.style.cssText+=";position:sticky;top:0;background:Canvas;z-index:2";head.append(backButton,title,close);tabDialog.append(head);
     const context=document.createElement("p");context.textContent=(sites[+place.value]?.[0]||"")+" · "+calendar.value;tabDialog.append(context);
-    if(activeTab==="Luna"){
+    if(activeTab==="Resumen"){
+      const wrap=document.createElement("div");wrap.style.cssText="max-width:560px;margin:auto;text-align:center";
+      const dial=document.createElement("div");dial.style.cssText="box-sizing:border-box;width:100%;aspect-ratio:1;border:5px solid #8195aa;border-radius:50%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:clamp(3px,1vw,10px);padding:8%;font-size:clamp(10px,3vw,17px)";
+      const slider=document.createElement("input");slider.type="range";slider.min=0;slider.max=23;slider.value=String(summaryHour);slider.style.cssText="width:95%;accent-color:#9461ef";
+      function drawSummary(){summaryHour=Number(slider.value);dial.replaceChildren();const i=summaryHour;const val=(k,u="")=>{const a=menuReadings[k]||[],v=a.length===1?a[0]:a[i];return Number.isFinite(v)?Number(v.toFixed(1))+" "+u:"—";};function line(t,size){const e=document.createElement("div");e.textContent=t;e.style.cssText="font-size:"+(size||"inherit")+";line-height:1.2";dial.append(e);return e;}
+      line(sea?"MAR · ESTADO PREVISTO":"PESCA CON MOSCA · ESTADO PREVISTO","0.9em");line(val("temperature_2m","°C"),"2em");line("Sensación "+val("apparent_temperature","°C")+" · Lluvia "+val("rain","mm"));line("Prob. lluvia "+val("precipitation_probability","%")+" · Humedad "+val("relative_humidity_2m","%"));line("Presión "+val("surface_pressure","hPa")+" · UV "+val("uv_index"));const clock=line(String(i).padStart(2,"0")+":00","1.6em");clock.style.cssText+=";background:#55cfe5;color:#173c49;border-radius:8px;padding:5px 14px";line("Viento "+val("wind_speed_10m","km/h")+" · "+val("wind_direction_10m","°"));line("Ráfagas "+val("wind_gusts_10m","km/h")+" · Visibilidad "+val("visibility","m"));if(sea){line("Nivel marino "+val("sea_level_height_msl","m")+" · Ola "+val("wave_height","m"));line("Periodo "+val("wave_period","s")+" · Dirección "+val("wave_direction","°"));line("Agua "+val("sea_surface_temperature","°C"));}else{line("Caudal diario "+val("river_discharge","m³/s"));line("Nivel y temperatura del agua: sin datos");}line("Radiación "+val("shortwave_radiation","W/m²"));if(solarDay){const a=Astronomy.MoonPhase(new Date(solarDay.start+i*3600000));line("Luna "+Math.round((1-Math.cos(a*Math.PI/180))*50)+"% iluminada");}}
+      slider.oninput=drawSummary;wrap.append(dial,slider);const ticks=document.createElement("div");ticks.style.cssText="display:flex;justify-content:space-between";for(const t of ["00 h","06 h","12 h","18 h","23 h"]){const s=document.createElement("span");s.textContent=t;ticks.append(s);}wrap.append(ticks);const note=document.createElement("p");note.textContent="Pronóstico modelado · — sin datos disponibles";wrap.append(note);const links=document.createElement("div");links.style.cssText="display:flex;gap:8px;flex-wrap:wrap;justify-content:center";for(const name of ["Actividad","Sol","Luna",sea?"Mareas":"Caudal","Opciones"]){const b=document.createElement("button");b.type="button";b.textContent=name;b.onclick=()=>openTab(name);links.append(b);}wrap.append(links);tabDialog.append(wrap);drawSummary();
+    }else if(activeTab==="Luna"){
       const angle=Astronomy.MoonPhase(new Date((calendar.value||new Date().toISOString().slice(0,10))+"T12:00:00"));
       const fraction=(1-Math.cos(angle*Math.PI/180))/2;
       const phaseNames=["Luna nueva","Creciente","Cuarto creciente","Gibosa creciente","Luna llena","Gibosa menguante","Cuarto menguante","Menguante"];
@@ -238,7 +245,7 @@ function actividad(el, sites, sea) {
   function backAction(){if(tabDialog.open){if(historyTabs.length){goingBack=true;openTab(historyTabs.pop());goingBack=false;}else tabDialog.close();}else el.querySelector("[data-menu]")?.click();}
   el.querySelector(".solHead").style.zIndex="30";
   el.querySelector(".tabs").style.pointerEvents="auto";
-  for(const [selector,name] of [["[data-luna]","Luna"],["[data-pressure]","Barómetro"],["[data-options]","Opciones"]]){const button=el.querySelector(selector);button.type="button";button.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openTab(name);});}
+  for(const [selector,name] of [["[data-summary]","Resumen"],["[data-luna]","Luna"],["[data-pressure]","Barómetro"],["[data-options]","Opciones"]]){const button=el.querySelector(selector);button.type="button";button.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openTab(name);});}
   el.querySelector("[data-env]").onclick=()=>jump(".solContext");
 
   el.querySelector("[data-top]").onclick=el.querySelector("[data-start]").onclick=()=>{el.scrollTop=0;el.onscroll();};
