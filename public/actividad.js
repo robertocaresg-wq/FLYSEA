@@ -60,11 +60,7 @@ function solunar(lat, lon, start, end) {
   };
 }
 function actividad(el, sites, sea) {
-  sites = sites.map(s=>s.slice());
-  const regions=["Arica y Parinacota","Tarapacá","Antofagasta","Atacama","Coquimbo","Valparaíso","Metropolitana","O’Higgins","Maule","Ñuble","Biobío","La Araucanía","Los Ríos","Los Lagos","Aysén","Magallanes"];
-  const fold=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’‘]/g,"\u0027");
-  for(const s of sites) if(!s[3] && ["Curiñanco","Calfuco","Mehuín","Niebla","Río San Pedro","Lago Ranco"].includes(s[0])) s[3]="Los Ríos";
-  const knownRegions=new Map(sites.filter(s=>s[3]).map(s=>[fold(s[0]),s[3]]));
+  sites = sites.slice();
   const extra = fetch("./aguas.json")
     .then((r) => r.json())
     .then((rows) => {
@@ -77,7 +73,7 @@ function actividad(el, sites, sea) {
           continue;
         if (lon < -80 || !Number.isFinite(lat) || !Number.isFinite(lon))
           continue;
-        sites.push([name, lat, lon, knownRegions.get(fold(name)) || "", type]);
+        sites.push([name, lat, lon, lat < -43.8 ? "Aysén" : "", type]);
       }
     })
     .catch(() => {});
@@ -134,28 +130,21 @@ function actividad(el, sites, sea) {
  .fishActivity .legend>div{color:var(--ink)}
  .fishActivity :is(.solContext,.solLocation,.solWeekly),.fishActivity>small{display:block;padding:14px 16px;background:var(--chrome);border-bottom:1px solid var(--line)}
  .fishActivity summary{cursor:pointer}
- .fishActivity .solLocation input,.fishActivity .solLocation select{width:100%;box-sizing:border-box;margin:4px 0 10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
- .fishActivity .solLocation label{display:block;margin-top:8px;color:var(--ink)}
- .fishActivity .solLocation .locationCount{font-size:13px;color:var(--secondary)}
- .fishActivity .solLocation .locationResults{max-height:260px;overflow:auto}
- html .activity-open .fishActivity .locationResults button{display:block;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:10px 4px}
+ .fishActivity .solLocation input{width:100%}
  </style>
  <div class="solHead">
    <div class="tabs"><button data-luna>Luna</button><button class="chosen" data-top>Actividad</button><button data-pressure>Barómetro</button><button data-options aria-label="Opciones">•••</button></div>
    <div class="headline"><div class="emblem"></div><div class="caption">ACTIVIDAD DE LOS PECES</div><button data-list aria-label="Ver períodos">☷</button></div>
  </div>
- <label class="solPlace"><select aria-label="Lugar de pesca"></select></label><details class="solLocation"><summary>Buscar lugar de pesca · Región y sector</summary><label>Región<select class="locationRegion" aria-label="Región"></select></label><label>Localidad<input class="locationLocality" type="search" placeholder="Buscar localidad"></label><label>Lugar o sector<input class="locationSearch" type="search" placeholder="Nombre del río, lago, playa o sector"></label><div class="locationCount" aria-live="polite"></div><div class="locationResults"></div><button type="button" data-gps>Usar GPS</button></details><small></small>
+ <label class="solPlace"><select aria-label="Lugar de pesca"></select></label><details class="solLocation"><summary>Buscar otro lugar · GPS</summary><label>Buscar sector<input type="search" placeholder="Nombre del lugar"></label><button type="button">Usar GPS</button></details><small></small>
  <label hidden>Fecha de actividad<select></select></label><div class="solNav" ><button type="button" data-prev aria-label="Día anterior">‹</button><input type="date" aria-label="Elegir día completo" style="flex:1;min-width:0"><button type="button" data-next aria-label="Día siguiente">›</button></div><div class="sol"></div>
  <details class="solContext"><summary>Información ambiental y metodología</summary><p>Estimación orientativa solunar, sin garantía científica de captura. El nivel diario resume el pico horario estimado según fase y pasos lunares, amanecer y atardecer. Los factores ambientales se muestran como contexto y no modifican el índice.</p>
  <p class="env"></p><a href="https://open-meteo.com/" target="_blank" rel="noopener">Modelos Open-Meteo</a></details>`;
-  const place=el.querySelector(".solPlace select"), day=el.querySelector("label[hidden] select"),
+  const [place, day] = el.querySelectorAll("select"),
     box = el.querySelector(".sol"),
     note = el.querySelector("small"),
     env = el.querySelector(".env");
-  const locality=el.querySelector(".locationLocality");
-  const search = el.querySelector(".locationSearch");
-  const regionFilter=el.querySelector(".locationRegion"), results=el.querySelector(".locationResults"), count=el.querySelector(".locationCount");
-  regionFilter.replaceChildren(new Option("Todas las regiones",""),...regions.map(n=>new Option(n,n)),new Option("Región sin identificar","unknown"));
+  const search = el.querySelector("input");
   const calendar=el.querySelector("input[type=date]");
   const nav=el.querySelector(".solNav");
   const locationLabel=el.querySelector(".solPlace"),locationDetails=el.querySelector(".solLocation");
@@ -174,8 +163,7 @@ function actividad(el, sites, sea) {
    <button data-env><i>☼</i>${sea?'Mar':'Mosca'}</button>
    <button data-menu><i>☰</i>Menú</button></div>`);
   locationDetails.append(note);
-  const sheet=fishingSheet(place,sites,locationDetails,sea,()=>gps());
-  locationDetails.open=false;
+  el.append(locationDetails);
   const jump=selector=>{
     const target=el.querySelector(selector);
     if(!target)return;
@@ -187,7 +175,7 @@ function actividad(el, sites, sea) {
   el.querySelector("[data-pressure]").onclick=el.querySelector("[data-env]").onclick=()=>jump(".solContext");
   el.querySelector("[data-options]").onclick=()=>jump(".help");
   el.querySelector("[data-top]").onclick=el.querySelector("[data-start]").onclick=()=>{el.scrollTop=0;el.onscroll();};
-  el.querySelector("[data-map]").onclick=()=>sheet.open();
+  el.querySelector("[data-map]").onclick=()=>jump(".solLocation");
   el.querySelector("[data-week]").onclick=()=>jump(".solWeekly");
   el.querySelector("[data-menu]").onclick=()=>Array.from(document.querySelectorAll("header button")).find(b=>b.textContent==="‹ Menú")?.click();
   const caption=el.querySelector(".caption");
@@ -225,33 +213,34 @@ function actividad(el, sites, sea) {
   el.querySelector("[data-next]").onclick=()=>shiftDay(1);
   let gpsCoords=null;
   function options(keep) {
-    const q=fold(search.value), loc=fold(locality.value), region=regionFilter.value;
+    const fold = (t) =>
+      t
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+    const q = fold(search.value),
+      list = [];
     const distance=([,a,b])=>gpsCoords?111*Math.hypot(a-gpsCoords.latitude,(b-gpsCoords.longitude)*Math.cos(gpsCoords.latitude*Math.PI/180)):0;
-    const ranked=sites.map((s,i)=>({s,i})).filter(({s})=>(!region||(region==="unknown"?!s[3]:fold(s[3])===fold(region)))&&fold(s[0]+" "+(s[3]||"")+" "+(s[4]||"")).includes(q)&&fold(s[0]+" "+(s[5]||"")).includes(loc)).sort((a,b)=>gpsCoords?distance(a.s)-distance(b.s):a.s[0].localeCompare(b.s[0],"es"));
-    const label=s=>s[0]+(s[3]?" · "+s[3]:" · Región sin identificar")+(gpsCoords?" · "+Math.round(distance(s))+" km":"");
-    const selected=keep===undefined?Number(place.value):keep;
-    const list=ranked.map(({s,i})=>new Option(label(s),i));
-    if(Number.isInteger(selected)&&sites[selected]&&!ranked.some(x=>x.i===selected))list.unshift(new Option(label(sites[selected])+" (actual)",selected));
+    const ranked=sites.map((s,i)=>({s,i})).sort((a,b)=>distance(a.s)-distance(b.s));
+    ranked.forEach(({s:[n,a,b],i}) => {
+      if (i === keep || (list.length < 100 && fold(n).includes(q)))
+        list.push(
+          new Option(n + (gpsCoords?" · "+Math.round(distance(sites[i]))+" km":""), i),
+        );
+    });
     place.replaceChildren(...list);
-    if(Number.isInteger(selected)&&sites[selected])place.value=selected;
-    sheet.sync();
-    count.textContent=ranked.length+" lugares encontrados"+(ranked.length>40?" · Desplázate o pulsa Ver más":"");
-    results.replaceChildren();
-    let shown=0;
-    function more(){
-      results.querySelector("[data-more]")?.remove();
-      for(const {s,i} of ranked.slice(shown,shown+40)){
-        const b=document.createElement("button");b.type="button";b.textContent=label(s);b.onclick=()=>{place.value=i;place.onchange();sheet.sync();sheet.close();};results.append(b);
-      }
-      shown+=40;
-      if(shown<ranked.length){const b=document.createElement("button");b.type="button";b.dataset.more="";b.textContent="Ver más lugares";b.onclick=more;results.append(b);}
-    }
-    more();
+    if (keep !== undefined) place.value = keep;
   }
   options(0);
-  search.oninput=locality.oninput=()=>options();
-  regionFilter.onchange=()=>options();
-  extra.then(()=>options(Number(place.value)));
+  search.oninput = async () => {
+    await extra;
+    serial++;
+    options();
+    if (place.options.length) place.onchange();
+    else
+      note.textContent = "Sin coincidencias. Se mantiene el gráfico anterior.";
+  };
+  extra.then(() => options(+place.value));
 
   let serial = 0,
     opened = false,
@@ -306,7 +295,7 @@ function actividad(el, sites, sea) {
     );
     day.value = index;
     let overview=el.querySelector(".solWeek");
-    if(!overview){overview=document.createElement("div");overview.className="solWeek";overview.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:12px 0";const weekly=document.createElement("details");weekly.className="solWeekly";const summary=document.createElement("summary");summary.textContent="Ver actividad de los 7 días";weekly.append(summary,overview);locationDetails.after(weekly);}
+    if(!overview){overview=document.createElement("div");overview.className="solWeek";overview.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:12px 0";const weekly=document.createElement("details");weekly.className="solWeekly";const summary=document.createElement("summary");summary.textContent="Ver actividad de los 7 días";weekly.append(summary,overview);box.after(weekly);}
     overview.replaceChildren();
     week.forEach((w,i)=>{const b=document.createElement("button");b.type="button";b.style.cssText="padding:10px 5px;margin:0;min-width:0;border:1px solid currentColor;"+(i===index?"outline:2px solid #55a99b;":"");const d=document.createElement("small");d.textContent=new Intl.DateTimeFormat("es-CL",{weekday:"short",day:"numeric",month:"numeric",timeZone:zone}).format(bounds[i]+43200000);const level=document.createElement("strong");level.textContent=labels[w.level];level.style.display="block";b.append(d,level);b.setAttribute("aria-pressed",String(i===index));b.onclick=()=>{day.value=i;day.onchange();};overview.append(b);});
 
@@ -532,21 +521,20 @@ function actividad(el, sites, sea) {
             ),
         );
         gpsCoords=c;
-        search.value = locality.value = "";
-        regionFilter.value="";
+        search.value = "";
         options(distances.indexOf(Math.min(...distances)));
         note.textContent =
           "GPS · lugar más cercano · " +
           Math.round(Math.min(...distances)) +
           " km";
         render();
-        log();sheet.sync();sheet.close();
+        log();
       },
       fail,
       { timeout: 9000 },
     );
   }
-  el.querySelector("[data-gps]").onclick = gps;
+  el.querySelector(".solLocation button").onclick = gps;
   return () => {
     if (!opened) {opened=true; render(); gps();} else render();
   };
