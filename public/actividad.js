@@ -364,7 +364,7 @@ function openTab(name){if(name==="Opciones"&&tabDialog.open){openSideMenu();retu
       zone = ["Aysén", "Magallanes"].includes(region)
         ? "America/Punta_Arenas"
         : "America/Santiago";
-    const river = /^(Río|Estero)\b/.test(type || name);
+    const river = /^(Río|Estero)\b/i.test(type || name);
     const iso = (d) =>
       new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(d);
     const clock = (t) =>
@@ -558,12 +558,13 @@ function openTab(name){if(name==="Opciones"&&tabDialog.open){openSideMenu();retu
             "https://" + host + ".open-meteo.com/v1/" + path + "?" + q,
           )
         ).json();
+        if(!data[step]||data.error)return;
         if(step==="hourly" && serial===id){
           if(Array.isArray(data.hourly?.surface_pressure)){pressureRows=data.hourly.surface_pressure.map((value,i)=>({value,time:String(data.hourly.time[i]||"").slice(11,16)}));if(tabDialog.open&&activeTab==="Barómetro")tabContent();}
           for(const [key,series] of Object.entries(data.hourly))
-            series.forEach((v,i)=>{(readings[i]??={})[key]=v});
+            if(Array.isArray(series))series.forEach((v,i)=>{(readings[i]??={})[key]=v});
           warning.replaceChildren();
-          window.showRisk?.(warning,readings);
+          try{window.showRisk?.(warning,readings);}catch{}
         }
         if(serial===id){for(const key of keys.split(","))menuReadings[key]=data[step]?.[key]||[];if(step==="hourly"&&data[step]?.time)menuTimes=data[step].time.map(t=>t.slice(11,16));if(tabDialog.open&&!["Opciones","Luna","Barómetro","Actividad","Probabilidad"].includes(activeTab))tabContent();}
         for (const key of keys.split(",")) {
@@ -586,8 +587,8 @@ function openTab(name){if(name==="Opciones"&&tabDialog.open){openSideMenu();retu
     );
     fetchModel("api","forecast","uv_index");
     if (sea){
-      fetchModel("marine-api", "marine", "wave_height,sea_level_height_msl,wave_period,wave_direction");fetchModel("marine-api","marine","sea_surface_temperature,ocean_current_velocity");}
-    else if(river) fetchModel("flood-api", "flood", "river_discharge", "daily");
+      for(const key of ["wave_height","sea_level_height_msl","wave_period","wave_direction","sea_surface_temperature","ocean_current_velocity"])fetchModel("marine-api","marine",key);}
+    else if(river || type==="GPS") fetchModel("flood-api", "flood", "river_discharge", "daily");
   }
   place.onchange = () => {
     note.textContent = "Selección manual";
