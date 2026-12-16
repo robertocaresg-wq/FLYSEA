@@ -241,7 +241,7 @@ async function setPreference(kind){
   const result=await rpc("fs_chat_preference",{target:current,preference:kind,onoff:value});
   if(target?.id===current&&result){Object.assign(target,result);const cached=directory?.contacts?.find(u=>u.id===current);if(cached)Object.assign(cached,result);feedback=kind==="mute"?(value?"Avisos silenciados para este contacto.":"Avisos reactivados."):(value?"Conversación restringida.":"Conversación reactivada.");setNotice(feedback)}
  }catch{if(target?.id===current){feedback="No se pudo guardar la preferencia. Intenta nuevamente.";setNotice(feedback)}}
- finally{prefBusy=false;syncPreferences();refresh(true)}
+ finally{prefBusy=false;syncPreferences();refresh(true);window.refreshChatUnread?.()}
 }
 $("threadOptions").onclick=()=>{if(!prefBusy&&!sending){closeEmoji();toggleMenu(false);toggleThreadMenu($("threadMenu").hidden)}};
 $("muteChat").onclick=()=>setPreference("mute");
@@ -333,7 +333,7 @@ async function loadThread(){
  if(!target)return;
  const current=target.id,g=++generation;
  try{
-  const data=await rpc("fs_chat_thread",{target:current});if(g!==generation||!target||target.id!==current)return;
+  const data=await rpc("fs_chat_thread",{target:current});window.refreshChatUnread?.();if(g!==generation||!target||target.id!==current)return;
   const host=$("messages"),near=host.scrollHeight-host.scrollTop-host.clientHeight<100,wasEmpty=!host.children.length;
   const signature=JSON.stringify((data||[]).map(m=>[m.id,m.read_at,m.attachment]));
   if(signature===lastRender&&host.children.length){setNotice(feedback);return}
