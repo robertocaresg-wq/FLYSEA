@@ -3,6 +3,7 @@
 const {client,uid}=Account;if(!uid||!client)return;
 const badge=document.getElementById("chatHomeAlert"),settings=document.getElementById("chatPushSettings");
 const consentKey="flysea-chat-notify:"+uid;
+let lastCount=0,badgeTestUntil=0,badgeTestTimer=0;
 let busy=false,registration=null,subscription=null,key=null,opted=false,enabled=false,checking=false,again=false,canUse=false;
 const rpc=async(name,args={})=>{Account.guard();const {data,error}=await client.rpc(name,args);if(error)throw error;Account.guard();return data};
 function consent(value){try{if(value!==undefined)localStorage.setItem(consentKey,value?"1":"0");return localStorage.getItem(consentKey)==="1"}catch{return false}}
@@ -12,7 +13,7 @@ async function updateAppBadge(count){
  try{const worker=navigator.serviceWorker?.controller||(await navigator.serviceWorker?.getRegistration())?.active;worker?.postMessage({type:"flysea-chat-badge",count:n})}catch{}
 }
 function showBadge(data){
- const count=data?.enabled?Number(data.count)||0:0;updateAppBadge(count);
+ const count=data?.enabled?Number(data.count)||0:0;lastCount=count;if(Date.now()>=badgeTestUntil)updateAppBadge(count);
  if(!badge)return;
  badge.hidden=!data?.enabled;
  const label=count?(count===1?"1 mensaje nuevo":count+" mensajes nuevos"):"Mensajes";
@@ -22,20 +23,21 @@ function showBadge(data){
 }
 async function unread(){
  if(document.hidden)return;if(checking){again=true;return}checking=true;
- try{showBadge(await rpc("fs_chat_unread"))}catch{}finally{checking=false;if(again){again=false;unread()}}
+ try{const data=await rpc("fs_chat_unread");if(!document.hidden)showBadge(data)}catch{}finally{checking=false;if(again){again=false;unread()}}
 }
 window.refreshChatUnread=unread;
 window.addEventListener("pageshow",unread);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)unread()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){badgeTestUntil=0;clearTimeout(badgeTestTimer);unread()}});
 navigator.serviceWorker?.addEventListener("message",event=>{if(event.data?.kind==="chat")unread()});
 unread();setInterval(unread,10000);
-let button,status,test;
+let button,status,test,badgeTest;
 function message(s){if(status)status.textContent=s}
 function render(){
  if(!settings)return;
  settings.hidden=false;button.disabled=busy||!canUse||!registration||!key||!enabled;
  button.textContent=busy?"Actualizando…":opted?"Desactivar notificaciones":"Activar notificaciones";
  if(test){test.hidden=!opted;test.disabled=busy||!opted}
+ if(badgeTest){badgeTest.hidden=!enabled;badgeTest.disabled=busy}
 }
 async function getState(onoff=null){
  const s=subscription?.toJSON();
@@ -48,7 +50,7 @@ window.disableChatPush=async()=>{
 };
 if(!settings)return;
 button=settings.querySelector("[data-chat-toggle]")||settings.querySelector("button");
-status=settings.querySelector("[role=status]");test=settings.querySelector("[data-chat-test]");
+status=settings.querySelector("[role=status]");test=settings.querySelector("[data-chat-test]");badgeTest=settings.querySelector("[data-chat-badge-test]");
 async function prepare(){
  settings.hidden=false;message("Comprobando permisos del dispositivo…");
  const state=await rpc("fs_chat_unread");enabled=!!state.enabled;showBadge(state);
@@ -88,6 +90,13 @@ if(test)test.onclick=async()=>{
  try{if(!await rpc("fs_chat_test_push",{device:subscription.endpoint}))throw Error();message("Prueba solicitada. Sal de FLYSEA y revisa el centro de notificaciones.")}
  catch(error){message(error?.code==="22023"?"Espera 30 segundos antes de enviar otra prueba.":"No se pudo solicitar la prueba. Revisa la conexión.")}
  finally{busy=false;render()}
+};
+if(badgeTest)badgeTest.onclick=async()=>{
+ if(!("Notification" in window)||Notification.permission!=="granted"){message("Primero autoriza las notificaciones del teléfono.");return}
+ if(typeof navigator.setAppBadge!=="function"){message("Este dispositivo no admite el globo numérico desde esta ventana. Abre FLYSEA desde el icono instalado.");return}
+ badgeTestUntil=Date.now()+60000;clearTimeout(badgeTestTimer);
+ try{await navigator.setAppBadge(Math.max(1,lastCount));message("Prueba temporal: sal a la pantalla de inicio y busca el número sobre FLYSEA. Se restablece al regresar o después de un minuto.");badgeTestTimer=setTimeout(()=>{badgeTestUntil=0;unread()},60000)}
+ catch{badgeTestUntil=0;message("El teléfono no permitió activar el globo. Revisa los ajustes de notificaciones.")}
 };
 prepare().catch(()=>{render();message("No pudimos comprobar los avisos. Vuelve a abrir FLYSEA para reintentar.")});
 })();

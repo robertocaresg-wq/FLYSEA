@@ -1,4 +1,4 @@
-const cacheName = "flysea-shell-3.4-125";
+const cacheName = "flysea-shell-3.4-126";
 const shell = ["private.js","private.css","notices.mjs",
   "pdfjs/pdf.min.mjs","pdfjs/pdf.worker.min.mjs","revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
@@ -133,8 +133,7 @@ self.addEventListener("push",event=>{
  const tag=chat?(test?"flysea-chat-test":id?"flysea-chat:"+id:"flysea-chat"):"flysea-access";
  const options=chat?{body:test?"Prueba de notificación de mensajes.":"Tienes un mensaje nuevo. Abre FLYSEA para leerlo.",icon:"./flysea-icon-v8-192.png",tag,renotify:true,data:{url:"./comunidad.html"}}:{body:"Nueva solicitud de acceso. Toca para revisar.",icon:"./flysea-icon-v8-192.png",tag:"flysea-access",renotify:true,data:{url:"./admin.html?pendientes=1"}};
  event.waitUntil(Promise.all([
- self.registration.showNotification("FLYSEA",options),
- chat&&Number.isFinite(data.count)?applyChatBadge(data.count):Promise.resolve(),
+ self.registration.showNotification("FLYSEA",options).then(()=>chat&&Number.isFinite(data.count)?applyChatBadge(data.count):undefined),
  self.clients.matchAll({type:"window",includeUncontrolled:true}).then(clients=>{if(chat)clients.forEach(c=>c.postMessage({kind:"chat"}))})
  ]));
 });

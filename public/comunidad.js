@@ -247,7 +247,7 @@ $("threadOptions").onclick=()=>{if(!prefBusy&&!sending){closeEmoji();toggleMenu(
 $("muteChat").onclick=()=>setPreference("mute");
 $("blockChat").onclick=()=>setPreference("block");
 
-function clearThread(){$("jumpLatest").hidden=true;toggleThreadMenu(false);$("thread").classList.remove("restricted");$("chatBlocked").hidden=true;closeEmoji();closeCamera();clearMedia();clearAttachment();generation++;target=null;document.body.classList.remove("chat-open");$("thread").hidden=true;$("messages").replaceChildren();$("draft").value="";$("contacts").hidden=false}
+function clearThread(){clearTimeout(readTimer);$("jumpLatest").hidden=true;toggleThreadMenu(false);$("thread").classList.remove("restricted");$("chatBlocked").hidden=true;closeEmoji();closeCamera();clearMedia();clearAttachment();generation++;target=null;document.body.classList.remove("chat-open");$("thread").hidden=true;$("messages").replaceChildren();$("draft").value="";$("contacts").hidden=false}
 function previewTime(value){
  const date=new Date(value),now=new Date();if(!value||Number.isNaN(date.getTime()))return "";
  if(date.toDateString()===now.toDateString())return date.toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"});
@@ -330,6 +330,29 @@ async function refresh(force=false){
 }
 async function openThread(u){$("jumpLatest").hidden=true;clearMedia();clearAttachment();feedback="";choosing=false;target=u;document.body.classList.add("chat-open");fitChat();generation++;$("contacts").hidden=true;$("search").hidden=true;$("thread").hidden=false;$("threadName").textContent=u.name;const avatar=$("threadAvatar");avatar.replaceChildren();if(typeof u.photo==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u.photo)){const img=el("img");img.src=u.photo;img.alt="";avatar.append(img)}else avatar.textContent=String(u.name||"?").split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();$("messages").replaceChildren();setNotice("");$("draft").readOnly=false;syncPreferences();if(target.can_send!==false)$("draft").focus({preventScroll:true});await loadThread()}
 
+let readTimer=0,readBusy=false;
+function scheduleRead(){clearTimeout(readTimer);if(target&&!document.hidden)readTimer=setTimeout(markVisibleRead,450)}
+async function markVisibleRead(){
+ if(readBusy||!target||document.hidden||document.documentElement.classList.contains("locked")||document.querySelector("dialog[open]"))return;
+ const host=$("messages"),area=host.getBoundingClientRect();
+ if(!area.height||!area.width)return;
+ const viewport=window.visualViewport,top=Math.max(area.top,viewport?.offsetTop||0),bottom=Math.min(area.bottom,(viewport?.offsetTop||0)+(viewport?.height||window.innerHeight));
+ const ids=[...host.querySelectorAll('[data-unread="1"]')].filter(row=>{const r=row.getBoundingClientRect();return r.height>0&&Math.min(r.bottom,bottom)-Math.max(r.top,top)>=Math.min(48,r.height*.5)}).map(row=>row.dataset.messageId);
+ if(!ids.length)return;
+ const current=target.id;readBusy=true;
+ try{
+  await rpc("fs_chat_mark_read",{target:current,visible_ids:ids});
+  if(target?.id===current)for(const row of host.querySelectorAll('[data-unread="1"]'))if(ids.includes(row.dataset.messageId))delete row.dataset.unread;
+  window.refreshChatUnread?.();
+ }catch{}finally{readBusy=false;if(target&&target.id!==current)scheduleRead()}
+}
+$("markChatRead").onclick=async()=>{
+ if(!target||prefBusy||sending)return;
+ const current=target.id;toggleThreadMenu(false);
+ if(!confirm("¿Marcar todos los mensajes de esta conversación como leídos?"))return;
+ try{await rpc("fs_chat_mark_all_read",{target:current});if(target?.id===current){feedback="Conversación marcada como leída.";await loadThread()}window.refreshChatUnread?.()}
+ catch{setNotice("No se pudo marcar la conversación. Reintenta.")}
+};
 function updateJump(){
  const host=$("messages");$("jumpLatest").hidden=!target||!host.children.length||host.scrollHeight-host.scrollTop-host.clientHeight<=110;
 }
@@ -341,9 +364,12 @@ function jumpToLatest(){
  updateJump();
 }
 $("jumpLatest").onclick=jumpToLatest;
-$("messages").addEventListener("scroll",updateJump,{passive:true});
-$("messages").addEventListener("load",updateJump,true);
-if("ResizeObserver" in window)new ResizeObserver(updateJump).observe($("messages"));
+const onMessageViewport=()=>{updateJump();scheduleRead()};
+$("messages").addEventListener("scroll",onMessageViewport,{passive:true});
+$("messages").addEventListener("load",onMessageViewport,true);
+if("ResizeObserver" in window)new ResizeObserver(onMessageViewport).observe($("messages"));
+window.visualViewport?.addEventListener("resize",onMessageViewport);
+document.addEventListener("close",scheduleRead,true);
 
 async function loadThread(){
  if(!target)return;
@@ -354,13 +380,13 @@ async function loadThread(){
   const anchor=!near&&!wasEmpty?Array.from(host.children).find(n=>n.dataset.messageId&&n.getBoundingClientRect().bottom>hostTop):null;
   const anchorId=anchor?.dataset.messageId,anchorOffset=anchor?anchor.getBoundingClientRect().top-hostTop:0;
   const signature=JSON.stringify((data||[]).map(m=>[m.id,m.read_at,m.attachment]));
-  if(signature===lastRender&&host.children.length){updateJump();setNotice(feedback);return}
+  if(signature===lastRender&&host.children.length){updateJump();scheduleRead();setNotice(feedback);return}
   lastRender=signature;observer?.disconnect();observer=null;
-  const rows=[];let lastDay="",lastSender="";for(const m of data||[]){const date=new Date(m.sent_at),day=date.toLocaleDateString("es-CL",{day:"numeric",month:"long"});if(day!==lastDay){rows.push(el("div",day,"chat-day"));lastDay=day;lastSender=""}const bubble=el("div",null,m.sender===uid?"bubble own":"bubble");bubble.dataset.messageId=m.id;if(lastSender===m.sender)bubble.classList.add("continued");lastSender=m.sender;if(m.attachment){bubble.classList.add("media");bubble.append(mediaBubble(m));if(m.attachment.has_caption)bubble.append(el("div",m.body,"captionText"))}else bubble.append(el("div",m.body));const when=date.toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"});bubble.append(el("small",when+(m.sender===uid?(m.read_at?" · Leído":" · Enviado"):"")));rows.push(bubble)}
+  const rows=[];let lastDay="",lastSender="";for(const m of data||[]){const date=new Date(m.sent_at),day=date.toLocaleDateString("es-CL",{day:"numeric",month:"long"});if(day!==lastDay){rows.push(el("div",day,"chat-day"));lastDay=day;lastSender=""}const bubble=el("div",null,m.sender===uid?"bubble own":"bubble");bubble.dataset.messageId=m.id;if(m.sender!==uid&&!m.read_at)bubble.dataset.unread="1";if(lastSender===m.sender)bubble.classList.add("continued");lastSender=m.sender;if(m.attachment){bubble.classList.add("media");bubble.append(mediaBubble(m));if(m.attachment.has_caption)bubble.append(el("div",m.body,"captionText"))}else bubble.append(el("div",m.body));const when=date.toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"});bubble.append(el("small",when+(m.sender===uid?(m.read_at?" · Leído":" · Enviado"):"")));rows.push(bubble)}
   host.replaceChildren(...(rows.length?rows:[el("p","Todavía no hay mensajes.","muted")]));
   if(near||wasEmpty)host.scrollTop=host.scrollHeight;
   else {const restored=anchorId?Array.from(host.children).find(n=>n.dataset.messageId===anchorId):null;if(restored)host.scrollTop+=restored.getBoundingClientRect().top-host.getBoundingClientRect().top-anchorOffset;else host.scrollTop=priorTop}
-  updateJump();setNotice(feedback);
+  updateJump();scheduleRead();setNotice(feedback);
  }catch{if(g===generation){setNotice("No se pudo actualizar la conversación. Tu texto se conserva.");}}
 }
 async function sendMessage(e){
@@ -381,7 +407,7 @@ $("adminTab").onclick=()=>{if(saving||sending)return;feedback="";mode="admin";ch
 if(location.hash==="#administracion")mode="admin";
 const appearance=localStorage.getItem("flysea-appearance");if(appearance==="light"||appearance==="dark")document.documentElement.dataset.theme=appearance;
 refresh();const timer=setInterval(()=>{if(!document.hidden&&!document.documentElement.classList.contains("locked")&&!sending&&!saving&&mode!=="admin"&&document.activeElement!==$("draft"))refresh()},5000);
-document.addEventListener("visibilitychange",()=>{if(document.hidden){if(cameraStream&&!cameraOpening){stopCameraStream();cameraFallback("Cámara pausada. Puedes usar la cámara del teléfono o volver a abrirla.")}clearMedia();$("messages").replaceChildren()}else refresh()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){clearTimeout(readTimer);if(cameraStream&&!cameraOpening){stopCameraStream();cameraFallback("Cámara pausada. Puedes usar la cámara del teléfono o volver a abrirla.")}clearMedia();$("messages").replaceChildren()}else refresh()});
 setInterval(()=>archivePending(),60000);addEventListener("online",()=>archivePending(true));
 navigator.serviceWorker?.addEventListener("message",event=>{if(event.data?.kind==="chat"&&!document.hidden&&!sending&&mode!=="admin")refresh()});
 addEventListener("pagehide",()=>{clearThread();$("contacts").replaceChildren()});
