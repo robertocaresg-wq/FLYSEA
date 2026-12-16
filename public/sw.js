@@ -1,4 +1,4 @@
-const cacheName = "flysea-shell-3.4-122";
+const cacheName = "flysea-shell-3.4-123";
 const shell = ["private.js","private.css","notices.mjs",
   "pdfjs/pdf.min.mjs","pdfjs/pdf.worker.min.mjs","revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
@@ -114,15 +114,34 @@ self.addEventListener("message", event => {
   }
 });
 
-// El contenido de las conversaciones nunca se incluye en el aviso.
+// Actualiza el contador propio de la app; nunca almacena textos del chat.
+async function applyChatBadge(count,clearNotices=false){
+ if(!Number.isFinite(count))return;
+ const total=Math.max(0,Math.min(9999,Math.floor(count)));
+ try{if(total>0&&self.navigator.setAppBadge)await self.navigator.setAppBadge(total);
+ else if(total===0&&self.navigator.clearAppBadge)await self.navigator.clearAppBadge()}catch{}
+ if(total===0&&clearNotices){try{for(const n of await self.registration.getNotifications())if(n.tag==="flysea-chat"||n.tag.startsWith("flysea-chat:"))n.close()}catch{}}
+}
+self.addEventListener("message",event=>{
+ if(event.data?.type==="flysea-chat-badge"&&Number.isFinite(event.data.count))event.waitUntil(applyChatBadge(event.data.count,true));
+});
+// Las solicitudes de ingreso mantienen su canal original.
 self.addEventListener("push",event=>{
- let chat=false;try{chat=event.data?.json()?.kind==="chat"}catch{}
- const options=chat?{body:"Tienes un mensaje nuevo. Abre FLYSEA para leerlo.",icon:"./flysea-icon-v8-192.png",tag:"flysea-chat",renotify:true,data:{url:"./comunidad.html"}}:{body:"Nueva solicitud de acceso. Toca para revisar.",icon:"./flysea-icon-v8-192.png",tag:"flysea-access",renotify:true,data:{url:"./admin.html?pendientes=1"}};
- event.waitUntil(Promise.all([self.registration.showNotification("FLYSEA",options),self.clients.matchAll({type:"window",includeUncontrolled:true}).then(clients=>{if(chat)clients.forEach(c=>c.postMessage({kind:"chat"}))})]));
+ let data={};try{data=event.data?.json()||{}}catch{}
+ const chat=data.kind==="chat",test=chat&&data.test===true;
+ const id=typeof data.id==="string"&&/^[a-f0-9-]{36}$/i.test(data.id)?data.id:"";
+ const tag=chat?(test?"flysea-chat-test":id?"flysea-chat:"+id:"flysea-chat"):"flysea-access";
+ const options=chat?{body:test?"Prueba de notificación de mensajes.":"Tienes un mensaje nuevo. Abre FLYSEA para leerlo.",icon:"./flysea-icon-v8-192.png",tag,renotify:true,data:{url:"./comunidad.html"}}:{body:"Nueva solicitud de acceso. Toca para revisar.",icon:"./flysea-icon-v8-192.png",tag:"flysea-access",renotify:true,data:{url:"./admin.html?pendientes=1"}};
+ event.waitUntil(Promise.all([
+ self.registration.showNotification("FLYSEA",options),
+ chat&&Number.isFinite(data.count)?applyChatBadge(data.count):Promise.resolve(),
+ self.clients.matchAll({type:"window",includeUncontrolled:true}).then(clients=>{if(chat)clients.forEach(c=>c.postMessage({kind:"chat"}))})
+ ]));
 });
 self.addEventListener("notificationclick",event=>{
- if(!["flysea-access","flysea-chat"].includes(event.notification.tag))return;
+ const tag=event.notification.tag,chat=tag==="flysea-chat"||tag==="flysea-chat-test"||tag.startsWith("flysea-chat:");
+ if(tag!=="flysea-access"&&!chat)return;
  event.notification.close();
- const url=new URL(event.notification.tag==="flysea-chat"?"./comunidad.html":"./admin.html?pendientes=1",self.location.href).href;
+ const url=new URL(chat?"./comunidad.html":"./admin.html?pendientes=1",self.location.href).href;
  event.waitUntil((async()=>{const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});const existing=clients.find(c=>c.url===url);if(existing)return existing.focus();return self.clients.openWindow(url)})());
 });
