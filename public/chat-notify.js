@@ -1,30 +1,41 @@
 (()=>{
 "use strict";
-const {client,uid}=Account; if(!uid||!client)return;
-const badge=document.getElementById("chatHomeAlert"), settings=document.getElementById("chatPushSettings");
-let busy=false, registration=null, subscription=null, key=null, opted=false, enabled=false, checking=false;
+const {client,uid}=Account;if(!uid||!client)return;
+const badge=document.getElementById("chatHomeAlert"),settings=document.getElementById("chatPushSettings");
+const consentKey="flysea-chat-notify:"+uid;
+let busy=false,registration=null,subscription=null,key=null,opted=false,enabled=false,checking=false,again=false,canUse=false;
 const rpc=async(name,args={})=>{Account.guard();const {data,error}=await client.rpc(name,args);if(error)throw error;Account.guard();return data};
+function consent(value){try{if(value!==undefined)localStorage.setItem(consentKey,value?"1":"0");return localStorage.getItem(consentKey)==="1"}catch{return false}}
+async function updateAppBadge(count){
+ const n=Math.max(0,Math.min(9999,Math.floor(Number(count)||0)));
+ try{if(n&&navigator.setAppBadge)await navigator.setAppBadge(n);else if(!n&&navigator.clearAppBadge)await navigator.clearAppBadge()}catch{}
+ try{const worker=navigator.serviceWorker?.controller||(await navigator.serviceWorker?.getRegistration())?.active;worker?.postMessage({type:"flysea-chat-badge",count:n})}catch{}
+}
 function showBadge(data){
+ const count=data?.enabled?Number(data.count)||0:0;updateAppBadge(count);
  if(!badge)return;
  badge.hidden=!data?.enabled;
- const count=Number(data?.count)||0;
- const label=count?(count===1?"1 mensaje nuevo":count+" mensajes nuevos"):"Mensajes";badge.querySelector("[data-chat-label]").textContent=label;badge.setAttribute("aria-label",label);badge.title=label;
+ const label=count?(count===1?"1 mensaje nuevo":count+" mensajes nuevos"):"Mensajes";
+ badge.querySelector("[data-chat-label]").textContent=label;badge.setAttribute("aria-label",label);badge.title=label;
  const dot=badge.querySelector("[data-chat-count]");dot.hidden=!count;dot.textContent=count>99?"99+":String(count);
  badge.classList.toggle("has-unread",count>0);
 }
 async function unread(){
- if(!badge||checking||document.hidden)return;checking=true;
- try{showBadge(await rpc("fs_chat_unread"))}catch{badge.hidden=true}finally{checking=false}
+ if(document.hidden)return;if(checking){again=true;return}checking=true;
+ try{showBadge(await rpc("fs_chat_unread"))}catch{}finally{checking=false;if(again){again=false;unread()}}
 }
+window.refreshChatUnread=unread;
 window.addEventListener("pageshow",unread);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)unread()});
 navigator.serviceWorker?.addEventListener("message",event=>{if(event.data?.kind==="chat")unread()});
-unread();if(badge)setInterval(unread,10000);
-let button,status;
+unread();setInterval(unread,10000);
+let button,status,test;
 function message(s){if(status)status.textContent=s}
 function render(){
  if(!settings)return;
- settings.hidden=!enabled;button.disabled=busy||!registration||!key;button.textContent=busy?"Actualizando…":opted?"Desactivar avisos del teléfono":"Activar avisos del teléfono";
+ settings.hidden=false;button.disabled=busy||!canUse||!registration||!key||!enabled;
+ button.textContent=busy?"Actualizando…":opted?"Desactivar notificaciones":"Activar notificaciones";
+ if(test){test.hidden=!opted;test.disabled=busy||!opted}
 }
 async function getState(onoff=null){
  const s=subscription?.toJSON();
@@ -32,42 +43,51 @@ async function getState(onoff=null){
 }
 window.disableChatPush=async()=>{
  try{
-  if(!("serviceWorker" in navigator))return;
-  const reg=await navigator.serviceWorker.getRegistration();
-  const sub=await reg?.pushManager?.getSubscription();
-  if(sub){subscription=sub;await getState(false)}
- }catch{}
+  if("serviceWorker" in navigator){const reg=await navigator.serviceWorker.getRegistration();const sub=await reg?.pushManager?.getSubscription();if(sub){subscription=sub;await getState(false)}}
+ }catch{}finally{await updateAppBadge(0)}
 };
 if(!settings)return;
-button=settings.querySelector("button");status=settings.querySelector("[role=status]");
+button=settings.querySelector("[data-chat-toggle]")||settings.querySelector("button");
+status=settings.querySelector("[role=status]");test=settings.querySelector("[data-chat-test]");
 async function prepare(){
- const state=await rpc("fs_chat_unread");enabled=!!state.enabled;settings.hidden=!enabled;
- if(!enabled)return;
+ settings.hidden=false;message("Comprobando permisos del dispositivo…");
+ const state=await rpc("fs_chat_unread");enabled=!!state.enabled;showBadge(state);
+ if(!enabled){render();message("Mensajería pendiente de autorización del administrador.");return}
  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
- if(ios&&!navigator.standalone&&!matchMedia("(display-mode: standalone)").matches){message("Para recibir avisos en iPhone, agrega FLYSEA a la pantalla de inicio y ábrela desde su icono.");return}
- if(!("serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window)){message("Los avisos del teléfono no están disponibles en este navegador.");return}
+ if(ios&&!navigator.standalone&&!matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches){render();message("En iPhone, instala FLYSEA en la pantalla de inicio y ábrela desde su icono para activar los avisos.");return}
+ if(!("serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window)){render();message("Este navegador no admite avisos en segundo plano.");return}
  registration=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});
  await registration.update().catch(()=>{});
- registration=await navigator.serviceWorker.ready;
+ if(!registration.active)registration=await navigator.serviceWorker.ready;
  subscription=await registration.pushManager.getSubscription();
- const result=await getState();key=result.key;opted=!!result.subscribed;
+ const result=await getState();key=result.key;opted=!!result.subscribed;canUse=!!key;
  if(opted&&Notification.permission!=="granted"){await getState(false);opted=false}
- render();message(opted?"Recibirás avisos de mensajes nuevos en este dispositivo.":"Puedes activar avisos incluso cuando FLYSEA esté cerrada.");
+ if(opted)consent(true);
+ else if(consent()&&subscription&&Notification.permission==="granted"){const rebound=await getState(true);opted=!!rebound.subscribed}
+ render();
+ message(opted?"Notificaciones activadas en este teléfono. Puedes probarlas con la app cerrada.":Notification.permission==="denied"?"Permiso desactivado en el teléfono. Revisa Ajustes > Notificaciones > FLYSEA.":"Activa los avisos para recibir mensajes incluso con FLYSEA cerrada.");
 }
 button.onclick=async()=>{
- if(busy||!registration||!key)return;
+ if(busy||!canUse||!registration||!key)return;
  busy=true;render();
  try{
-  if(opted){await getState(false);opted=false;message("Avisos de mensajes desactivados en este teléfono.")}
-  else {
+  if(opted){await getState(false);opted=false;consent(false);message("Notificaciones desactivadas en este teléfono.")}
+  else{
    const permission=await Notification.requestPermission();
    if(permission!=="granted"){message("Autoriza las notificaciones en los ajustes del teléfono.");return}
-   // Reutiliza la suscripción del administrador si existe; el consentimiento para chat es independiente.
    if(!subscription){const raw=atob(key.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(key.length/4)*4,"="));subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))})}
-   const result=await getState(true);opted=!!result.subscribed;if(!opted)throw Error();message("Avisos de mensajes activados en este teléfono.");
+   const result=await getState(true);opted=!!result.subscribed;if(!opted)throw Error();consent(true);
+   message("Notificaciones activadas. Pulsa Enviar prueba para comprobarlas.");
   }
  }catch{message("No se pudo confirmar el cambio. Revisa la conexión y vuelve a intentarlo.")}
+ finally{busy=false;render();unread()}
+};
+if(test)test.onclick=async()=>{
+ if(busy||!opted||!subscription)return;
+ busy=true;render();
+ try{if(!await rpc("fs_chat_test_push",{device:subscription.endpoint}))throw Error();message("Prueba solicitada. Sal de FLYSEA y revisa el centro de notificaciones.")}
+ catch(error){message(error?.code==="22023"?"Espera 30 segundos antes de enviar otra prueba.":"No se pudo solicitar la prueba. Revisa la conexión.")}
  finally{busy=false;render()}
 };
-prepare().catch(()=>{settings.hidden=!enabled;message("No pudimos comprobar los avisos. Vuelve a abrir FLYSEA para reintentar.")});
+prepare().catch(()=>{render();message("No pudimos comprobar los avisos. Vuelve a abrir FLYSEA para reintentar.")});
 })();
