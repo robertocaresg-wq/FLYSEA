@@ -3,11 +3,13 @@
 const $=id=>document.getElementById(id), {client,uid}=Account;
 let directory=null, target=null, busy=false, sending=false, generation=0, mode="messages", saving=false, feedback="";
 const pending=new Map();
-const setNotice=text=>{$("notice").textContent=text};
+const setNotice=text=>{$("notice").textContent=text;$("threadNotice").textContent=text};
+function fitChat(){const viewport=window.visualViewport;document.documentElement.style.setProperty("--chat-height",Math.round(viewport?.height||window.innerHeight)+"px");document.documentElement.style.setProperty("--chat-top",Math.round(viewport?.offsetTop||0)+"px")}
+window.visualViewport?.addEventListener("resize",fitChat);window.visualViewport?.addEventListener("scroll",fitChat);window.addEventListener("resize",fitChat);
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
 function button(text,fn){const b=el("button",text);b.type="button";b.onclick=fn;return b}
 async function rpc(name,args){Account.guard();const {data,error}=await client.rpc(name,args);if(error)throw error;Account.guard();return data}
-function clearThread(){generation++;target=null;$("thread").hidden=true;$("messages").replaceChildren();$("draft").value="";$("contacts").hidden=false}
+function clearThread(){generation++;target=null;document.body.classList.remove("chat-open");$("thread").hidden=true;$("messages").replaceChildren();$("draft").value="";$("contacts").hidden=false}
 function renderDirectory(){
  const host=$("contacts");host.replaceChildren();
  $("adminTab").hidden=!directory.admin;
@@ -61,7 +63,7 @@ async function refresh(force=false){
  }catch{directory=null;clearThread();$("contacts").replaceChildren();$("adminTab").hidden=true;$("notice").textContent="No se pudo comprobar el acceso. Revisa tu conexión y pulsa Actualizar."}
  finally{busy=false}
 }
-async function openThread(u){feedback="";target=u;generation++;$("contacts").hidden=true;$("search").hidden=true;$("thread").hidden=false;$("threadName").textContent=u.name;$("messages").replaceChildren();$("notice").textContent="";await loadThread()}
+async function openThread(u){feedback="";target=u;document.body.classList.add("chat-open");fitChat();generation++;$("contacts").hidden=true;$("search").hidden=true;$("thread").hidden=false;$("threadName").textContent=u.name;$("messages").replaceChildren();setNotice("");$("draft").disabled=false;$("draft").readOnly=false;$("draft").focus({preventScroll:true});await loadThread()}
 async function loadThread(){
  if(!target)return;
  const current=target.id,g=++generation;
@@ -77,12 +79,12 @@ async function loadThread(){
 async function sendMessage(e){
  e?.preventDefault();if(!target||sending)return;const current=target.id,body=$("draft").value.trim();if(!body){setNotice("Escribe un mensaje antes de enviar.");$("draft").focus();return;}
  sending=true;feedback="Enviando…";setNotice(feedback);$("send").disabled=true;$("send").textContent="Enviando…";
- try{const id=await rpc("fs_chat_send",{target:current,message:body});if(!id)throw Error();if(target?.id===current){$("draft").value="";feedback="Mensaje enviado.";setNotice(feedback);await loadThread();$("messages").scrollTop=$("messages").scrollHeight}}
+ try{const id=await rpc("fs_chat_send",{target:current,message:body});if(!id)throw Error();if(target?.id===current){if($("draft").value.trim()===body)$("draft").value="";feedback="Mensaje enviado.";setNotice(feedback);await loadThread();$("messages").scrollTop=$("messages").scrollHeight}}
  catch(error){feedback=error?.code==="42501"?"No se envió: verifica que ambos perfiles estén autorizados.":"No se envió. Tu mensaje se conserva para reintentar.";setNotice(feedback)}
- finally{sending=false;$("send").disabled=false;$("send").textContent="Enviar"}
+ finally{sending=false;$("send").disabled=false;$("send").textContent="Enviar";if(target?.id===current)$("draft").focus({preventScroll:true})}
 }
 $("send").addEventListener("click",sendMessage);
-$("composer").addEventListener("submit",sendMessage);
+$("draft").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing)sendMessage(e)});
 $("back").onclick=()=>{if(sending)return;feedback="";clearThread();refresh()};
 $("search").oninput=()=>{if(directory&&!target)renderDirectory()};
 $("refresh").onclick=()=>refresh();
@@ -90,7 +92,7 @@ $("msgTab").onclick=()=>{if(saving||sending)return;if(pending.size&&!confirm("Ti
 $("adminTab").onclick=()=>{if(saving||sending)return;feedback="";mode="admin";clearThread();if(directory)renderDirectory();refresh()};
 if(location.hash==="#administracion")mode="admin";
 const appearance=localStorage.getItem("flysea-appearance");if(appearance==="light"||appearance==="dark")document.documentElement.dataset.theme=appearance;
-refresh();const timer=setInterval(()=>{if(!document.hidden&&!document.documentElement.classList.contains("locked")&&!sending&&!saving&&mode!=="admin")refresh()},5000);
+refresh();const timer=setInterval(()=>{if(!document.hidden&&!document.documentElement.classList.contains("locked")&&!sending&&!saving&&mode!=="admin"&&document.activeElement!==$("draft"))refresh()},5000);
 document.addEventListener("visibilitychange",()=>{if(document.hidden){$("messages").replaceChildren()}else refresh()});
 addEventListener("pagehide",()=>{clearThread();$("contacts").replaceChildren()});
 })();
