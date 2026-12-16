@@ -1,4 +1,4 @@
-const cacheName = "flysea-shell-3.4-110";
+const cacheName = "flysea-shell-3.4-111";
 const shell = ["private.js","private.css","notices.mjs",
   "pdfjs/pdf.min.mjs","pdfjs/pdf.worker.min.mjs","revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
@@ -87,15 +87,15 @@ self.addEventListener("message", event => {
     event.source?.postMessage({type:"flysea-version",cacheName});
 });
 
-// The push is intentionally empty. Details require an authenticated admin session.
+// El contenido de las conversaciones nunca se incluye en el aviso.
 self.addEventListener("push",event=>{
-  event.waitUntil(self.registration.showNotification("FLYSEA",{
-    body:"Nueva solicitud de acceso. Toca para revisar.",
-    icon:"./flysea-icon-v8-192.png",tag:"flysea-access",renotify:true
-  }));
+ let chat=false;try{chat=event.data?.json()?.kind==="chat"}catch{}
+ const options=chat?{body:"Tienes un mensaje nuevo. Abre FLYSEA para leerlo.",icon:"./flysea-icon-v8-192.png",tag:"flysea-chat",renotify:true,data:{url:"./comunidad.html"}}:{body:"Nueva solicitud de acceso. Toca para revisar.",icon:"./flysea-icon-v8-192.png",tag:"flysea-access",renotify:true,data:{url:"./admin.html?pendientes=1"}};
+ event.waitUntil(Promise.all([self.registration.showNotification("FLYSEA",options),self.clients.matchAll({type:"window",includeUncontrolled:true}).then(clients=>{if(chat)clients.forEach(c=>c.postMessage({kind:"chat"}))})]));
 });
 self.addEventListener("notificationclick",event=>{
- if(event.notification.tag!=="flysea-access")return;
+ if(!["flysea-access","flysea-chat"].includes(event.notification.tag))return;
  event.notification.close();
- event.waitUntil(self.clients.openWindow(new URL("./admin.html?pendientes=1",self.location.href).href));
+ const url=new URL(event.notification.tag==="flysea-chat"?"./comunidad.html":"./admin.html?pendientes=1",self.location.href).href;
+ event.waitUntil((async()=>{const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});const existing=clients.find(c=>c.url===url);if(existing)return existing.focus();return self.clients.openWindow(url)})());
 });
