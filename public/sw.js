@@ -1,4 +1,4 @@
-const cacheName = "flysea-shell-3.4-129";
+const cacheName = "flysea-shell-3.4-130";
 const shell = ["private.js","private.css","notices.mjs","geophysical-notice.js",
   "pdfjs/pdf.min.mjs","pdfjs/pdf.worker.min.mjs","revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
@@ -30,7 +30,7 @@ const shell = ["private.js","private.css","notices.mjs","geophysical-notice.js",
   ...Array.from({ length: 8 }, (_, i) => "land-" + i + ".jpg"),
 ];
 // Only the startup shell is prefetched; larger tools are cached the first time they are used.
-const initial = ["./","index.html","mar.html","mosca.html","perfil.html",
+const initial = ["./","index.html","mar.html","mosca.html","perfil.html","geophysical-notice.js?v=4",
  "private.js?v=rapido-1","private.js?v=rapido-2","private.css?v=3.4.24","config.js","supabase.js","591.supabase.js","cuenta.js?v=3.4.24",
  "distribucion.js","distribucion.js?v=2","mobile.css?v=2.9-rc1","mobile.css?v=rc4-36","revision.css?v=3.4.24",
  "revision.mjs?v=3.4.49","licencias.mjs","alertas.mjs","notices.mjs","inicio.js?v=34","drive.js?v=38","capture.js?v=ley-43","app.js?v=entrada-71","actividad.js?v=dial-102","manifest.webmanifest","flysea-icon-v8-192.png","flysea-icon-v8-512.png"];

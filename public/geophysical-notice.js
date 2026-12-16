@@ -6,13 +6,15 @@ if((!panel||!status)&&!profile||!A?.client||!A.uid||window.flyseaGeophysicalRead
 window.flyseaGeophysicalReady=true;
 const subtitle=panel?.querySelector(":scope > div"),footer=panel?.querySelector(":scope > small"),home=!!(panel&&status&&subtitle&&footer);
 const normalTitle=subtitle?.textContent;
-const originalBorder=panel?.style.borderColor,originalShadow=panel?.style.boxShadow;
-if(home&&getComputedStyle(panel).position==="static")panel.style.position="relative";
+const cardProperties=["background","outline","outline-offset","box-shadow"];
+const cardOriginal=home?Object.fromEntries(cardProperties.map(k=>[k,{value:panel.style.getPropertyValue(k),priority:panel.style.getPropertyPriority(k)}])):{};
+const statusDisplay=home?{value:status.style.getPropertyValue("display"),priority:status.style.getPropertyPriority("display")}:null;
+function restoreProp(style,key,original){if(original?.value)style.setProperty(key,original.value,original.priority);else style.removeProperty(key)}
 let coords=null,events=[],checked=0,shown=false,sub=null,reg=null,key=null,enabled=false,checking=false,busy=false,lastLocationSync=0,known=false;
-const layer=document.createElement("div");layer.hidden=true;
+const layer=document.createElement("p");layer.id="geophysicalVisibleStatus";layer.hidden=true;
 layer.setAttribute("role","status");layer.setAttribute("aria-live","polite");
-layer.style.cssText="position:absolute;z-index:1;box-sizing:border-box;display:none;align-items:center;justify-content:center;text-align:left;overflow:hidden;padding:1px 6px;border:1px solid #ffd166;border-radius:7px;background:#362819;color:#ffe0a0;font:600 clamp(12px,3.4vw,17px)/1.2 system-ui;pointer-events:none";
-if(home)panel.append(layer);
+layer.style.cssText="box-sizing:border-box;display:none!important;align-items:center;text-align:left;overflow:hidden;padding:0;line-height:1.25;font-weight:700;font-size:clamp(13px,3.6vw,18px);pointer-events:none";
+if(home)status.after(layer);
 const action=document.createElement("a");action.href="#";action.style.cssText="color:inherit;text-decoration:underline;white-space:nowrap";
 const disclaimer=document.createTextNode("No reemplaza alertas oficiales · ");
 const yes=profile?.querySelector("[data-event-yes]"),no=profile?.querySelector("[data-event-no]"),profileStatus=profile?.querySelector("[data-event-status]");
@@ -39,10 +41,14 @@ function candidates(){
  if(!coords||!freshFeed())return [];
  return events.filter(e=>Date.now()-Date.parse(e.occurred)<6*3600000&&Date.parse(e.occurred)<=Date.now()+120000&&Number.isFinite(e.mag)&&Number.isFinite(e.lat)&&Number.isFinite(e.lon)).map(e=>({...e,km:km(coords,e)})).filter(e=>e.mag>=5&&e.km<=200||e.mag>=4.5&&e.km<=75).sort((a,b)=>Date.parse(b.occurred)-Date.parse(a.occurred));
 }
-function placeLayer(){
- if(!shown)return;
- const p=panel.getBoundingClientRect(),s=status.getBoundingClientRect();
- Object.assign(layer.style,{left:(s.left-p.left-panel.clientLeft)+"px",top:(s.top-p.top-panel.clientTop)+"px",width:s.width+"px",height:s.height+"px"});
+function prepareLayer(){
+ // Both elements occupy the same normal-flow position. No absolute overlay or coordinates.
+ const computed=getComputedStyle(status),rect=status.getBoundingClientRect();
+ layer.style.setProperty("height",Math.max(20,rect.height)+"px","important");
+ layer.style.setProperty("margin-top",computed.marginTop,"important");
+ layer.style.setProperty("margin-bottom",computed.marginBottom,"important");
+ layer.style.setProperty("margin-left",computed.marginLeft,"important");
+ layer.style.setProperty("margin-right",computed.marginRight,"important");
 }
 let animation=null,activeId="weather",nextAt=Date.now()+5000;
 const SOFT_STATUS_MS=5000,EVENT_MS=12000,STRONG_EVENT_MS=15000;
@@ -50,7 +56,7 @@ function slides(){
  const list=[{id:"weather",duration:SOFT_STATUS_MS}];
  const available=!!coords&&freshFeed(),near=candidates();
  if(near.length){
-  for(const e of near)list.push({id:"quake:"+e.id,title:"Sismo registrado · USGS",message:"M "+e.mag.toFixed(1).replace(".",",")+" · "+e.km+" km · "+new Date(e.occurred).toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"}),duration:e.mag>=6?STRONG_EVENT_MS:EVENT_MS,color:e.mag>=6?"#ff8a80":"#ffd166",background:e.mag>=6?"#4b2225":"#362819",event:true});
+  for(const e of near)list.push({id:"quake:"+e.id,title:"Aviso sísmico · USGS",message:"M "+e.mag.toFixed(1).replace(".",",")+" · "+e.km+" km · "+new Date(e.occurred).toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"}),duration:e.mag>=6?STRONG_EVENT_MS:EVENT_MS,color:e.mag>=6?"#ff8a80":"#ffd166",background:e.mag>=6?"#4b2225":"#362819",event:true});
  }else{
   list.push({id:"seismic-status",title:"Actividad sísmica · USGS",message:!coords?"Ubicación no disponible":!freshFeed()?"Datos sin verificar":"Sin sismos relevantes",duration:SOFT_STATUS_MS,color:available?"#86efac":"#cbd5e1",background:available?"#16392f":"#243448"});
  }
@@ -61,27 +67,29 @@ function slides(){
 }
 function restore(){
  if(!shown)return;shown=false;
- layer.style.display="none";layer.hidden=true;status.style.removeProperty("visibility");status.removeAttribute("aria-hidden");
- subtitle.textContent=normalTitle;panel.style.borderColor=originalBorder;panel.style.boxShadow=originalShadow;
+ layer.style.setProperty("display","none","important");layer.hidden=true;restoreProp(status.style,"display",statusDisplay);status.removeAttribute("aria-hidden");
+ subtitle.textContent=normalTitle;for(const prop of cardProperties)restoreProp(panel.style,prop,cardOriginal[prop]);
  animation?.cancel();animation=null;
 }
 function showSlide(item){
  activeId=item.id;nextAt=Date.now()+item.duration;
  if(item.id==="weather"){restore();return}
  animation?.cancel();animation=null;
+ if(!shown)prepareLayer();
  shown=true;subtitle.textContent=item.title;layer.textContent=item.message;
- layer.hidden=false;layer.style.display="flex";placeLayer();
- status.style.setProperty("visibility","hidden","important");status.setAttribute("aria-hidden","true");
- panel.style.borderColor=item.color;layer.style.borderColor=item.color;layer.style.color=item.color;layer.style.background=item.background;
+ status.style.setProperty("display","none","important");status.setAttribute("aria-hidden","true");layer.hidden=false;layer.style.setProperty("display","flex","important");
+ // The existing page uses !important for its card background and border: override only this card while visible.
+ panel.style.setProperty("background",item.background,"important");panel.style.setProperty("outline","1.5px solid "+item.color,"important");panel.style.setProperty("outline-offset","-1px","important");
+ panel.style.setProperty("box-shadow",item.event?"0 0 10px "+item.color+"66":"none","important");layer.style.setProperty("color",item.color,"important");
  if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
-  layer.animate?.([{opacity:.35},{opacity:1}],{duration:400,easing:"ease-out"});
-  if(item.event)animation=panel.animate?.([{boxShadow:"0 0 0 transparent"},{boxShadow:"0 0 9px "+item.color+"77"},{boxShadow:"0 0 0 transparent"}],{duration:2100,iterations:Infinity});
+  layer.animate?.([{opacity:.2,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],{duration:400,easing:"ease-out"});
+  if(item.event)animation=panel.animate?.([{filter:"brightness(1)"},{filter:"brightness(1.08)"},{filter:"brightness(1)"}],{duration:2100,iterations:Infinity});
  }
 }
 function resetRotation(){restore();activeId="weather";nextAt=Date.now()+SOFT_STATUS_MS}
 function tick(){
  if(!home)return;
- if(document.hidden){resetRotation();return}
+ if(document.hidden||document.documentElement.classList.contains("locked")||!panel.getClientRects().length){resetRotation();return}
  const deck=slides(),idx=deck.findIndex(s=>s.id===activeId);
  // If an event disappears or its source becomes stale, stop showing it immediately.
  if(activeId.startsWith("quake:")&&idx<0){showSlide(deck[1]);return}
@@ -98,7 +106,7 @@ function refreshActiveStatus(){
   if(seismic.event||layer.textContent!==seismic.message)showSlide(seismic);
  }
 }
-if(home&&typeof ResizeObserver==="function"){const ro=new ResizeObserver(placeLayer);ro.observe(status);ro.observe(panel)}
+
 async function refresh(){
  if(!home||checking||document.hidden)return;checking=true;
  try{
@@ -158,14 +166,14 @@ setInterval(()=>{if(!document.hidden&&Date.now()-lastLocationSync>300000)reloadS
 document.addEventListener("visibilitychange",()=>{if(document.hidden)resetRotation();else reloadState()});
 window.addEventListener("pageshow",reloadState);
 window.addEventListener("storage",e=>{if(e.key===choiceKey)reloadState()});
-const releaseId="2026-12-16-event-status-rotation",releaseKey="flysea-release-seen:"+A.uid;
+const releaseId="2026-12-16-event-window-visible",releaseKey="flysea-release-seen:"+A.uid;
 function release(){
  if(document.hidden||document.documentElement.classList.contains("locked")||document.getElementById("releaseNotice"))return;
  try{if(localStorage.getItem(releaseKey)===releaseId)return}catch{}
  const n=document.createElement("aside");n.id="releaseNotice";n.setAttribute("role","status");
  n.style.cssText="position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:50%;transform:translateX(-50%);width:min(90vw,400px);box-sizing:border-box;z-index:19999;background:#14243c;color:white;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;font:13px system-ui;box-shadow:0 3px 15px #0004";
  const t=document.createElement("div");t.style.flex="1";const b=document.createElement("strong");b.textContent="Aplicación actualizada";
- const p=document.createElement("div");p.textContent="16/12/2026 · El aviso preventivo muestra el estado de cada categoría y destaca los eventos por más tiempo. Autoriza las notificaciones desde Mi perfil.";
+ const p=document.createElement("div");p.textContent="16/12/2026 · Corregido el aviso preventivo: toda su ventana cambia de estado. Las autorizaciones permanecen en Mi perfil.";
  const link=document.createElement("a");link.href="./perfil.html#geophysicalPushSettings";link.textContent="Ir a Mi perfil";link.style.color="#b9e7ff";
  t.append(b,p,link);
  const x=document.createElement("button");x.type="button";x.textContent="Cerrar";x.style.cssText="width:auto!important;margin:0!important;padding:7px!important;font-size:12px!important";
