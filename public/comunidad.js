@@ -135,9 +135,9 @@ async function openCamera(){
   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
   if(token!==cameraGeneration||!dialog.open||!target){stream.getTracks().forEach(t=>t.stop());return}
   cameraStream=stream;video.srcObject=stream;video.hidden=false;
-  video.onloadedmetadata=()=>{if(token===cameraGeneration&&video.videoWidth){$("takeCameraPhoto").disabled=false;$("cameraStatus").textContent="Encuadra la imagen y toma la fotografía."}};
+  video.onloadedmetadata=()=>{if(token===cameraGeneration&&video.videoWidth){$("takeCameraPhoto").disabled=false;$("cameraStatus").textContent=""}};
   await video.play();
-  if(token===cameraGeneration&&video.videoWidth){$("takeCameraPhoto").disabled=false;$("cameraStatus").textContent="Encuadra la imagen y toma la fotografía."}
+  if(token===cameraGeneration&&video.videoWidth){$("takeCameraPhoto").disabled=false;$("cameraStatus").textContent=""}
  }catch(error){
   if(token!==cameraGeneration)return;stopCameraStream();
   const denied=error?.name==="NotAllowedError"||error?.name==="PermissionDeniedError";
@@ -149,10 +149,14 @@ async function takeCameraPhoto(){
  if(!current||!cameraStream||!video.videoWidth||!video.videoHeight)return;
  $("takeCameraPhoto").disabled=true;$("cameraStatus").textContent="Preparando fotografía…";
  try{
-  const scale=Math.min(1,1800/Math.max(video.videoWidth,video.videoHeight)),canvas=document.createElement("canvas");
-  canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+  const frame=video.getBoundingClientRect(),ratio=frame.width>0&&frame.height>0?frame.width/frame.height:video.videoWidth/video.videoHeight;
+  let sw=video.videoWidth,sh=video.videoHeight;
+  if(sw/sh>ratio)sw=sh*ratio;else sh=sw/ratio;
+  const sx=(video.videoWidth-sw)/2,sy=(video.videoHeight-sh)/2;
+  const scale=Math.min(1,1800/Math.max(sw,sh)),canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,Math.round(sw*scale));canvas.height=Math.max(1,Math.round(sh*scale));
   const context=canvas.getContext("2d");if(!context)throw Error();
-  context.drawImage(video,0,0,canvas.width,canvas.height);
+  context.drawImage(video,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.90));if(!blob)throw Error();
   if(token!==cameraGeneration||target?.id!==current)return;
   const file=new File([blob],"fotografia-"+Date.now()+".jpg",{type:"image/jpeg"});
