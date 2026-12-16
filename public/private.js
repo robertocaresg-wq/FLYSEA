@@ -1,3 +1,73 @@
+// Dismiss transient windows by a tap outside, without triggering the element behind.
+(() => {
+  if(window.flyseaOutsideDismiss)return;
+  window.flyseaOutsideDismiss=true;
+  let pressed=null;
+  const visible=node=>!!node&&node.isConnected&&!node.hidden&&node.getClientRects().length>0&&getComputedStyle(node).visibility!=="hidden";
+  const outsideRect=(node,e)=>{const r=node.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom};
+  function activeModal(target){
+    const direct=target instanceof Element?target.closest("dialog[open]"):null;
+    if(direct)return direct;
+    try{const dialogs=document.querySelectorAll("dialog:modal");return dialogs[dialogs.length-1]||null}catch{const dialogs=document.querySelectorAll("dialog[open]");return dialogs[dialogs.length-1]||null}
+  }
+  function hasUnsaved(dialog){
+    if(dialog.matches("[data-flysea-no-dismiss],[aria-busy=true]"))return true;
+    for(const form of dialog.querySelectorAll("form:not([method=dialog])")){
+      if(form.matches("[data-flysea-no-dismiss],[aria-busy=true]"))return true;
+      for(const input of form.querySelectorAll("input:not([readonly]):not([type=hidden]):not([type=search]), textarea:not([readonly]), select")){
+        if(input.disabled)continue;
+        if(input.type==="file"&&input.files?.length)return true;
+        if(input.type==="checkbox"||input.type==="radio"){if(input.checked!==input.defaultChecked)return true}
+        else if(input.tagName==="SELECT"){if([...input.options].some(o=>o.selected!==o.defaultSelected)&&[...input.options].some(o=>o.defaultSelected))return true}
+        else if(input.value!==input.defaultValue)return true;
+      }
+    }
+    return false;
+  }
+  function dismissDialog(dialog){
+    if(hasUnsaved(dialog))return;
+    if(typeof dialog.requestClose==="function")dialog.requestClose("dismiss");
+    else if(dialog.dispatchEvent(new Event("cancel",{cancelable:true})))dialog.close("dismiss");
+  }
+  function candidate(e){
+    const target=e.target;
+    if(!(target instanceof Element))return null;
+    const dialog=activeModal(target);
+    if(dialog){
+      if(dialog.open&&visible(dialog)&&outsideRect(dialog,e))return {node:dialog,close:()=>dismissDialog(dialog)};
+      return null;
+    }
+    if(document.querySelector("[data-side-menu]"))return null; // The forecast drawer already manages its backdrop.
+    for(const [id,triggerId] of [["threadMenu","threadOptions"],["attachMenu","attachToggle"],["emojiPicker","emojiToggle"]]){
+      const node=document.getElementById(id),trigger=document.getElementById(triggerId);
+      if(!visible(node))continue;
+      if(node.contains(target)||trigger?.contains(target))return null;
+      return {node,close:()=>trigger?.click()};
+    }
+    for(const id of ["versionNotice","releaseNotice","profileReleaseNotice"]){
+      const node=document.getElementById(id);
+      if(!visible(node))continue;
+      if(node.contains(target))return null;
+      const button=id==="versionNotice"?[...node.querySelectorAll("button")].find(b=>b.textContent.trim()==="Luego"):node.querySelector("button");
+      if(button)return {node,close:()=>button.click()};
+    }
+    return null;
+  }
+  document.addEventListener("pointerdown",e=>{
+    if(!e.isPrimary||e.button!==0){pressed=null;return}
+    pressed={node:candidate(e)?.node||null,x:e.clientX,y:e.clientY};
+  },true);
+  document.addEventListener("pointercancel",()=>{pressed=null},true);
+  document.addEventListener("click",e=>{
+    if(!e.isTrusted||e.detail===0)return; // Keyboard and programmatic clicks retain their usual behavior.
+    const start=pressed;pressed=null;
+    const next=candidate(e);
+    if(!next||start&&(start.node!==next.node||Math.hypot(e.clientX-start.x,e.clientY-start.y)>16))return;
+    e.preventDefault();e.stopImmediatePropagation();
+    next.close();
+  },true);
+})();
+
 (async () => {
   const {client,uid}=Account;
   const returnUrl=new URL(location.href);
