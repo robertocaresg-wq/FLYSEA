@@ -11,13 +11,14 @@ Deno.serve(async request=>{
  const {ticket}=await request.json().catch(()=>({}))||{};
  if(typeof ticket!=="string"||!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(ticket))return new Response(null,{status:403});
  try{
-  const data=await rpc("fs_chat_dispatch",{job:ticket});
+  let data=await rpc("fs_chat_dispatch",{job:ticket});
+  if(!data)data=await rpc("fs_chat_dispatch_test",{job:ticket});
   if(!data)return new Response(null,{status:403});
   const priv=JSON.parse(data.jwk).d;
   const outcomes=await Promise.allSettled((data.targets||[]).map(async (sub:{endpoint:string,keys:{p256dh:string,auth:string}})=>{
    if(!["https://web.push.apple.com","https://fcm.googleapis.com","https://updates.push.services.mozilla.com"].includes(new URL(sub.endpoint).origin))return 0;
    try{
-    const result=await webpush.sendNotification(sub,JSON.stringify({kind:"chat"}),{TTL:1800,urgency:"high",timeout:8000,vapidDetails:{subject:"https://flysea.onrender.com/",publicKey:data.public_key,privateKey:priv}});
+    const result=await webpush.sendNotification(sub,JSON.stringify({kind:"chat",count:Math.max(0,Number(data.count)||0),id:data.event_id,test:!!data.test}),{TTL:86400,urgency:"high",timeout:8000,vapidDetails:{subject:"https://flysea.onrender.com/",publicKey:data.public_key,privateKey:priv}});
     return result.statusCode;
    }catch(error){
     const status=(error as {statusCode?:number}).statusCode||0;
