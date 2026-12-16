@@ -1,7 +1,9 @@
 (()=> {
 "use strict";
 const $=id=>document.getElementById(id), {client,uid}=Account;
-let directory=null, target=null, busy=false, sending=false, generation=0, mode="messages";
+let directory=null, target=null, busy=false, sending=false, generation=0, mode="messages", saving=false, feedback="";
+const pending=new Map();
+const setNotice=text=>{$("notice").textContent=text};
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
 function button(text,fn){const b=el("button",text);b.type="button";b.onclick=fn;return b}
 async function rpc(name,args){Account.guard();const {data,error}=await client.rpc(name,args);if(error)throw error;Account.guard();return data}
@@ -9,7 +11,7 @@ function clearThread(){generation++;target=null;$("thread").hidden=true;$("messa
 function renderDirectory(){
  const host=$("contacts");host.replaceChildren();
  $("adminTab").hidden=!directory.admin;
- $("notice").textContent=directory.enabled?"":"Mensajería pendiente de autorización del administrador.";
+ setNotice(feedback||(directory.enabled?"":"Mensajería pendiente de autorización del administrador."));
  if(mode==="admin"&&!directory.admin)mode="messages";
  $("msgTab").setAttribute("aria-pressed",String(mode==="messages"));$("adminTab").setAttribute("aria-pressed",String(mode==="admin"));
  const users=directory.contacts||[];
@@ -18,10 +20,11 @@ function renderDirectory(){
   host.append(el("p","Al desactivar, se conserva el historial. Solo los integrantes habilitados pueden conversar.","muted"));
   for(const u of users){
    const row=el("article",null,"contact"),name=el("div",u.name||"Sin nombre","name"),toggle=el("input");
-   toggle.type="checkbox";toggle.checked=u.enabled;toggle.setAttribute("aria-label","Habilitar mensajería para "+u.name);
-   toggle.onchange=async()=>{toggle.disabled=true;try{await rpc("fs_chat_enable",{target:u.id,onoff:toggle.checked});await refresh(true)}catch{toggle.checked=!toggle.checked;$("notice").textContent="No fue posible cambiar el permiso."}finally{toggle.disabled=false}};
+   toggle.type="checkbox";toggle.checked=pending.has(u.id)?pending.get(u.id):u.enabled;toggle.disabled=saving;toggle.setAttribute("aria-label","Habilitar mensajería para "+u.name);
+   toggle.onchange=()=>{if(toggle.checked===u.enabled)pending.delete(u.id);else pending.set(u.id,toggle.checked);feedback=pending.size?"Cambios pendientes. Pulsa Guardar.":"";setNotice(feedback);const save=$("savePermissions");if(save)save.disabled=!pending.size};
    row.append(name,toggle);host.append(row);
   }
+  const save=button(saving?"Guardando…":"Guardar cambios",savePermissions);save.id="savePermissions";save.className="primaryAction";save.disabled=saving||pending.size===0;host.append(save);
  }else if(directory.enabled){
   const q=$("search").value.trim().toLowerCase();
   const active=users.filter(u=>u.enabled&&String(u.name||"").toLowerCase().includes(q));
@@ -37,8 +40,19 @@ function renderDirectory(){
  }
  $("search").hidden=mode!=="messages"||!directory.enabled;
 }
+async function savePermissions(){
+ if(saving||!pending.size)return;saving=true;feedback="Guardando permisos…";renderDirectory();
+ let saved=0;
+ try{
+  for(const [id,value] of [...pending]){
+   await rpc("fs_chat_enable",{target:id,onoff:value});pending.delete(id);saved++;
+  }
+  feedback="Cambios guardados correctamente.";
+ }catch{feedback=saved?"Algunos permisos se guardaron. Reintenta los pendientes.":"No se pudieron guardar los cambios. Reintenta."}
+ finally{saving=false;await refresh(true);if(directory&&!target)renderDirectory()}
+}
 async function refresh(force=false){
- if(busy&&!force)return;busy=true;
+ if(busy||(!force&&saving))return;busy=true;
  try{
   const data=await rpc("fs_chat_directory");if(!data)throw Error();
   directory=data;
@@ -47,7 +61,7 @@ async function refresh(force=false){
  }catch{directory=null;clearThread();$("contacts").replaceChildren();$("adminTab").hidden=true;$("notice").textContent="No se pudo comprobar el acceso. Revisa tu conexión y pulsa Actualizar."}
  finally{busy=false}
 }
-async function openThread(u){target=u;generation++;$("contacts").hidden=true;$("search").hidden=true;$("thread").hidden=false;$("threadName").textContent=u.name;$("messages").replaceChildren();$("notice").textContent="";await loadThread()}
+async function openThread(u){feedback="";target=u;generation++;$("contacts").hidden=true;$("search").hidden=true;$("thread").hidden=false;$("threadName").textContent=u.name;$("messages").replaceChildren();$("notice").textContent="";await loadThread()}
 async function loadThread(){
  if(!target)return;
  const current=target.id,g=++generation;
@@ -57,24 +71,26 @@ async function loadThread(){
   const rows=(data||[]).map(m=>{const bubble=el("div",null,m.sender===uid?"bubble own":"bubble");bubble.append(el("div",m.body));const when=new Date(m.sent_at).toLocaleString("es-CL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});bubble.append(el("small",when+(m.sender===uid?(m.read_at?" · Leído":" · Enviado"):"")));return bubble});
   host.replaceChildren(...(rows.length?rows:[el("p","Todavía no hay mensajes.","muted")]));
   if(near||wasEmpty)host.scrollTop=host.scrollHeight;
-  $("notice").textContent="";
- }catch{if(g===generation){clearThread();$("contacts").replaceChildren();$("notice").textContent="Conversación no disponible. Actualiza para comprobar el acceso."}}
+  setNotice(feedback);
+ }catch{if(g===generation){setNotice("No se pudo actualizar la conversación. Tu texto se conserva.");}}
 }
-$("composer").onsubmit=async e=>{
- e.preventDefault();if(!target||sending)return;const current=target.id,body=$("draft").value.trim();if(!body)return;
- sending=true;$("send").disabled=true;
- try{await rpc("fs_chat_send",{target:current,message:body});if(target?.id===current){$("draft").value="";await loadThread();$("messages").scrollTop=$("messages").scrollHeight}}
- catch{$("notice").textContent="No se envió el mensaje. Comprueba la conexión y los permisos."}
- finally{sending=false;$("send").disabled=false}
-};
-$("back").onclick=()=>{clearThread();refresh()};
+async function sendMessage(e){
+ e?.preventDefault();if(!target||sending)return;const current=target.id,body=$("draft").value.trim();if(!body){setNotice("Escribe un mensaje antes de enviar.");$("draft").focus();return;}
+ sending=true;feedback="Enviando…";setNotice(feedback);$("send").disabled=true;$("send").textContent="Enviando…";
+ try{const id=await rpc("fs_chat_send",{target:current,message:body});if(!id)throw Error();if(target?.id===current){$("draft").value="";feedback="Mensaje enviado.";setNotice(feedback);await loadThread();$("messages").scrollTop=$("messages").scrollHeight}}
+ catch(error){feedback=error?.code==="42501"?"No se envió: verifica que ambos perfiles estén autorizados.":"No se envió. Tu mensaje se conserva para reintentar.";setNotice(feedback)}
+ finally{sending=false;$("send").disabled=false;$("send").textContent="Enviar"}
+}
+$("send").addEventListener("click",sendMessage);
+$("composer").addEventListener("submit",sendMessage);
+$("back").onclick=()=>{if(sending)return;feedback="";clearThread();refresh()};
 $("search").oninput=()=>{if(directory&&!target)renderDirectory()};
 $("refresh").onclick=()=>refresh();
-$("msgTab").onclick=()=>{mode="messages";clearThread();if(directory)renderDirectory();refresh()};
-$("adminTab").onclick=()=>{mode="admin";clearThread();if(directory)renderDirectory();refresh()};
+$("msgTab").onclick=()=>{if(saving||sending)return;if(pending.size&&!confirm("Tienes permisos sin guardar. ¿Descartar cambios?"))return;pending.clear();feedback="";mode="messages";clearThread();if(directory)renderDirectory();refresh()};
+$("adminTab").onclick=()=>{if(saving||sending)return;feedback="";mode="admin";clearThread();if(directory)renderDirectory();refresh()};
 if(location.hash==="#administracion")mode="admin";
 const appearance=localStorage.getItem("flysea-appearance");if(appearance==="light"||appearance==="dark")document.documentElement.dataset.theme=appearance;
-refresh();const timer=setInterval(()=>{if(!document.hidden&&!document.documentElement.classList.contains("locked")&&!sending)refresh()},5000);
-document.addEventListener("visibilitychange",()=>{if(document.hidden){clearThread();$("contacts").replaceChildren()}else refresh()});
+refresh();const timer=setInterval(()=>{if(!document.hidden&&!document.documentElement.classList.contains("locked")&&!sending&&!saving&&mode!=="admin")refresh()},5000);
+document.addEventListener("visibilitychange",()=>{if(document.hidden){$("messages").replaceChildren()}else refresh()});
 addEventListener("pagehide",()=>{clearThread();$("contacts").replaceChildren()});
 })();
