@@ -16,7 +16,7 @@ const mediaCache=new Map();
 const isPhoto=mime=>/^image\/(jpeg|png|webp)$/.test(mime);
 function sizeLabel(n){return n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB"}
 function toggleMenu(open){$("attachMenu").hidden=!open;$("attachToggle").setAttribute("aria-expanded",String(open))}
-function updateAttachUI(){ $("attachToggle").disabled=sending||preparing;$("removeAttachment").disabled=sending;$("send").disabled=sending||preparing; }
+function updateAttachUI(){ $("attachToggle").disabled=sending||preparing;$("cameraToggle").disabled=sending||preparing;$("removeAttachment").disabled=sending;$("send").disabled=sending||preparing; }
 function clearAttachment(){selecting++;preparing=false;draftAttachment=null;if(draftURL)URL.revokeObjectURL(draftURL);draftURL=null;$("attachmentThumb").removeAttribute("src");$("attachmentDraft").hidden=true;$("draft").placeholder="Escribe un mensaje";toggleMenu(false);updateAttachUI()}
 function closeViewer(){viewerToken++;const d=$("mediaViewer");if(d.open)d.close();$("mediaImage").removeAttribute("src");$("mediaImage").hidden=true;$("mediaDownload").removeAttribute("href");$("mediaDownload").hidden=true}
 function clearMedia(){mediaEpoch++;lastRender="";observer?.disconnect();observer=null;closeViewer();for(const v of mediaCache.values()){if(v.url)URL.revokeObjectURL(v.url)}mediaCache.clear()}
@@ -111,7 +111,63 @@ function mediaBubble(m){
  return item;
 }
 $("attachToggle").onclick=()=>{if(!sending&&!preparing)toggleMenu($("attachMenu").hidden)};
-for(const [buttonId,inputId,photo] of [["pickCamera","cameraInput",true],["pickPhotos","photoInput",true],["pickFiles","fileInput",false]]){
+
+let cameraStream=null,cameraGeneration=0,cameraOpening=false;
+function stopCameraStream(){
+ if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null}
+ const video=$("cameraPreview");video.pause();video.srcObject=null;video.hidden=true;$("takeCameraPhoto").disabled=true;
+}
+function closeCamera(){
+ cameraGeneration++;cameraOpening=false;stopCameraStream();
+ if($("cameraViewer").open)$("cameraViewer").close();
+}
+function cameraFallback(message){
+ $("cameraStatus").textContent=message;$("takeCameraPhoto").disabled=true;
+}
+async function openCamera(){
+ if(!target||sending||preparing)return;
+ Account.guard();toggleMenu(false);$("draft").blur();
+ const dialog=$("cameraViewer"),video=$("cameraPreview");
+ cameraGeneration++;const token=cameraGeneration;stopCameraStream();cameraOpening=true;
+ $("cameraStatus").textContent="Abriendo cámara…";if(!dialog.open)dialog.showModal();
+ if(!navigator.mediaDevices?.getUserMedia){cameraOpening=false;cameraFallback("Usa la cámara del teléfono para tomar la fotografía.");return}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+  if(token!==cameraGeneration||!dialog.open||!target){stream.getTracks().forEach(t=>t.stop());return}
+  cameraStream=stream;video.srcObject=stream;video.hidden=false;
+  video.onloadedmetadata=()=>{if(token===cameraGeneration&&video.videoWidth){$("takeCameraPhoto").disabled=false;$("cameraStatus").textContent="Encuadra la imagen y toma la fotografía."}};
+  await video.play();
+  if(token===cameraGeneration&&video.videoWidth){$("takeCameraPhoto").disabled=false;$("cameraStatus").textContent="Encuadra la imagen y toma la fotografía."}
+ }catch(error){
+  if(token!==cameraGeneration)return;stopCameraStream();
+  const denied=error?.name==="NotAllowedError"||error?.name==="PermissionDeniedError";
+  cameraFallback(denied?"Permiso de cámara no concedido. Usa la cámara del teléfono o habilita el acceso en los ajustes.":"La cámara en vivo no está disponible. Usa la cámara del teléfono.");
+ }finally{if(token===cameraGeneration)cameraOpening=false}
+}
+async function takeCameraPhoto(){
+ const video=$("cameraPreview"),token=cameraGeneration,current=target?.id;
+ if(!current||!cameraStream||!video.videoWidth||!video.videoHeight)return;
+ $("takeCameraPhoto").disabled=true;$("cameraStatus").textContent="Preparando fotografía…";
+ try{
+  const scale=Math.min(1,1800/Math.max(video.videoWidth,video.videoHeight)),canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+  const context=canvas.getContext("2d");if(!context)throw Error();
+  context.drawImage(video,0,0,canvas.width,canvas.height);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.90));if(!blob)throw Error();
+  if(token!==cameraGeneration||target?.id!==current)return;
+  const file=new File([blob],"fotografia-"+Date.now()+".jpg",{type:"image/jpeg"});
+  closeCamera();await chooseFile(file,true);
+ }catch{if(token===cameraGeneration){$("cameraStatus").textContent="No se pudo capturar. Intenta otra vez o usa la cámara del teléfono.";$("takeCameraPhoto").disabled=false}}
+}
+$("cameraToggle").onclick=openCamera;
+$("pickCamera").onclick=openCamera;
+$("closeCamera").onclick=closeCamera;
+$("cameraViewer").addEventListener("close",()=>{cameraGeneration++;cameraOpening=false;stopCameraStream()});
+$("takeCameraPhoto").onclick=takeCameraPhoto;
+$("cameraInput").addEventListener("click",()=>{cameraGeneration++;cameraOpening=false;stopCameraStream();cameraFallback("Toma una fotografía en la cámara del teléfono.")});
+$("cameraInput").onchange=()=>{const file=$("cameraInput").files?.[0];$("cameraInput").value="";if(file){closeCamera();chooseFile(file,true)}};
+
+for(const [buttonId,inputId,photo] of [["pickPhotos","photoInput",true],["pickFiles","fileInput",false]]){
  $(buttonId).onclick=()=>{toggleMenu(false);$(inputId).click()};
  $(inputId).onchange=()=>{const file=$(inputId).files?.[0];$(inputId).value="";chooseFile(file,photo)};
 }
@@ -119,7 +175,7 @@ $("removeAttachment").onclick=()=>{clearAttachment();feedback="";setNotice("")};
 $("closeMedia").onclick=closeViewer;
 $("mediaViewer").addEventListener("close",()=>{viewerToken++;$("mediaImage").removeAttribute("src");$("mediaDownload").removeAttribute("href")});
 
-function clearThread(){clearMedia();clearAttachment();generation++;target=null;document.body.classList.remove("chat-open");$("thread").hidden=true;$("messages").replaceChildren();$("draft").value="";$("contacts").hidden=false}
+function clearThread(){closeCamera();clearMedia();clearAttachment();generation++;target=null;document.body.classList.remove("chat-open");$("thread").hidden=true;$("messages").replaceChildren();$("draft").value="";$("contacts").hidden=false}
 function previewTime(value){
  const date=new Date(value),now=new Date();if(!value||Number.isNaN(date.getTime()))return "";
  if(date.toDateString()===now.toDateString())return date.toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"});
@@ -234,7 +290,7 @@ $("adminTab").onclick=()=>{if(saving||sending)return;feedback="";mode="admin";ch
 if(location.hash==="#administracion")mode="admin";
 const appearance=localStorage.getItem("flysea-appearance");if(appearance==="light"||appearance==="dark")document.documentElement.dataset.theme=appearance;
 refresh();const timer=setInterval(()=>{if(!document.hidden&&!document.documentElement.classList.contains("locked")&&!sending&&!saving&&mode!=="admin"&&document.activeElement!==$("draft"))refresh()},5000);
-document.addEventListener("visibilitychange",()=>{if(document.hidden){clearMedia();$("messages").replaceChildren()}else refresh()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(cameraStream&&!cameraOpening){stopCameraStream();cameraFallback("Cámara pausada. Puedes usar la cámara del teléfono o volver a abrirla.")}clearMedia();$("messages").replaceChildren()}else refresh()});
 setInterval(()=>archivePending(),60000);addEventListener("online",()=>archivePending(true));
 navigator.serviceWorker?.addEventListener("message",event=>{if(event.data?.kind==="chat"&&!document.hidden&&!sending&&mode!=="admin")refresh()});
 addEventListener("pagehide",()=>{clearThread();$("contacts").replaceChildren()});
