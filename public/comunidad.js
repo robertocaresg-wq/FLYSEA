@@ -16,7 +16,7 @@ const mediaCache=new Map();
 const isPhoto=mime=>/^image\/(jpeg|png|webp)$/.test(mime);
 function sizeLabel(n){return n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB"}
 function toggleMenu(open){$("attachMenu").hidden=!open;$("attachToggle").setAttribute("aria-expanded",String(open))}
-function updateAttachUI(){ $("attachToggle").disabled=sending||preparing;$("cameraToggle").disabled=sending||preparing;$("emojiToggle").disabled=sending||preparing;$("removeAttachment").disabled=sending;$("send").disabled=sending||preparing; }
+function updateAttachUI(){ const restricted=target?.can_send===false;$("attachToggle").disabled=sending||preparing||restricted;$("cameraToggle").disabled=sending||preparing||restricted;$("emojiToggle").disabled=sending||preparing||restricted;$("removeAttachment").disabled=sending;$("send").disabled=sending||preparing||restricted; }
 function clearAttachment(){selecting++;preparing=false;draftAttachment=null;if(draftURL)URL.revokeObjectURL(draftURL);draftURL=null;$("attachmentThumb").removeAttribute("src");$("attachmentDraft").hidden=true;$("draft").placeholder="Escribe un mensaje";toggleMenu(false);updateAttachUI()}
 function closeViewer(){viewerToken++;const d=$("mediaViewer");if(d.open)d.close();$("mediaImage").removeAttribute("src");$("mediaImage").hidden=true;$("mediaDownload").removeAttribute("href");$("mediaDownload").hidden=true}
 function clearMedia(){mediaEpoch++;lastRender="";observer?.disconnect();observer=null;closeViewer();for(const v of mediaCache.values()){if(v.url)URL.revokeObjectURL(v.url)}mediaCache.clear()}
@@ -215,7 +215,39 @@ $("removeAttachment").onclick=()=>{clearAttachment();feedback="";setNotice("")};
 $("closeMedia").onclick=closeViewer;
 $("mediaViewer").addEventListener("close",()=>{viewerToken++;$("mediaImage").removeAttribute("src");$("mediaDownload").removeAttribute("href")});
 
-function clearThread(){closeEmoji();closeCamera();clearMedia();clearAttachment();generation++;target=null;document.body.classList.remove("chat-open");$("thread").hidden=true;$("messages").replaceChildren();$("draft").value="";$("contacts").hidden=false}
+
+let prefBusy=false;
+function toggleThreadMenu(open){$("threadMenu").hidden=!open;$("threadOptions").setAttribute("aria-expanded",String(open))}
+function syncPreferences(){
+ if(!target)return;
+ const restricted=target.can_send===false;
+ $("thread").classList.toggle("restricted",restricted);
+ $("chatBlocked").hidden=!restricted;
+ $("chatBlocked").textContent=target.blocked?"Restringiste esta conversación. Puedes reactivarla en Opciones.":"No está disponible el envío de mensajes en esta conversación.";
+ $("threadSubtitle").textContent=target.blocked?"Conversación restringida":target.muted?"Avisos silenciados":"Conversación privada";
+ $("muteChat").textContent=target.muted?"Activar avisos":"Silenciar avisos";
+ $("blockChat").textContent=target.blocked?"Reactivar conversación":"Restringir conversación";
+ $("muteChat").disabled=prefBusy;$("blockChat").disabled=prefBusy;
+ $("draft").disabled=restricted;
+ if(restricted){closeEmoji();toggleMenu(false);$("draft").blur()}
+ updateAttachUI();
+}
+async function setPreference(kind){
+ if(!target||prefBusy||sending)return;
+ const current=target.id,value=kind==="mute"?!target.muted:!target.blocked;
+ if(kind==="block"&&value&&!confirm("¿Restringir esta conversación? Ninguno de los dos podrá enviar mensajes nuevos hasta que la reactives. El historial se conserva."))return;
+ prefBusy=true;toggleThreadMenu(false);syncPreferences();
+ try{
+  const result=await rpc("fs_chat_preference",{target:current,preference:kind,onoff:value});
+  if(target?.id===current&&result){Object.assign(target,result);const cached=directory?.contacts?.find(u=>u.id===current);if(cached)Object.assign(cached,result);feedback=kind==="mute"?(value?"Avisos silenciados para este contacto.":"Avisos reactivados."):(value?"Conversación restringida.":"Conversación reactivada.");setNotice(feedback)}
+ }catch{if(target?.id===current){feedback="No se pudo guardar la preferencia. Intenta nuevamente.";setNotice(feedback)}}
+ finally{prefBusy=false;syncPreferences();refresh(true)}
+}
+$("threadOptions").onclick=()=>{if(!prefBusy&&!sending){closeEmoji();toggleMenu(false);toggleThreadMenu($("threadMenu").hidden)}};
+$("muteChat").onclick=()=>setPreference("mute");
+$("blockChat").onclick=()=>setPreference("block");
+
+function clearThread(){toggleThreadMenu(false);$("thread").classList.remove("restricted");$("chatBlocked").hidden=true;closeEmoji();closeCamera();clearMedia();clearAttachment();generation++;target=null;document.body.classList.remove("chat-open");$("thread").hidden=true;$("messages").replaceChildren();$("draft").value="";$("contacts").hidden=false}
 function previewTime(value){
  const date=new Date(value),now=new Date();if(!value||Number.isNaN(date.getTime()))return "";
  if(date.toDateString()===now.toDateString())return date.toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"});
@@ -246,9 +278,9 @@ function renderDirectory(){
   host.append(el("p","Al desactivar, se conserva el historial. Solo los integrantes habilitados pueden conversar.","muted"));
   for(const u of users){
    const row=el("article",null,"contact"),name=el("div",u.name||"Sin nombre","name"),toggle=el("input");
-   toggle.type="checkbox";toggle.checked=pending.has(u.id)?pending.get(u.id):u.enabled;toggle.disabled=saving;toggle.setAttribute("aria-label","Habilitar mensajería para "+u.name);
+   toggle.type="checkbox";toggle.checked=pending.has(u.id)?pending.get(u.id):u.enabled;toggle.disabled=saving||u.contact_admin;toggle.setAttribute("aria-label","Habilitar mensajería para "+u.name);
    toggle.onchange=()=>{if(toggle.checked===u.enabled)pending.delete(u.id);else pending.set(u.id,toggle.checked);feedback=pending.size?"Cambios pendientes. Pulsa Guardar.":"";setNotice(feedback);const save=$("savePermissions");if(save)save.disabled=!pending.size};
-   row.append(name,toggle);host.append(row);
+   row.append(name);if(u.contact_admin)row.append(el("span","Administrador","adminRole"));row.append(toggle);host.append(row);
   }
   const save=button(saving?"Guardando…":"Guardar cambios",savePermissions);save.id="savePermissions";save.className="primaryAction";save.disabled=saving||pending.size===0;host.append(save);
  }else if(directory.enabled){
@@ -257,10 +289,10 @@ function renderDirectory(){
   const recent=active.filter(u=>u.last_at).sort((a,b)=>new Date(b.last_at)-new Date(a.last_at));
   const available=active.filter(u=>!u.last_at).sort((a,b)=>String(a.name).localeCompare(String(b.name),"es"));
   const draw=u=>{
-   const row=button("",()=>openThread(u));row.className="contact conversation";
+   const row=button("",()=>openThread(u));row.className="contact conversation"+(u.muted?" isMuted":"")+(u.blocked?" isRestricted":"");
    row.append(makeAvatar(u));
    const info=el("span",null,"contactInfo"),top=el("span",null,"contactTop"),bottom=el("span",null,"contactBottom");
-   top.append(el("span",u.name||"Sin nombre","name"));
+   top.append(el("span",u.name||"Sin nombre","name"));if(u.blocked||u.muted)top.append(el("span",u.blocked?"Restringido":"Silenciado","contactBadge"));
    if(u.last_at&&!choosing)top.append(el("time",previewTime(u.last_at),"lastTime"));
    const own=u.last_sender===uid;
    const preview=choosing?"Iniciar conversación":u.last_at?(own?"Tú: ":"")+String(u.last_body||""):"Iniciar conversación";
@@ -292,11 +324,11 @@ async function refresh(force=false){
   const data=await rpc("fs_chat_directory");if(!data)throw Error();
   directory=data;
   if(target&&(!data.enabled||!data.contacts.some(u=>u.id===target.id&&u.enabled)))clearThread();
-  if(!target)renderDirectory();else await loadThread();archivePending();
+  if(!target)renderDirectory();else {if(!prefBusy){const fresh=data.contacts.find(u=>u.id===target.id);if(fresh){target=fresh;syncPreferences()}}await loadThread()}archivePending();
  }catch{directory=null;clearThread();$("contacts").replaceChildren();$("adminTab").hidden=true;$("chatNav").hidden=true;$("listTools").hidden=true;$("listHeading").hidden=true;$("notice").textContent="No se pudo comprobar el acceso. Revisa tu conexión y pulsa Actualizar."}
  finally{busy=false}
 }
-async function openThread(u){clearMedia();clearAttachment();feedback="";choosing=false;target=u;document.body.classList.add("chat-open");fitChat();generation++;$("contacts").hidden=true;$("search").hidden=true;$("thread").hidden=false;$("threadName").textContent=u.name;const avatar=$("threadAvatar");avatar.replaceChildren();if(typeof u.photo==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u.photo)){const img=el("img");img.src=u.photo;img.alt="";avatar.append(img)}else avatar.textContent=String(u.name||"?").split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();$("messages").replaceChildren();setNotice("");$("draft").disabled=false;$("draft").readOnly=false;$("draft").focus({preventScroll:true});await loadThread()}
+async function openThread(u){clearMedia();clearAttachment();feedback="";choosing=false;target=u;document.body.classList.add("chat-open");fitChat();generation++;$("contacts").hidden=true;$("search").hidden=true;$("thread").hidden=false;$("threadName").textContent=u.name;const avatar=$("threadAvatar");avatar.replaceChildren();if(typeof u.photo==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u.photo)){const img=el("img");img.src=u.photo;img.alt="";avatar.append(img)}else avatar.textContent=String(u.name||"?").split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();$("messages").replaceChildren();setNotice("");$("draft").readOnly=false;syncPreferences();if(target.can_send!==false)$("draft").focus({preventScroll:true});await loadThread()}
 async function loadThread(){
  if(!target)return;
  const current=target.id,g=++generation;
@@ -313,11 +345,11 @@ async function loadThread(){
  }catch{if(g===generation){setNotice("No se pudo actualizar la conversación. Tu texto se conserva.");}}
 }
 async function sendMessage(e){
- e?.preventDefault();if(!target||sending||preparing)return;const current=target.id,body=$("draft").value.trim(),attached=draftAttachment;if(!body&&!attached){setNotice("Escribe un mensaje antes de enviar.");$("draft").focus();return;}
+ e?.preventDefault();if(!target||target.can_send===false||sending||preparing)return;const current=target.id,body=$("draft").value.trim(),attached=draftAttachment;if(!body&&!attached){setNotice("Escribe un mensaje antes de enviar.");$("draft").focus();return;}
  closeEmoji();sending=true;feedback="Enviando…";setNotice(feedback);updateAttachUI();$("send").textContent="Enviando…";
  try{const id=attached?await rpc("fs_chat_send_attachment",{target:current,caption:body,filename:attached.filename,mime:attached.mime,payload:await asBase64(attached.blob)}):await rpc("fs_chat_send",{target:current,message:body});if(!id)throw Error();if(target?.id===current){if($("draft").value.trim()===body)$("draft").value="";if(attached===draftAttachment)clearAttachment();feedback="";setNotice(feedback);await loadThread();$("messages").scrollTop=$("messages").scrollHeight;if(attached)setTimeout(()=>archivePending(true,id),0)}}
- catch(error){feedback=error?.code==="42501"?"No se envió: verifica que ambos perfiles estén autorizados.":error?.code==="54000"?"Límite de almacenamiento de adjuntos alcanzado.":"No se envió. Tu mensaje y adjunto se conservan para reintentar.";setNotice(feedback)}
- finally{sending=false;updateAttachUI();$("send").textContent="Enviar";if(target?.id===current)$("draft").focus({preventScroll:true})}
+ catch(error){feedback=error?.code==="42501"?"No se envió: verifica que la conversación esté habilitada.":error?.code==="54000"?"Límite de almacenamiento de adjuntos alcanzado.":"No se envió. Tu mensaje y adjunto se conservan para reintentar.";setNotice(feedback)}
+ finally{sending=false;updateAttachUI();$("send").textContent="Enviar";if(target?.id===current&&target.can_send!==false)$("draft").focus({preventScroll:true})}
 }
 $("send").addEventListener("click",sendMessage);
 $("draft").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing)sendMessage(e)});
