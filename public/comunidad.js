@@ -16,7 +16,7 @@ const mediaCache=new Map();
 const isPhoto=mime=>/^image\/(jpeg|png|webp)$/.test(mime);
 function sizeLabel(n){return n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB"}
 function toggleMenu(open){$("attachMenu").hidden=!open;$("attachToggle").setAttribute("aria-expanded",String(open))}
-function updateAttachUI(){ $("attachToggle").disabled=sending||preparing;$("cameraToggle").disabled=sending||preparing;$("removeAttachment").disabled=sending;$("send").disabled=sending||preparing; }
+function updateAttachUI(){ $("attachToggle").disabled=sending||preparing;$("cameraToggle").disabled=sending||preparing;$("emojiToggle").disabled=sending||preparing;$("removeAttachment").disabled=sending;$("send").disabled=sending||preparing; }
 function clearAttachment(){selecting++;preparing=false;draftAttachment=null;if(draftURL)URL.revokeObjectURL(draftURL);draftURL=null;$("attachmentThumb").removeAttribute("src");$("attachmentDraft").hidden=true;$("draft").placeholder="Escribe un mensaje";toggleMenu(false);updateAttachUI()}
 function closeViewer(){viewerToken++;const d=$("mediaViewer");if(d.open)d.close();$("mediaImage").removeAttribute("src");$("mediaImage").hidden=true;$("mediaDownload").removeAttribute("href");$("mediaDownload").hidden=true}
 function clearMedia(){mediaEpoch++;lastRender="";observer?.disconnect();observer=null;closeViewer();for(const v of mediaCache.values()){if(v.url)URL.revokeObjectURL(v.url)}mediaCache.clear()}
@@ -110,7 +110,43 @@ function mediaBubble(m){
  }else{const row=el("span",null,"filePreview"),info=el("span"),ext=m.attachment.filename.split(".").pop().toUpperCase().slice(0,5);row.append(el("span",ext,"fileMark"));info.append(el("strong",m.attachment.filename),el("small",sizeLabel(m.attachment.size)+" · Abrir"));row.append(info);item.append(row)}
  return item;
 }
-$("attachToggle").onclick=()=>{if(!sending&&!preparing)toggleMenu($("attachMenu").hidden)};
+$("attachToggle").onclick=()=>{if(!sending&&!preparing){closeEmoji();toggleMenu($("attachMenu").hidden)}};
+
+
+const emojiGroups={
+ "Caras":[["😀","Sonrisa"],["😃","Sonrisa alegre"],["😄","Risa"],["😁","Sonrisa amplia"],["😆","Carcajada"],["😂","Lágrimas de risa"],["🤣","Reír a carcajadas"],["🙂","Sonrisa leve"],["🙃","Boca abajo"],["😉","Guiño"],["😊","Feliz"],["☺️","Contento"],["😍","Enamorado"],["🥰","Cariño"],["😘","Beso"],["😋","Delicioso"],["😜","Broma"],["🤪","Locura"],["😎","Gafas de sol"],["🤩","Admiración"],["🥳","Celebración"],["🤔","Pensativo"],["🤫","Silencio"],["🤭","Risa discreta"],["😮","Sorpresa"],["😬","Nervios"],["😐","Neutral"],["😴","Dormido"],["😌","Alivio"],["😅","Risa nerviosa"],["😔","Triste"],["😢","Llorar"],["😭","Llanto"],["😤","Frustración"],["😡","Enojo"],["😱","Susto"],["😳","Rubor"],["🤗","Abrazo"],["🫡","Saludo"],["🥹","Emoción"]],
+ "Gestos":[["👋","Saludar"],["🤚","Mano levantada"],["✋","Alto"],["👌","De acuerdo"],["🤌","Gesto de mano"],["✌️","Victoria"],["🤞","Suerte"],["🤟","Te quiero"],["🤙","Llamar"],["👈","Izquierda"],["👉","Derecha"],["👆","Arriba"],["👇","Abajo"],["👍","Me gusta"],["👎","No me gusta"],["👏","Aplausos"],["🙌","Celebración"],["👐","Manos abiertas"],["🤝","Apretón de manos"],["🙏","Gracias"],["💪","Fuerza"],["👊","Puño"],["✊","Puño levantado"],["🤜","Puño a la derecha"],["🤛","Puño a la izquierda"]],
+ "Corazones":[["❤️","Corazón rojo"],["🧡","Corazón naranja"],["💛","Corazón amarillo"],["💚","Corazón verde"],["💙","Corazón azul"],["💜","Corazón morado"],["🤍","Corazón blanco"],["🖤","Corazón negro"],["🤎","Corazón marrón"],["💔","Corazón roto"],["💕","Dos corazones"],["💖","Corazón brillante"],["💗","Corazón creciente"],["💓","Latido"],["💝","Regalo de corazón"],["💯","Cien"],["✨","Brillos"],["⭐","Estrella"],["🔥","Fuego"]],
+ "Naturaleza":[["🎣","Pesca"],["🐟","Pez"],["🐠","Pez tropical"],["🐡","Pez globo"],["🦈","Tiburón"],["🐬","Delfín"],["🐙","Pulpo"],["🦐","Camarón"],["🦀","Cangrejo"],["🦅","Águila"],["🐦","Pájaro"],["🌊","Ola"],["💧","Agua"],["☀️","Sol"],["🌤️","Sol y nubes"],["☁️","Nube"],["🌧️","Lluvia"],["⛈️","Tormenta"],["🌬️","Viento"],["🌈","Arcoíris"],["🌙","Luna"],["🌅","Amanecer"],["🌄","Montañas"],["🏔️","Montaña nevada"],["⛰️","Montaña"],["🌲","Árbol"],["🌳","Bosque"],["🍃","Hojas"],["🏕️","Campamento"],["🏞️","Parque natural"]],
+ "Objetos":[["📷","Cámara"],["📸","Fotografía"],["📱","Teléfono"],["💬","Mensaje"],["📍","Ubicación"],["🗺️","Mapa"],["🧭","Brújula"],["⏰","Reloj"],["📅","Calendario"],["✅","Confirmado"],["❌","Incorrecto"],["⚠️","Advertencia"],["❓","Pregunta"],["❗","Exclamación"],["🔔","Notificación"],["🎉","Fiesta"],["🎁","Regalo"],["🏆","Trofeo"],["☕","Café"],["🍕","Pizza"],["🚗","Automóvil"],["🚤","Lancha"],["⛵","Velero"],["🇨🇱","Chile"]]
+};
+let recentEmoji=[],emojiCategory="Caras",emojiCaret=null;
+function closeEmoji(){ $("emojiPicker").hidden=true;$("emojiToggle").setAttribute("aria-expanded","false");emojiCaret=null; }
+function rememberCaret(){const d=$("draft");if(typeof d.selectionStart==="number")emojiCaret=[d.selectionStart,d.selectionEnd];}
+function insertEmoji(value,name){
+ const d=$("draft"),pos=emojiCaret||[d.value.length,d.value.length],start=Math.min(pos[0],d.value.length),end=Math.min(pos[1],d.value.length);
+ const next=d.value.slice(0,start)+value+d.value.slice(end);
+ if(next.length>d.maxLength){setNotice("El mensaje alcanzó el límite de caracteres.");return}
+ d.value=next;const cursor=start+value.length;emojiCaret=[cursor,cursor];d.setSelectionRange(cursor,cursor);
+ recentEmoji=[[value,name],...recentEmoji.filter(e=>e[0]!==value)].slice(0,24);
+ if(emojiCategory==="Recientes")renderEmoji();
+}
+function renderEmoji(){
+ const tabs=$("emojiTabs"),grid=$("emojiGrid");
+ tabs.replaceChildren();for(const category of ["Recientes",...Object.keys(emojiGroups)]){
+  const b=button(category,()=>{emojiCategory=category;renderEmoji()});b.setAttribute("aria-pressed",String(category===emojiCategory));tabs.append(b);
+ }
+ const items=emojiCategory==="Recientes"?recentEmoji:emojiGroups[emojiCategory];grid.replaceChildren();grid.scrollTop=0;
+ if(!items.length){grid.append(el("p","Los emojis que uses aparecerán aquí.","emptyEmoji"));return}
+ for(const [value,name] of items){const b=button(value,()=>insertEmoji(value,name));b.title=name;b.setAttribute("aria-label",name);grid.append(b)}
+}
+$("emojiToggle").onclick=()=>{
+ if(sending||preparing||!target)return;
+ if(!$("emojiPicker").hidden){closeEmoji();return}
+ toggleMenu(false);rememberCaret();$("draft").blur();emojiCategory=recentEmoji.length?"Recientes":"Caras";renderEmoji();$("emojiPicker").hidden=false;$("emojiToggle").setAttribute("aria-expanded","true");
+};
+$("emojiClose").onclick=closeEmoji;
+$("draft").addEventListener("focus",closeEmoji);
 
 let cameraStream=null,cameraGeneration=0,cameraOpening=false;
 function stopCameraStream(){
@@ -126,7 +162,7 @@ function cameraFallback(message){
 }
 async function openCamera(){
  if(!target||sending||preparing)return;
- Account.guard();toggleMenu(false);$("draft").blur();
+ Account.guard();closeEmoji();toggleMenu(false);$("draft").blur();
  const dialog=$("cameraViewer"),video=$("cameraPreview");
  cameraGeneration++;const token=cameraGeneration;stopCameraStream();cameraOpening=true;
  $("cameraStatus").textContent="Abriendo cámara…";if(!dialog.open)dialog.showModal();
@@ -179,7 +215,7 @@ $("removeAttachment").onclick=()=>{clearAttachment();feedback="";setNotice("")};
 $("closeMedia").onclick=closeViewer;
 $("mediaViewer").addEventListener("close",()=>{viewerToken++;$("mediaImage").removeAttribute("src");$("mediaDownload").removeAttribute("href")});
 
-function clearThread(){closeCamera();clearMedia();clearAttachment();generation++;target=null;document.body.classList.remove("chat-open");$("thread").hidden=true;$("messages").replaceChildren();$("draft").value="";$("contacts").hidden=false}
+function clearThread(){closeEmoji();closeCamera();clearMedia();clearAttachment();generation++;target=null;document.body.classList.remove("chat-open");$("thread").hidden=true;$("messages").replaceChildren();$("draft").value="";$("contacts").hidden=false}
 function previewTime(value){
  const date=new Date(value),now=new Date();if(!value||Number.isNaN(date.getTime()))return "";
  if(date.toDateString()===now.toDateString())return date.toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"});
@@ -278,7 +314,7 @@ async function loadThread(){
 }
 async function sendMessage(e){
  e?.preventDefault();if(!target||sending||preparing)return;const current=target.id,body=$("draft").value.trim(),attached=draftAttachment;if(!body&&!attached){setNotice("Escribe un mensaje antes de enviar.");$("draft").focus();return;}
- sending=true;feedback="Enviando…";setNotice(feedback);updateAttachUI();$("send").textContent="Enviando…";
+ closeEmoji();sending=true;feedback="Enviando…";setNotice(feedback);updateAttachUI();$("send").textContent="Enviando…";
  try{const id=attached?await rpc("fs_chat_send_attachment",{target:current,caption:body,filename:attached.filename,mime:attached.mime,payload:await asBase64(attached.blob)}):await rpc("fs_chat_send",{target:current,message:body});if(!id)throw Error();if(target?.id===current){if($("draft").value.trim()===body)$("draft").value="";if(attached===draftAttachment)clearAttachment();feedback="";setNotice(feedback);await loadThread();$("messages").scrollTop=$("messages").scrollHeight;if(attached)setTimeout(()=>archivePending(true,id),0)}}
  catch(error){feedback=error?.code==="42501"?"No se envió: verifica que ambos perfiles estén autorizados.":error?.code==="54000"?"Límite de almacenamiento de adjuntos alcanzado.":"No se envió. Tu mensaje y adjunto se conservan para reintentar.";setNotice(feedback)}
  finally{sending=false;updateAttachUI();$("send").textContent="Enviar";if(target?.id===current)$("draft").focus({preventScroll:true})}
