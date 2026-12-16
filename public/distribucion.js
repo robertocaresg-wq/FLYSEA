@@ -2,6 +2,53 @@
   const url = "https://flysea.onrender.com/";
   const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
   const ios = apple && navigator.maxTouchPoints > 0;
+
+  const download = document.getElementById("downloadFlysea");
+  const installDialog = document.getElementById("flyInstallDialog");
+  let installEvent = null, justInstalled = false;
+  window.addEventListener("beforeinstallprompt", event => {
+    if(!download)return;event.preventDefault(); installEvent = event;
+    if (installDialog?.open) renderInstaller();
+  });
+  window.addEventListener("appinstalled", () => {
+    justInstalled = true; installEvent = null;
+    if (installDialog?.open) renderInstaller();
+  });
+  const installed = () => justInstalled || !!navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+  const platform = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints>1) ? "ios" : /Android/i.test(navigator.userAgent) ? "android" : "desktop";
+  const byId = id => document.getElementById(id);
+  function renderInstaller(){
+    if(!installDialog?.isConnected)return;
+    const already=installed();
+    byId("installIntro").textContent = already ? "FLYSEA ya está instalada en este dispositivo. Puedes compartir el enlace para instalarla en otro." : "Instala FLYSEA gratis en la pantalla de inicio de tu dispositivo.";
+    byId("nativeInstall").hidden=already||!installEvent;
+    byId("installIOS").hidden=already||platform!=="ios";
+    byId("installAndroid").hidden=already||platform!=="android"||!!installEvent;
+    byId("installDesktop").hidden=already||platform!=="desktop"||!!installEvent;
+    byId("shareInstall").hidden=!navigator.share;
+  }
+  if(download&&installDialog){
+    const status=byId("installStatus"),field=byId("installLink");
+    download.onclick=()=>{status.textContent="";field.hidden=true;renderInstaller();if(!installDialog.open)installDialog.showModal();};
+    byId("closeInstall").onclick=()=>installDialog.close();
+    byId("nativeInstall").onclick=async()=>{
+      if(!installEvent)return;const pending=installEvent;installEvent=null;
+      byId("nativeInstall").disabled=true;
+      try{await pending.prompt();const choice=await pending.userChoice;
+        status.textContent=choice?.outcome==="accepted"?"Instalación solicitada. Revisa el icono en tu dispositivo.":"Instalación cancelada. Puedes intentarlo de nuevo desde el menú del navegador.";
+      }catch{status.textContent="No se pudo abrir el instalador. Usa las indicaciones del navegador."}
+      finally{byId("nativeInstall").disabled=false;renderInstaller()}
+    };
+    byId("shareInstall").onclick=async()=>{
+      try{await navigator.share({title:"FLYSEA",text:"Instala FLYSEA en tu pantalla de inicio",url});}
+      catch(e){if(e.name!=="AbortError")status.textContent="No se pudo compartir. Usa Copiar enlace permanente."}
+    };
+    byId("copyInstall").onclick=async()=>{
+      try{await navigator.clipboard.writeText(url);status.textContent="Enlace copiado."}
+      catch{field.hidden=false;field.focus();field.select();status.textContent="Mantén pulsado el enlace y elige Copiar."}
+    };
+  }
+
   function installation(host) {
     if (navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches) return;
     const help = document.createElement("details");
