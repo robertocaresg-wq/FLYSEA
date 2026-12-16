@@ -97,7 +97,7 @@
       }
     </style>
     <link rel="manifest" href="manifest.webmanifest" />
-    <script defer src="./distribucion.js"></script>
+    <script defer src="./distribucion.js?v=2"></script>
     <meta name="theme-color" content="#102a36" />
     <link
       rel="apple-touch-icon"
@@ -257,6 +257,24 @@ html body.home>header::before{background:#061b3426}
 .homeToolLabel{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .home .homeTools:has(#chatHomeAlert:not([hidden])){gap:5px!important}.home .intro{padding-right:170px!important}
 @media(max-width:390px){.home .homeTools{gap:3px!important;right:10px!important}.home .homeTools button,.home .homeTools a,.home .homeTools label{width:25px!important}.home .homeTools svg{width:21px!important;height:21px!important}.home .intro{padding-right:145px!important}.home .intro h1{font-size:25px!important}}
+</style>
+<style>
+.home #downloadFlysea{width:100%;min-height:40px;display:flex;align-items:center;justify-content:center;gap:8px;margin:0;padding:8px 12px;border:1px solid #ffffff65;border-radius:12px;background:#13263c99;color:#fff;font-size:13px;font-weight:650;flex:none;box-shadow:none}
+.home #downloadFlysea svg{width:19px;height:19px;flex-shrink:0}
+#flyInstallDialog{width:min(92vw,400px);max-height:88vh;max-height:88dvh;overflow:auto;background:#172b42;color:#f5f7fa;border:1px solid #8497ad55;border-radius:20px;padding:18px;margin:auto;box-shadow:0 12px 48px #0005;text-align:left;font:15px/1.45 system-ui}
+#flyInstallDialog::backdrop{background:#07101db5}
+#flyInstallDialog .installHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#flyInstallDialog h2{margin:0;font-size:20px;letter-spacing:-.2px}
+#flyInstallDialog p,#flyInstallDialog li,#flyInstallDialog small{color:#cfdae8}
+#flyInstallDialog p{margin:8px 0}
+#flyInstallDialog ol{padding-left:22px;margin:12px 0}
+#flyInstallDialog li{margin:5px 0}
+#flyInstallDialog button{display:block;margin:8px 0 0;width:100%;padding:11px;border-radius:12px;min-height:42px;background:#284667;color:#fff;border:1px solid #ffffff20;font:600 14px system-ui}
+#flyInstallDialog #closeInstall{width:auto;margin:0;padding:6px 10px;background:transparent;font-size:13px;min-height:38px}
+#flyInstallDialog #nativeInstall{background:#dcecff;color:#123153}
+#flyInstallDialog #installLink{background:#102033;color:#fff;border:1px solid #ffffff40;padding:10px}
+#flyInstallDialog [hidden]{display:none!important}
+#installStatus:empty{display:none}
 </style></head>
   <body class="home">
 <div id="initialSky" aria-hidden="true" style="position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(165deg,#788b9f,#c8d4df)"></div>
@@ -277,9 +295,21 @@ html body.home>header::before{background:#061b3426}
       </div>
 <div id="secondaryHome" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:none"><div id="horoscopeAccess" style="text-align:center;flex:none"><button type="button" aria-label="Horóscopo" onclick="location.href='./horoscopo.html?v=voz-20'" style="display:inline-flex;flex-direction:column;align-items:center;gap:3px;background:#35334d;color:white;padding:10px;margin:0;font-size:14px;width:100%;border-radius:12px"><span style="display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:transparent;color:#d6c2ff"><svg width="33" height="33" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/><path d="M17 2v6m-3-3h6"/></svg></span>Horóscopo</button></div>
 <a href="https://drive.google.com/drive/folders/1IpEs0B4nBtxzA-ctKAsguqnnUqQyiC9Q" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:#28475f;color:white;text-decoration:none;border-radius:12px;padding:10px;font-size:14px;font-weight:600"><svg width="33" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 5v16M12 5C8 2 4 3 2 4v15c4-2 7-1 10 2 3-3 6-4 10-2V4c-4-2-7-1-10 1Z"/></svg>Revista FLYSEA</a></div><style>@media(orientation:landscape) and (max-height:540px){.home #horoscopeAccess{grid-area:4/1;align-self:center}}</style>
-      <div class="forecastNotice"><strong>Aviso preventivo</strong><div>Condiciones de las próximas 12 horas</div><p id="weatherStatus" role="status" style="color:#cbd5e1">◷ Consultando condiciones locales…</p><small style="font-size:12px">Pronóstico preventivo · no reemplaza alertas oficiales</small></div>
+      <button type="button" id="downloadFlysea" aria-label="Descargar o instalar FLYSEA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Descargar / instalar FLYSEA</span></button><div class="forecastNotice"><strong>Aviso preventivo</strong><div>Condiciones de las próximas 12 horas</div><p id="weatherStatus" role="status" style="color:#cbd5e1">◷ Consultando condiciones locales…</p><small style="font-size:12px">Pronóstico preventivo · no reemplaza alertas oficiales</small></div>
       
     </header>
+<dialog id="flyInstallDialog" aria-labelledby="installTitle">
+<div class="installHeader"><h2 id="installTitle">Instalar FLYSEA</h2><button type="button" id="closeInstall">Cerrar</button></div>
+<p id="installIntro"></p>
+<button id="nativeInstall" type="button" hidden>Instalar en este dispositivo</button>
+<div id="installIOS" hidden><strong>iPhone o iPad</strong><ol><li>Abre FLYSEA en Safari.</li><li>Toca el botón de compartir de Safari.</li><li>Elige «Añadir a pantalla de inicio».</li><li>Activa «Abrir como app web» si aparece y pulsa «Añadir».</li></ol></div>
+<div id="installAndroid" hidden><strong>Android</strong><ol><li>Abre FLYSEA en Chrome.</li><li>Abre el menú de tres puntos.</li><li>Elige «Instalar aplicación» o «Añadir a pantalla de inicio».</li></ol></div>
+<div id="installDesktop" hidden><p>Abre el menú del navegador y busca «Instalar aplicación» o el icono de instalación en la barra de direcciones.</p></div>
+<button type="button" id="shareInstall" hidden>Compartir enlace de instalación</button>
+<button type="button" id="copyInstall">Copiar enlace permanente</button>
+<input id="installLink" aria-label="Enlace de FLYSEA" value="https://flysea.onrender.com/" readonly hidden>
+<small id="installStatus" role="status" aria-live="polite"></small>
+</dialog>
 
   <script data-private="./capture.js?v=ley-43"></script>
   <script data-private="./drive.js?v=38"></script>
