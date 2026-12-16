@@ -80,6 +80,7 @@ async function init() {
         }
         Account.guard();
         try {
+          if(window.disableChatPush)await Promise.race([window.disableChatPush().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,2500))]);
           if(window.disableAccessPush)await Promise.race([window.disableAccessPush().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,2500))]);
           await client.auth.signOut({ scope: "local" });
         } finally {
