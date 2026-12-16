@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS flysea_private.one_admin;
