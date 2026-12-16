@@ -44,4 +44,51 @@ body.chat-open>header,body.chat-open>h1,body.chat-open>nav,body.chat-open>#notic
 #chatPushSettings button{display:block;width:100%;margin:6px 0;color:var(--chat-accent)}
 #chatPushSettings small{display:block;font-size:12px}
 body.chat-open>#chatPushSettings{display:none!important}
-</style></head><body><header><a href="./perfil.html">Volver a mi perfil</a><button id="refresh">Actualizar</button></header><h1>Comunidad</h1><nav><button id="msgTab" aria-pressed="true">Mensajes</button><button id="adminTab" hidden>Administración</button></nav><p id="notice" role="status">Comprobando acceso…</p><input id="search" type="search" placeholder="Buscar integrante" hidden><section id="contacts"></section><section id="chatPushSettings" hidden><button type="button" disabled>Activar avisos del teléfono</button><small role="status"></small></section><section id="thread" hidden><div id="threadHeader"><button id="back" aria-label="Volver a los mensajes">Volver</button><span id="threadAvatar"></span><div id="threadIdentity"><h2 id="threadName"></h2><small>Conversación privada</small></div></div><div id="messages" aria-label="Mensajes"></div><p id="threadNotice" role="status" aria-live="polite"></p><div id="composer"><input id="draft" type="text" inputmode="text" enterkeyhint="send" maxlength="2000" autocomplete="off" autocapitalize="sentences" placeholder="Escribe un mensaje" aria-label="Mensaje"><button type="button" id="send">Enviar</button></div></section><script src="./config.js"></script><script src="./supabase.js"></script><script src="./cuenta.js?v=3.4.24"></script><script data-private="./comunidad.js?v=4"></script><script data-private="./chat-notify.js?v=1"></script><script src="./private.js?v=rapido-1"></script></body></html>
+
+/* FLYSEA inbox: compact, mobile-first, with private conversation previews. */
+body{padding:0 0 max(12px,env(safe-area-inset-bottom));background:var(--card)}
+body>header{padding:calc(12px + env(safe-area-inset-top,0px)) 17px 12px;border-bottom:1px solid var(--line);gap:10px}
+body>header a{font-size:14px;text-decoration:none;font-weight:600;white-space:nowrap}
+body>header button{min-height:40px;padding:7px 11px;border-radius:10px;font-size:13px;color:var(--muted)}
+body>header h1{font-size:20px;line-height:1.2;margin:0;flex:1;text-align:center;letter-spacing:-.5px}
+body>nav{padding:0 16px;margin:12px 0 4px;gap:6px}
+body>nav button{font-size:13px;padding:8px;min-height:40px}
+#notice{margin:8px 18px;font-size:13px;min-height:0}
+#notice:empty,#threadNotice:empty{display:none}
+#listHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 18px 7px}
+#listHeading h2{font-size:22px;letter-spacing:-.5px;margin:0}
+#newChat{font-size:13px;padding:8px 11px;min-height:40px;color:var(--chat-accent);border:1px solid var(--line);border-radius:12px;font-weight:650;flex-shrink:0}
+#listTools{padding:3px 16px 12px}
+#search{font-size:16px;min-height:43px;background:var(--bg);border:0;padding:10px 14px;border-radius:12px}
+#contacts{padding:0 16px}
+.conversation{min-height:76px;padding:11px 0;gap:12px;cursor:pointer;touch-action:manipulation}
+.conversation:last-child{border-bottom:0}
+.contactAvatar{width:53px;height:53px;flex:0 0 53px;border-radius:50%;display:grid;place-items:center;background:var(--own);color:var(--chat-accent);font-weight:700;font-size:17px;overflow:hidden}
+.contactAvatar img{width:100%;height:100%;object-fit:cover}
+.contactInfo{flex:1;min-width:0;display:grid;gap:5px}
+.contactTop,.contactBottom{display:flex;align-items:center;gap:8px;min-width:0}
+.contactTop .name{font-size:15.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lastTime,.lastStatus{font-size:11px;color:var(--muted);white-space:nowrap;flex-shrink:0}
+.lastPreview{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px;color:var(--muted)}
+.hasUnread .lastPreview{color:var(--fg);font-weight:600}
+.hasUnread .lastTime{color:var(--chat-accent)}
+.unread{background:var(--chat-accent);color:var(--card);font-size:11px;line-height:20px;min-width:20px;padding:0 6px;flex-shrink:0}
+.sectionLabel{font-size:12px;font-weight:650;color:var(--muted);margin:17px 0 3px}
+.emptyList{color:var(--muted);font-size:14px;padding:22px 0;text-align:center}
+#chatPushSettings{margin:18px 16px 0;padding:0;border:1px solid var(--line);border-radius:12px}
+#chatPushSettings summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--muted);padding:12px 14px}
+#chatPushSettings .pushBody{padding:0 12px 12px}
+body.chat-open>#listHeading,body.chat-open>#listTools{display:none!important}
+#threadHeader{gap:10px;padding-left:8px;padding-right:16px}
+#threadHeader button{font-size:13px;font-weight:650}
+#threadName{font-size:16px;line-height:1.3}
+#threadAvatar{width:44px;height:44px;flex-basis:44px}
+#messages{padding:14px 13px;gap:6px;background-image:linear-gradient(160deg,rgba(120,150,184,.09),transparent 60%)}
+.bubble{max-width:84%;font-size:15px;line-height:1.4;border-radius:16px 16px 16px 5px}
+.bubble.own{border-radius:16px 16px 5px 16px}
+.bubble.continued{margin-top:-3px;border-radius:15px}
+#composer{padding:7px 11px max(9px,env(safe-area-inset-bottom));gap:8px}
+#draft{height:48px;min-height:48px;border-radius:24px}
+#send{height:48px;min-height:48px;min-width:66px;font-size:14px;padding:0 14px;border:0}
+@media(max-width:360px){#listHeading h2{font-size:18px}.conversation{gap:9px}.contactAvatar{width:45px;height:45px;flex-basis:45px}}
+</style></head><body><header><a href="./perfil.html" aria-label="Volver a mi perfil">Volver</a><h1>Mensajes</h1><button id="refresh" type="button">Actualizar</button></header><nav id="chatNav" hidden><button id="msgTab" aria-pressed="true">Mensajes</button><button id="adminTab" hidden>Administración</button></nav><p id="notice" role="status">Comprobando acceso…</p><div id="listHeading" hidden><h2 id="listTitle">Conversaciones</h2><button id="newChat" type="button">Nuevo mensaje</button></div><div id="listTools" hidden><input id="search" type="search" placeholder="Buscar integrante" aria-label="Buscar integrante" hidden></div><section id="contacts"></section><section id="chatPushSettings" hidden><details><summary>Avisos del teléfono</summary><div class="pushBody"><button type="button" disabled>Activar avisos del teléfono</button><small role="status"></small></div></details></section><section id="thread" hidden><div id="threadHeader"><button id="back" aria-label="Volver a los mensajes">Volver</button><span id="threadAvatar"></span><div id="threadIdentity"><h2 id="threadName"></h2><small>Conversación privada</small></div></div><div id="messages" aria-label="Mensajes"></div><p id="threadNotice" role="status" aria-live="polite"></p><div id="composer"><input id="draft" type="text" inputmode="text" enterkeyhint="send" maxlength="2000" autocomplete="off" autocapitalize="sentences" placeholder="Escribe un mensaje" aria-label="Mensaje"><button type="button" id="send">Enviar</button></div></section><script src="./config.js"></script><script src="./supabase.js"></script><script src="./cuenta.js?v=3.4.24"></script><script data-private="./comunidad.js?v=5"></script><script data-private="./chat-notify.js?v=1"></script><script src="./private.js?v=rapido-1"></script></body></html>
