@@ -8,10 +8,10 @@ const subtitle=panel?.querySelector(":scope > div"),footer=panel?.querySelector(
 const normalTitle=subtitle?.textContent;
 const originalBorder=panel?.style.borderColor,originalShadow=panel?.style.boxShadow;
 if(home&&getComputedStyle(panel).position==="static")panel.style.position="relative";
-let coords=null,events=[],checked=0,shown=false,index=-1,sub=null,reg=null,key=null,enabled=false,checking=false,busy=false,lastLocationSync=0,known=false;
+let coords=null,events=[],checked=0,shown=false,sub=null,reg=null,key=null,enabled=false,checking=false,busy=false,lastLocationSync=0,known=false;
 const layer=document.createElement("div");layer.hidden=true;
 layer.setAttribute("role","status");layer.setAttribute("aria-live","polite");
-layer.style.cssText="position:absolute;z-index:1;box-sizing:border-box;display:none;align-items:center;justify-content:center;text-align:left;overflow:hidden;padding:4px 7px;border:1px solid #ffd166;border-radius:7px;background:#362819;color:#ffe0a0;font:600 clamp(12px,3.4vw,17px)/1.2 system-ui;pointer-events:none";
+layer.style.cssText="position:absolute;z-index:1;box-sizing:border-box;display:none;align-items:center;justify-content:center;text-align:left;overflow:hidden;padding:1px 6px;border:1px solid #ffd166;border-radius:7px;background:#362819;color:#ffe0a0;font:600 clamp(12px,3.4vw,17px)/1.2 system-ui;pointer-events:none";
 if(home)panel.append(layer);
 const action=document.createElement("a");action.href="#";action.style.cssText="color:inherit;text-decoration:underline;white-space:nowrap";
 const disclaimer=document.createTextNode("No reemplaza alertas oficiales · ");
@@ -34,8 +34,9 @@ footerState();
 const rpc=async(name,args={})=>{A.guard();const {data,error}=await A.client.rpc(name,args);if(error)throw error;A.guard();return data};
 const getPosition=()=>new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error("ubicación"));navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lon:p.coords.longitude}),reject,{timeout:9000,maximumAge:300000})});
 function km(a,b){const rad=Math.PI/180,lat=(b.lat-a.lat)*rad,lon=(b.lon-a.lon)*rad,h=Math.sin(lat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(lon/2)**2;return Math.round(12742*Math.asin(Math.sqrt(Math.min(1,h))))}
+function freshFeed(){return Number.isFinite(checked)&&checked>0&&Date.now()-checked>=-120000&&Date.now()-checked<=12*60000}
 function candidates(){
- if(!coords||!checked||Date.now()-checked>12*60000)return [];
+ if(!coords||!freshFeed())return [];
  return events.filter(e=>Date.now()-Date.parse(e.occurred)<6*3600000&&Date.parse(e.occurred)<=Date.now()+120000&&Number.isFinite(e.mag)&&Number.isFinite(e.lat)&&Number.isFinite(e.lon)).map(e=>({...e,km:km(coords,e)})).filter(e=>e.mag>=5&&e.km<=200||e.mag>=4.5&&e.km<=75).sort((a,b)=>Date.parse(b.occurred)-Date.parse(a.occurred));
 }
 function placeLayer(){
@@ -43,26 +44,58 @@ function placeLayer(){
  const p=panel.getBoundingClientRect(),s=status.getBoundingClientRect();
  Object.assign(layer.style,{left:(s.left-p.left-panel.clientLeft)+"px",top:(s.top-p.top-panel.clientTop)+"px",width:s.width+"px",height:s.height+"px"});
 }
-let animation=null;
+let animation=null,activeId="weather",nextAt=Date.now()+5000;
+const SOFT_STATUS_MS=5000,EVENT_MS=12000,STRONG_EVENT_MS=15000;
+function slides(){
+ const list=[{id:"weather",duration:SOFT_STATUS_MS}];
+ const available=!!coords&&freshFeed(),near=candidates();
+ if(near.length){
+  for(const e of near)list.push({id:"quake:"+e.id,title:"Sismo registrado · USGS",message:"M "+e.mag.toFixed(1).replace(".",",")+" · "+e.km+" km · "+new Date(e.occurred).toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"}),duration:e.mag>=6?STRONG_EVENT_MS:EVENT_MS,color:e.mag>=6?"#ff8a80":"#ffd166",background:e.mag>=6?"#4b2225":"#362819",event:true});
+ }else{
+  list.push({id:"seismic-status",title:"Actividad sísmica · USGS",message:!coords?"Ubicación no disponible":!freshFeed()?"Datos sin verificar":"Sin sismos relevantes",duration:SOFT_STATUS_MS,color:available?"#86efac":"#cbd5e1",background:available?"#16392f":"#243448"});
+ }
+ // These categories have no validated automated official feed yet. Never infer absence.
+ list.push({id:"volcanic-status",title:"Actividad volcánica",message:"Sin datos verificados",duration:SOFT_STATUS_MS,color:"#cbd5e1",background:"#243448"});
+ list.push({id:"tsunami-status",title:"Alertas de tsunami",message:"Sin datos verificados",duration:SOFT_STATUS_MS,color:"#cbd5e1",background:"#243448"});
+ return list;
+}
 function restore(){
  if(!shown)return;shown=false;
  layer.style.display="none";layer.hidden=true;status.style.removeProperty("visibility");status.removeAttribute("aria-hidden");
  subtitle.textContent=normalTitle;panel.style.borderColor=originalBorder;panel.style.boxShadow=originalShadow;
  animation?.cancel();animation=null;
 }
-function tick(){
- if(!home||document.hidden){restore();return}
- const items=candidates();if(!items.length){restore();return}
- if(shown){restore();return}
- index=(index+1)%items.length;const e=items[index];shown=true;
- subtitle.textContent="Aviso sísmico informativo · USGS";
- layer.textContent="Sismo M "+e.mag.toFixed(1).replace(".",",")+" · "+e.km+" km · "+new Date(e.occurred).toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"});
+function showSlide(item){
+ activeId=item.id;nextAt=Date.now()+item.duration;
+ if(item.id==="weather"){restore();return}
+ animation?.cancel();animation=null;
+ shown=true;subtitle.textContent=item.title;layer.textContent=item.message;
  layer.hidden=false;layer.style.display="flex";placeLayer();
  status.style.setProperty("visibility","hidden","important");status.setAttribute("aria-hidden","true");
- const color=e.mag>=6?"#ff8a80":"#ffd166";panel.style.borderColor=color;layer.style.borderColor=color;layer.style.color=color;layer.style.background=e.mag>=6?"#4b2225":"#362819";
+ panel.style.borderColor=item.color;layer.style.borderColor=item.color;layer.style.color=item.color;layer.style.background=item.background;
  if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
   layer.animate?.([{opacity:.35},{opacity:1}],{duration:400,easing:"ease-out"});
-  animation=panel.animate?.([{boxShadow:"0 0 0 transparent"},{boxShadow:"0 0 9px "+color+"77"},{boxShadow:"0 0 0 transparent"}],{duration:2100,iterations:Infinity});
+  if(item.event)animation=panel.animate?.([{boxShadow:"0 0 0 transparent"},{boxShadow:"0 0 9px "+item.color+"77"},{boxShadow:"0 0 0 transparent"}],{duration:2100,iterations:Infinity});
+ }
+}
+function resetRotation(){restore();activeId="weather";nextAt=Date.now()+SOFT_STATUS_MS}
+function tick(){
+ if(!home)return;
+ if(document.hidden){resetRotation();return}
+ const deck=slides(),idx=deck.findIndex(s=>s.id===activeId);
+ // If an event disappears or its source becomes stale, stop showing it immediately.
+ if(activeId.startsWith("quake:")&&idx<0){showSlide(deck[1]);return}
+ if(activeId==="seismic-status"&&(deck[1].event||layer.textContent!==deck[1].message)){showSlide(deck[1]);return}
+ if(Date.now()<nextAt)return;
+ showSlide(deck[(idx+1+deck.length)%deck.length]);
+}
+function refreshActiveStatus(){
+ if(!home||document.hidden)return;
+ const deck=slides(),idx=deck.findIndex(s=>s.id===activeId);
+ if(activeId.startsWith("quake:")&&idx<0){showSlide(deck[1]);return}
+ if(activeId==="seismic-status"){
+  const seismic=deck[1];
+  if(seismic.event||layer.textContent!==seismic.message)showSlide(seismic);
  }
 }
 if(home&&typeof ResizeObserver==="function"){const ro=new ResizeObserver(placeLayer);ro.observe(status);ro.observe(panel)}
@@ -70,8 +103,8 @@ async function refresh(){
  if(!home||checking||document.hidden)return;checking=true;
  try{
   const d=await rpc("fs_event_read");checked=Date.parse(d?.checked_at);events=Array.isArray(d?.events)?d.events:[];
-  if(!candidates().length)restore();
- }catch{checked=0;restore()}finally{checking=false}
+  refreshActiveStatus();
+ }catch{checked=0;events=[];refreshActiveStatus()}finally{checking=false}
 }
 async function deviceState(){
  if("serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window){reg=await navigator.serviceWorker.getRegistration();sub=await reg?.pushManager?.getSubscription()}
@@ -117,22 +150,22 @@ async function reloadState(){
  if(home||enabled)await locate();
 }
 async function locate(){
- try{coords=await getPosition();if(enabled)await syncLocation().catch(()=>{});await refresh()}catch{coords=null;restore()}
+ try{coords=await getPosition();if(enabled)await syncLocation().catch(()=>{});await refresh()}catch{coords=null;refreshActiveStatus()}
 }
 reloadState();
-if(home){setInterval(tick,5000);setInterval(refresh,120000)}
+if(home){setInterval(tick,1000);setInterval(refresh,120000)}
 setInterval(()=>{if(!document.hidden&&Date.now()-lastLocationSync>300000)reloadState()},300000);
-document.addEventListener("visibilitychange",()=>{if(document.hidden)restore();else reloadState()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)resetRotation();else reloadState()});
 window.addEventListener("pageshow",reloadState);
 window.addEventListener("storage",e=>{if(e.key===choiceKey)reloadState()});
-const releaseId="2026-12-16-event-alerts-consent",releaseKey="flysea-release-seen:"+A.uid;
+const releaseId="2026-12-16-event-status-rotation",releaseKey="flysea-release-seen:"+A.uid;
 function release(){
  if(document.hidden||document.documentElement.classList.contains("locked")||document.getElementById("releaseNotice"))return;
  try{if(localStorage.getItem(releaseKey)===releaseId)return}catch{}
  const n=document.createElement("aside");n.id="releaseNotice";n.setAttribute("role","status");
  n.style.cssText="position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:50%;transform:translateX(-50%);width:min(90vw,400px);box-sizing:border-box;z-index:19999;background:#14243c;color:white;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;font:13px system-ui;box-shadow:0 3px 15px #0004";
  const t=document.createElement("div");t.style.flex="1";const b=document.createElement("strong");b.textContent="Aplicación actualizada";
- const p=document.createElement("div");p.textContent="16/12/2026 · Avisos sísmicos en inicio. Cada perfil puede autorizar o rechazar sus notificaciones.";
+ const p=document.createElement("div");p.textContent="16/12/2026 · El aviso preventivo muestra el estado de cada categoría y destaca los eventos por más tiempo. Autoriza las notificaciones desde Mi perfil.";
  const link=document.createElement("a");link.href="./perfil.html#geophysicalPushSettings";link.textContent="Ir a Mi perfil";link.style.color="#b9e7ff";
  t.append(b,p,link);
  const x=document.createElement("button");x.type="button";x.textContent="Cerrar";x.style.cssText="width:auto!important;margin:0!important;padding:7px!important;font-size:12px!important";
