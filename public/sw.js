@@ -1,4 +1,4 @@
-const cacheName = "flysea-shell-3.4-114";
+const cacheName = "flysea-shell-3.4-115";
 const shell = ["private.js","private.css","notices.mjs",
   "pdfjs/pdf.min.mjs","pdfjs/pdf.worker.min.mjs","revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
@@ -37,6 +37,32 @@ const initial = ["./","index.html","mar.html","mosca.html","perfil.html",
 const paths = new Set(
   shell.map((s) => new URL(s, self.location.href).pathname),
 );
+
+const maintenanceKey=new URL("__flysea_cache_maintenance__",self.location.href).href;
+const pinned=new Set(initial.map(x=>new URL(x,self.location.href).href));
+let maintenanceRunning=null,lastMaintenance=0;
+async function cleanShell(force=false){
+ if(maintenanceRunning)return maintenanceRunning;
+ if(!force&&Date.now()-lastMaintenance<86400000)return;
+ maintenanceRunning=(async()=>{
+  const cache=await caches.open(cacheName);
+  if(!force){const marker=await cache.match(maintenanceKey);const timestamp=Number(await marker?.text());if(timestamp>0&&Date.now()-timestamp<86400000){lastMaintenance=timestamp;return}}
+  for(const key of await caches.keys())if(key.startsWith("flysea-shell-")&&key!==cacheName)await caches.delete(key);
+  const groups=new Map();
+  for(const req of await cache.keys()){
+   if(req.url===maintenanceKey||pinned.has(req.url))continue;
+   const url=new URL(req.url);
+   if(url.origin!==location.origin||!paths.has(url.pathname)){await cache.delete(req);continue}
+   if(!groups.has(url.pathname))groups.set(url.pathname,[]);
+   groups.get(url.pathname).push(req);
+  }
+  // Keep the two most recently inserted variants; never remove the current startup shell.
+  for(const group of groups.values())for(const req of group.slice(0,Math.max(0,group.length-2)))await cache.delete(req);
+  lastMaintenance=Date.now();await cache.put(maintenanceKey,new Response(String(lastMaintenance)));
+ })().catch(()=>{}).finally(()=>{maintenanceRunning=null});
+ return maintenanceRunning;
+}
+
 self.addEventListener("install", (e) =>
   e.waitUntil(
     (async () => {
@@ -49,9 +75,7 @@ self.addEventListener("install", (e) =>
 self.addEventListener("activate", (e) =>
   e.waitUntil(
     (async () => {
-      for (const key of await caches.keys())
-        if (key.startsWith("flysea-shell-") && key !== cacheName)
-          await caches.delete(key);
+      await cleanShell(true);
       await self.clients.claim();
     })(),
   ),
@@ -65,6 +89,7 @@ self.addEventListener("fetch", (e) => {
     !paths.has(url.pathname)
   )
     return;
+  e.waitUntil(cleanShell());
   // Only explicitly allowlisted public assets are cached; session verification is always online.
   const navigation=e.request.mode==="navigate" || /[.]html$/.test(url.pathname) || url.pathname.endsWith("/") || url.pathname.endsWith("/config.js");
   e.respondWith((async()=>{
@@ -84,8 +109,9 @@ self.addEventListener("fetch", (e) => {
 
 // Una página restaurada puede seguir mostrando recursos de la versión anterior.
 self.addEventListener("message", event => {
-  if (event.data === "flysea-version")
-    event.source?.postMessage({type:"flysea-version",cacheName});
+  if (event.data === "flysea-version"){
+    event.source?.postMessage({type:"flysea-version",cacheName});event.waitUntil(cleanShell());
+  }
 });
 
 // El contenido de las conversaciones nunca se incluye en el aviso.
