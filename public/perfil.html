@@ -99,6 +99,12 @@
 #chatPushSettings button{flex:1 1 130px;margin:0;min-height:42px;background:#dcecff;color:#163052;font-size:13px;font-weight:650}
 #chatPushSettings button[data-chat-test]{background:#284c71;color:white;border-color:#9bb7d5}
 #chatPushSettings [hidden]{display:none!important}
+#geophysicalPushSettings{padding:12px;margin:12px 0;border:1px solid #ffffff55;border-radius:13px;background:#142b40;color:white;scroll-margin-top:12px}
+#geophysicalPushSettings h2{margin:0 0 5px;font-size:16px}
+#geophysicalPushSettings small{display:block;color:#dce8f7;font-size:12px;line-height:1.45;margin:7px 0}
+#geophysicalPushSettings .notifyButtons{display:flex;flex-wrap:wrap;gap:6px}
+#geophysicalPushSettings button{flex:1 1 130px;margin:0;min-height:42px;background:#dcecff;color:#163052;font-size:13px;font-weight:650}
+#geophysicalPushSettings [data-event-no]{background:#284c71;color:white;border-color:#9bb7d5}
 </style>
   <header>
     <a href="./index.html" style="display:inline-flex;align-items:center;min-height:48px;padding:8px 14px;border:1px solid currentColor;border-radius:10px;font-size:16px;font-weight:700;text-decoration:none;box-sizing:border-box">‹ Volver al inicio</a
@@ -111,7 +117,7 @@
       referrerpolicy="no-referrer"
     />
     <h1>Mi perfil</h1><a href="./comunidad.html" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid currentColor;border-radius:10px;font-size:15px;letter-spacing:0;text-decoration:none">Comunidad · Mensajes</a>
-    <section id="chatPushSettings" hidden aria-labelledby="chatNotifyTitle"><h2 id="chatNotifyTitle">Notificaciones de mensajes</h2><div class="notifyButtons"><button type="button" data-chat-toggle disabled>Activar notificaciones</button><button type="button" data-chat-test hidden>Enviar prueba</button><button type="button" data-chat-badge-test hidden>Probar globo del icono</button></div><small role="status">Comprobando permisos…</small></section><label id="themeSettings">Tema
+    <section id="chatPushSettings" hidden aria-labelledby="chatNotifyTitle"><h2 id="chatNotifyTitle">Notificaciones de mensajes</h2><div class="notifyButtons"><button type="button" data-chat-toggle disabled>Activar notificaciones</button><button type="button" data-chat-test hidden>Enviar prueba</button><button type="button" data-chat-badge-test hidden>Probar globo del icono</button></div><small role="status">Comprobando permisos…</small></section><section id="geophysicalPushSettings" aria-labelledby="eventNotifyTitle"><h2 id="eventNotifyTitle">Avisos sísmicos al teléfono</h2><small>Opcional. Usa tu última zona aproximada durante un máximo de 7 días. No reemplaza las alertas oficiales.</small><small data-event-status role="status">Comprobando autorización…</small><div class="notifyButtons"><button type="button" data-event-yes disabled>Autorizar</button><button type="button" data-event-no disabled>No autorizar</button></div></section><label id="themeSettings">Tema
       <select id="appearance">
         <option value="auto">Automático</option>
         <option value="light">Blanco</option>
@@ -166,5 +172,5 @@
   <script data-private="./drive.js?v=38"></script>
   <script data-private="./distribucion.js"></script>
   <script data-private="./chat-notify.js?v=4"></script><script data-private="./perfil.js?v=36"></script>
-  <link rel="stylesheet" href="./revision.css?v=3.4.24"><script data-private="./revision.mjs?v=3.4.49"></script>
-<script data-private="./visitas.js?v=34"></script><script src="./private.js?v=rapido-2"></script><script>(()=>{function show(){if(!document.getElementById("user")||document.documentElement.classList.contains("locked"))return;const id="2026-12-15-horoscopo";const key="flysea-profile-release:"+String(typeof Account!=="undefined"?(Account.prefix||Account.uid||"local"):"local");try{if(localStorage.getItem(key)===id)return}catch{}if(document.getElementById("profileReleaseNotice"))return;const n=document.createElement("aside");n.id="profileReleaseNotice";n.setAttribute("role","status");n.style.cssText="position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:50%;transform:translateX(-50%);width:min(90vw,400px);z-index:19999;background:#14243c;color:white;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;font:13px system-ui;box-shadow:0 3px 15px #0004";const t=document.createElement("div");t.style.flex="1";const b=document.createElement("strong");b.textContent="Aplicación actualizada";const p=document.createElement("div");p.textContent="15/12/2026 · Horóscopo diario y semanal ampliado en pantalla independiente.";t.append(b,p);const x=document.createElement("button");x.type="button";x.textContent="Cerrar";x.style.cssText="width:auto!important;margin:0!important;padding:7px!important;font-size:12px!important";x.onclick=()=>{try{localStorage.setItem(key,id)}catch{}n.remove()};n.append(t,x);document.body.append(n)}addEventListener("pageshow",show);new MutationObserver(show).observe(document.documentElement,{attributes:true,attributeFilter:["class"]});addEventListener("load",show)})();</script></html>
+  <link rel="stylesheet" href="./revision.css?v=3.4.24"><script data-private="./revision.mjs?v=3.4.49"></script><script data-private="./geophysical-notice.js?v=2"></script>
+<script data-private="./visitas.js?v=34"></script><script src="./private.js?v=rapido-2"></script></html>
