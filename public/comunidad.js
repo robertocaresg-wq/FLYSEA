@@ -20,6 +20,28 @@ function updateAttachUI(){ $("attachToggle").disabled=sending||preparing;$("remo
 function clearAttachment(){selecting++;preparing=false;draftAttachment=null;if(draftURL)URL.revokeObjectURL(draftURL);draftURL=null;$("attachmentThumb").removeAttribute("src");$("attachmentDraft").hidden=true;$("draft").placeholder="Escribe un mensaje";toggleMenu(false);updateAttachUI()}
 function closeViewer(){viewerToken++;const d=$("mediaViewer");if(d.open)d.close();$("mediaImage").removeAttribute("src");$("mediaImage").hidden=true;$("mediaDownload").removeAttribute("href");$("mediaDownload").hidden=true}
 function clearMedia(){mediaEpoch++;lastRender="";observer?.disconnect();observer=null;closeViewer();for(const v of mediaCache.values()){if(v.url)URL.revokeObjectURL(v.url)}mediaCache.clear()}
+
+let archiveBusy=false,lastArchive=0;
+async function driveRPC(action,mid){
+ Account.guard();
+ const {data,error}=await client.functions.invoke("chat-drive",{body:{action,mid}});
+ if(error)throw error;Account.guard();return data;
+}
+async function archivePending(force=false,first=null){
+ if(archiveBusy||document.hidden||!navigator.onLine||!directory?.enabled)return;
+ if(!force&&Date.now()-lastArchive<60000)return;
+ archiveBusy=true;lastArchive=Date.now();
+ try{
+  const ids=await rpc("fs_chat_drive_pending");
+  const queue=[...new Set([...(first?[first]:[]),...(Array.isArray(ids)?ids:[])])].slice(0,5);
+  for(const mid of queue){
+   if(document.hidden)break;
+   try{const result=await driveRPC("archive",mid);if(first===mid&&result?.archived&&target&&!sending){feedback="Adjunto guardado en Drive.";setNotice(feedback)}}
+   catch{if(first===mid&&target&&!sending){feedback="Adjunto enviado. Respaldo en Drive pendiente; se reintentará.";setNotice(feedback)}break}
+  }
+ }catch{}finally{archiveBusy=false}
+}
+
 function loadPhoto(file){
  return new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error("Formato de fotografía no compatible."))};img.src=url})
 }
@@ -56,7 +78,7 @@ async function getMedia(m){
  if(mediaCache.has(m.id))return mediaCache.get(m.id).promise;
  const epoch=mediaEpoch,entry={url:null,promise:null};
  entry.promise=(async()=>{
-  const data=await rpc("fs_chat_get_attachment",{message_id:m.id});
+  let data=await rpc("fs_chat_get_attachment",{message_id:m.id});if(!data?.payload)data=await driveRPC("read",m.id);
   if(epoch!==mediaEpoch||!target||!data?.payload)throw Error("Adjunto no disponible");
   const raw=atob(data.payload),arr=new Uint8Array(raw.length);
   for(let i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i);
@@ -174,7 +196,7 @@ async function refresh(force=false){
   const data=await rpc("fs_chat_directory");if(!data)throw Error();
   directory=data;
   if(target&&(!data.enabled||!data.contacts.some(u=>u.id===target.id&&u.enabled)))clearThread();
-  if(!target)renderDirectory();else await loadThread();
+  if(!target)renderDirectory();else await loadThread();archivePending();
  }catch{directory=null;clearThread();$("contacts").replaceChildren();$("adminTab").hidden=true;$("chatNav").hidden=true;$("listTools").hidden=true;$("listHeading").hidden=true;$("notice").textContent="No se pudo comprobar el acceso. Revisa tu conexión y pulsa Actualizar."}
  finally{busy=false}
 }
@@ -197,7 +219,7 @@ async function loadThread(){
 async function sendMessage(e){
  e?.preventDefault();if(!target||sending||preparing)return;const current=target.id,body=$("draft").value.trim(),attached=draftAttachment;if(!body&&!attached){setNotice("Escribe un mensaje antes de enviar.");$("draft").focus();return;}
  sending=true;feedback="Enviando…";setNotice(feedback);updateAttachUI();$("send").textContent="Enviando…";
- try{const id=attached?await rpc("fs_chat_send_attachment",{target:current,caption:body,filename:attached.filename,mime:attached.mime,payload:await asBase64(attached.blob)}):await rpc("fs_chat_send",{target:current,message:body});if(!id)throw Error();if(target?.id===current){if($("draft").value.trim()===body)$("draft").value="";if(attached===draftAttachment)clearAttachment();feedback="";setNotice(feedback);await loadThread();$("messages").scrollTop=$("messages").scrollHeight}}
+ try{const id=attached?await rpc("fs_chat_send_attachment",{target:current,caption:body,filename:attached.filename,mime:attached.mime,payload:await asBase64(attached.blob)}):await rpc("fs_chat_send",{target:current,message:body});if(!id)throw Error();if(target?.id===current){if($("draft").value.trim()===body)$("draft").value="";if(attached===draftAttachment)clearAttachment();feedback="";setNotice(feedback);await loadThread();$("messages").scrollTop=$("messages").scrollHeight;if(attached)setTimeout(()=>archivePending(true,id),0)}}
  catch(error){feedback=error?.code==="42501"?"No se envió: verifica que ambos perfiles estén autorizados.":error?.code==="54000"?"Límite de almacenamiento de adjuntos alcanzado.":"No se envió. Tu mensaje y adjunto se conservan para reintentar.";setNotice(feedback)}
  finally{sending=false;updateAttachUI();$("send").textContent="Enviar";if(target?.id===current)$("draft").focus({preventScroll:true})}
 }
@@ -213,6 +235,7 @@ if(location.hash==="#administracion")mode="admin";
 const appearance=localStorage.getItem("flysea-appearance");if(appearance==="light"||appearance==="dark")document.documentElement.dataset.theme=appearance;
 refresh();const timer=setInterval(()=>{if(!document.hidden&&!document.documentElement.classList.contains("locked")&&!sending&&!saving&&mode!=="admin"&&document.activeElement!==$("draft"))refresh()},5000);
 document.addEventListener("visibilitychange",()=>{if(document.hidden){clearMedia();$("messages").replaceChildren()}else refresh()});
+setInterval(()=>archivePending(),60000);addEventListener("online",()=>archivePending(true));
 navigator.serviceWorker?.addEventListener("message",event=>{if(event.data?.kind==="chat"&&!document.hidden&&!sending&&mode!=="admin")refresh()});
 addEventListener("pagehide",()=>{clearThread();$("contacts").replaceChildren()});
 })();
