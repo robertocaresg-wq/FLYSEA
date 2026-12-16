@@ -1,5 +1,5 @@
-const cacheName = "flysea-shell-3.4-126";
-const shell = ["private.js","private.css","notices.mjs",
+const cacheName = "flysea-shell-3.4-127";
+const shell = ["private.js","private.css","notices.mjs","geophysical-notice.js",
   "pdfjs/pdf.min.mjs","pdfjs/pdf.worker.min.mjs","revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
   "index.html",
@@ -128,6 +128,11 @@ self.addEventListener("message",event=>{
 // Las solicitudes de ingreso mantienen su canal original.
 self.addEventListener("push",event=>{
  let data={};try{data=event.data?.json()||{}}catch{}
+ if(data.kind==="geophysical"){
+  const mag=Number(data.mag),km=Number(data.km),ts=Date.parse(data.occurred);
+  if(typeof data.id!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(data.id)||!Number.isFinite(mag)||mag<4.5||mag>10||!Number.isFinite(km)||km<0||km>200||!Number.isFinite(ts)||Date.now()-ts>3600000||ts>Date.now()+120000)return;
+  event.waitUntil(self.registration.showNotification("FLYSEA · Aviso sísmico",{body:"USGS: sismo M "+mag.toFixed(1).replace(".",",")+" a unos "+Math.round(km)+" km de tu última zona. Consulta información oficial.",icon:"./flysea-icon-v8-192.png",tag:"flysea-event:"+data.id,renotify:false,data:{url:"./index.html"}}));return;
+ }
  const chat=data.kind==="chat",test=chat&&data.test===true;
  const id=typeof data.id==="string"&&/^[a-f0-9-]{36}$/i.test(data.id)?data.id:"";
  const tag=chat?(test?"flysea-chat-test":id?"flysea-chat:"+id:"flysea-chat"):"flysea-access";
@@ -138,7 +143,12 @@ self.addEventListener("push",event=>{
  ]));
 });
 self.addEventListener("notificationclick",event=>{
- const tag=event.notification.tag,chat=tag==="flysea-chat"||tag==="flysea-chat-test"||tag.startsWith("flysea-chat:");
+ const tag=event.notification.tag;
+ if(tag.startsWith("flysea-event:")){
+  event.notification.close();const url=new URL("./index.html",self.location.href).href;
+  event.waitUntil((async()=>{const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});const existing=clients.find(c=>c.url===url||c.url===new URL("./",self.location.href).href);if(existing)return existing.focus();return self.clients.openWindow(url)})());return;
+ }
+ const chat=tag==="flysea-chat"||tag==="flysea-chat-test"||tag.startsWith("flysea-chat:");
  if(tag!=="flysea-access"&&!chat)return;
  event.notification.close();
  const url=new URL(chat?"./comunidad.html":"./admin.html?pendientes=1",self.location.href).href;
