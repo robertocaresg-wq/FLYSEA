@@ -8,7 +8,7 @@ function showBadge(data){
  if(!badge)return;
  badge.hidden=!data?.enabled;
  const count=Number(data?.count)||0;
- badge.querySelector("[data-chat-label]").textContent=count?(count===1?"1 mensaje nuevo":count+" mensajes nuevos"):"Mensajes";
+ const label=count?(count===1?"1 mensaje nuevo":count+" mensajes nuevos"):"Mensajes";badge.querySelector("[data-chat-label]").textContent=label;badge.setAttribute("aria-label",label);badge.title=label;
  const dot=badge.querySelector("[data-chat-count]");dot.hidden=!count;dot.textContent=count>99?"99+":String(count);
  badge.classList.toggle("has-unread",count>0);
 }
