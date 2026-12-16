@@ -1,27 +1,35 @@
 (()=>{
 "use strict";
-const panel=document.querySelector(".forecastNotice"),status=document.getElementById("weatherStatus");
+const panel=document.querySelector(".forecastNotice"),status=document.getElementById("weatherStatus"),profile=document.getElementById("geophysicalPushSettings");
 const A=typeof Account!=="undefined"?Account:null;
-if(!panel||!status||!A?.client||!A.uid||panel.dataset.eventsReady)return;
-panel.dataset.eventsReady="yes";
-const subtitle=panel.querySelector(":scope > div"),footer=panel.querySelector(":scope > small");
-if(!subtitle||!footer)return;
-const normalTitle=subtitle.textContent;
-const originalBorder=panel.style.borderColor,originalShadow=panel.style.boxShadow;
-if(getComputedStyle(panel).position==="static")panel.style.position="relative";
-let coords=null,events=[],checked=0,shown=false,index=-1,sub=null,reg=null,key=null,enabled=false,checking=false,busy=false,lastLocationSync=0;
+if((!panel||!status)&&!profile||!A?.client||!A.uid||window.flyseaGeophysicalReady)return;
+window.flyseaGeophysicalReady=true;
+const subtitle=panel?.querySelector(":scope > div"),footer=panel?.querySelector(":scope > small"),home=!!(panel&&status&&subtitle&&footer);
+const normalTitle=subtitle?.textContent;
+const originalBorder=panel?.style.borderColor,originalShadow=panel?.style.boxShadow;
+if(home&&getComputedStyle(panel).position==="static")panel.style.position="relative";
+let coords=null,events=[],checked=0,shown=false,index=-1,sub=null,reg=null,key=null,enabled=false,checking=false,busy=false,lastLocationSync=0,known=false;
 const layer=document.createElement("div");layer.hidden=true;
 layer.setAttribute("role","status");layer.setAttribute("aria-live","polite");
 layer.style.cssText="position:absolute;z-index:1;box-sizing:border-box;display:none;align-items:center;justify-content:center;text-align:left;overflow:hidden;padding:4px 7px;border:1px solid #ffd166;border-radius:7px;background:#362819;color:#ffe0a0;font:600 clamp(12px,3.4vw,17px)/1.2 system-ui;pointer-events:none";
-panel.append(layer);
+if(home)panel.append(layer);
 const action=document.createElement("a");action.href="#";action.style.cssText="color:inherit;text-decoration:underline;white-space:nowrap";
 const disclaimer=document.createTextNode("No reemplaza alertas oficiales · ");
+const yes=profile?.querySelector("[data-event-yes]"),no=profile?.querySelector("[data-event-no]"),profileStatus=profile?.querySelector("[data-event-status]");
+const choiceKey="flysea-event-consent:"+A.uid;
+function savedChoice(){try{return localStorage.getItem(choiceKey)}catch{return null}}
+function saveChoice(value){try{localStorage.setItem(choiceKey,value)}catch{}}
 function footerState(){
- footer.replaceChildren(disclaimer,action);
+ if(home)footer.replaceChildren(disclaimer,action);
  action.textContent=enabled?"Avisos activos":"Activar avisos al teléfono";
  action.title=enabled?"Desactivar notificaciones sísmicas y borrar la zona guardada":"Recibir avisos sísmicos por ubicación aproximada";
+ if(profileStatus){
+  profileStatus.textContent=!known?"Estado sin verificar":enabled?"Autorizado en este teléfono":savedChoice()==="no"?"No autorizado en este teléfono":"Pendiente de autorización";
+  profileStatus.style.color=enabled?"#86efac":"inherit";
+  yes.disabled=busy||!known||enabled;no.disabled=busy||!known||!enabled&&savedChoice()==="no";
+ }
 }
-function hint(s){action.textContent=s;setTimeout(footerState,4500)}
+function hint(s){action.textContent=s;if(profileStatus)profileStatus.textContent=s;setTimeout(footerState,6500)}
 footerState();
 const rpc=async(name,args={})=>{A.guard();const {data,error}=await A.client.rpc(name,args);if(error)throw error;A.guard();return data};
 const getPosition=()=>new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error("ubicación"));navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lon:p.coords.longitude}),reject,{timeout:9000,maximumAge:300000})});
@@ -43,7 +51,7 @@ function restore(){
  animation?.cancel();animation=null;
 }
 function tick(){
- if(document.hidden){restore();return}
+ if(!home||document.hidden){restore();return}
  const items=candidates();if(!items.length){restore();return}
  if(shown){restore();return}
  index=(index+1)%items.length;const e=items[index];shown=true;
@@ -57,51 +65,79 @@ function tick(){
   animation=panel.animate?.([{boxShadow:"0 0 0 transparent"},{boxShadow:"0 0 9px "+color+"77"},{boxShadow:"0 0 0 transparent"}],{duration:2100,iterations:Infinity});
  }
 }
-if(typeof ResizeObserver==="function"){const ro=new ResizeObserver(placeLayer);ro.observe(status);ro.observe(panel)}
+if(home&&typeof ResizeObserver==="function"){const ro=new ResizeObserver(placeLayer);ro.observe(status);ro.observe(panel)}
 async function refresh(){
- if(checking||document.hidden)return;checking=true;
+ if(!home||checking||document.hidden)return;checking=true;
  try{
   const d=await rpc("fs_event_read");checked=Date.parse(d?.checked_at);events=Array.isArray(d?.events)?d.events:[];
   if(!candidates().length)restore();
  }catch{checked=0;restore()}finally{checking=false}
 }
 async function deviceState(){
- if(!("serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window))return;
- reg=await navigator.serviceWorker.getRegistration();sub=await reg?.pushManager?.getSubscription();
+ if("serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window){reg=await navigator.serviceWorker.getRegistration();sub=await reg?.pushManager?.getSubscription()}
  const data=await rpc("fs_event_settings",{device:sub?.endpoint||null});
- key=data?.key;enabled=!!data?.subscribed;footerState();
- if(enabled&&Notification.permission!=="granted"){await rpc("fs_event_settings",{device:sub?.endpoint||null,onoff:false});enabled=false;footerState()}
+ key=data?.key;enabled=!!data?.subscribed;known=true;
+ if(enabled&&(savedChoice()==="no"||Notification.permission!=="granted")){await rpc("fs_event_settings",{device:sub?.endpoint||null,onoff:false});enabled=false}
+ footerState();
 }
 async function syncLocation(){
- if(!enabled||!sub||!coords)return;
+ if(!enabled||!sub||!coords||savedChoice()==="no")return;
  const s=sub.toJSON();
  await rpc("fs_event_settings",{device:s.endpoint,p256:s.keys.p256dh,secret:s.keys.auth,lat:Math.round(coords.lat*10)/10,lon:Math.round(coords.lon*10)/10,onoff:true});
  lastLocationSync=Date.now();
 }
-action.onclick=async e=>{
- e.preventDefault();if(busy)return;busy=true;
+async function authorize(on){
+ if(busy||!known)return;busy=true;footerState();
+ let message="";
  try{
-  if(enabled){await rpc("fs_event_settings",{device:sub?.endpoint||null,onoff:false});enabled=false;footerState();return}
+  if(!on){await rpc("fs_event_settings",{device:sub?.endpoint||null,onoff:false});enabled=false;saveChoice("no");return}
+  if(enabled)return;
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-  if(ios&&!navigator.standalone&&!matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches){hint("Abre FLYSEA desde su icono");return}
-  if(!("serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window)){hint("Avisos no compatibles");return}
-  if(!coords){hint("Activa la ubicación y reintenta");return}
+  if(ios&&!navigator.standalone&&!matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches){message="Abre FLYSEA desde su icono";return}
+  if(!("serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window)){message="Avisos no compatibles";return}
   if(!confirm("¿Recibir avisos sísmicos? Se guardará únicamente tu última zona aproximada (unos 11 km) durante un máximo de 7 días. Puedes desactivar los avisos desde este mismo lugar. No reemplazan al SAE ni a las autoridades."))return;
-  const permission=await Notification.requestPermission();if(permission!=="granted"){hint("Permiso de avisos no concedido");return}
+  const permission=await Notification.requestPermission();if(permission!=="granted"){message="Permiso de avisos no concedido";return}
+  if(!coords){try{coords=await getPosition()}catch{message="Activa la ubicación y reintenta";return}}
   reg=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});if(!reg.active)reg=await navigator.serviceWorker.ready;
   sub=await reg.pushManager.getSubscription();
   const data=await rpc("fs_event_settings",{device:sub?.endpoint||null});key=data?.key;if(!key)throw new Error("clave no disponible");
   if(!sub){const raw=atob(key.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(key.length/4)*4,"="));sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))})}
-  enabled=true;
-  try{await syncLocation()}catch(e){enabled=false;throw e}footerState();
- }catch{hint("No se pudo activar · reintenta")}finally{busy=false}
-};
+  const s=sub.toJSON();
+  await rpc("fs_event_settings",{device:s.endpoint,p256:s.keys.p256dh,secret:s.keys.auth,lat:Math.round(coords.lat*10)/10,lon:Math.round(coords.lon*10)/10,onoff:true});
+  enabled=true;lastLocationSync=Date.now();saveChoice("yes");
+ }catch{message=on?"No se pudo autorizar · reintenta":"No se pudo desactivar · reintenta"}
+ finally{busy=false;footerState();if(message)hint(message)}
+}
+action.onclick=e=>{e.preventDefault();if(known)authorize(!enabled)};
+if(yes)yes.onclick=()=>authorize(true);
+if(no)no.onclick=()=>authorize(false);
+async function reloadState(){
+ if(busy)return;
+ try{await deviceState()}catch{known=false;enabled=false;footerState()}
+ if(home||enabled)await locate();
+}
 async function locate(){
  try{coords=await getPosition();if(enabled)await syncLocation().catch(()=>{});await refresh()}catch{coords=null;restore()}
 }
-deviceState().catch(()=>{}).finally(locate);
-setInterval(tick,5000);setInterval(refresh,120000);
-setInterval(()=>{if(!document.hidden&&Date.now()-lastLocationSync>300000)locate()},300000);
-document.addEventListener("visibilitychange",()=>{if(document.hidden)restore();else{locate();refresh()}});
-window.addEventListener("pageshow",()=>{locate();refresh()});
+reloadState();
+if(home){setInterval(tick,5000);setInterval(refresh,120000)}
+setInterval(()=>{if(!document.hidden&&Date.now()-lastLocationSync>300000)reloadState()},300000);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)restore();else reloadState()});
+window.addEventListener("pageshow",reloadState);
+window.addEventListener("storage",e=>{if(e.key===choiceKey)reloadState()});
+const releaseId="2026-12-16-event-alerts-consent",releaseKey="flysea-release-seen:"+A.uid;
+function release(){
+ if(document.hidden||document.documentElement.classList.contains("locked")||document.getElementById("releaseNotice"))return;
+ try{if(localStorage.getItem(releaseKey)===releaseId)return}catch{}
+ const n=document.createElement("aside");n.id="releaseNotice";n.setAttribute("role","status");
+ n.style.cssText="position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:50%;transform:translateX(-50%);width:min(90vw,400px);box-sizing:border-box;z-index:19999;background:#14243c;color:white;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;font:13px system-ui;box-shadow:0 3px 15px #0004";
+ const t=document.createElement("div");t.style.flex="1";const b=document.createElement("strong");b.textContent="Aplicación actualizada";
+ const p=document.createElement("div");p.textContent="16/12/2026 · Avisos sísmicos en inicio. Cada perfil puede autorizar o rechazar sus notificaciones.";
+ const link=document.createElement("a");link.href="./perfil.html#geophysicalPushSettings";link.textContent="Ir a Mi perfil";link.style.color="#b9e7ff";
+ t.append(b,p,link);
+ const x=document.createElement("button");x.type="button";x.textContent="Cerrar";x.style.cssText="width:auto!important;margin:0!important;padding:7px!important;font-size:12px!important";
+ const dismiss=()=>{try{localStorage.setItem(releaseKey,releaseId)}catch{}n.remove()};x.onclick=dismiss;link.onclick=dismiss;n.append(t,x);document.body.append(n)
+}
+new MutationObserver(release).observe(document.documentElement,{attributes:true,attributeFilter:["class"]});
+window.addEventListener("pageshow",release);release();
 })();
