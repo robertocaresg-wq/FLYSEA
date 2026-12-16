@@ -16,4 +16,32 @@ body.chat-open>header,body.chat-open>h1,body.chat-open>nav,body.chat-open>#notic
 #draft{display:block;position:relative;z-index:3;flex:1 1 auto;width:0;min-width:0;height:52px;min-height:52px;font-size:16px!important;line-height:1.4;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;pointer-events:auto;user-select:text;-webkit-user-select:text;appearance:none;-webkit-appearance:none;touch-action:auto}
 #draft:focus{outline:2px solid var(--accent);outline-offset:1px}
 #send{flex:0 0 auto;min-height:52px;min-width:80px;pointer-events:auto}
-</style></head><body><header><a href="./perfil.html">Volver a mi perfil</a><button id="refresh">Actualizar</button></header><h1>Comunidad</h1><nav><button id="msgTab" aria-pressed="true">Mensajes</button><button id="adminTab" hidden>Administración</button></nav><p id="notice" role="status">Comprobando acceso…</p><input id="search" type="search" placeholder="Buscar integrante" hidden><section id="contacts"></section><section id="thread" hidden><div id="threadHeader"><button id="back">Volver</button><h2 id="threadName"></h2></div><div id="messages" aria-label="Mensajes"></div><p id="threadNotice" role="status" aria-live="polite"></p><div id="composer"><input id="draft" type="text" inputmode="text" enterkeyhint="send" maxlength="2000" autocomplete="off" autocapitalize="sentences" placeholder="Escribe un mensaje" aria-label="Mensaje"><button type="button" id="send">Enviar</button></div></section><script src="./config.js"></script><script src="./supabase.js"></script><script src="./cuenta.js?v=3.4.24"></script><script data-private="./comunidad.js?v=3"></script><script src="./private.js?v=rapido-1"></script></body></html>
+
+/* Comunidad FLYSEA: blue tones, clear conversations and compact metadata. */
+:root{--chat-bg:#e9eff6;--sent:#d7e9fb;--received:#fff;--chat-accent:#2463a1}
+:root[data-theme=dark]{--chat-bg:#141d2a;--sent:#244767;--received:#253142;--chat-accent:#8bc2ff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--chat-bg:#141d2a;--sent:#244767;--received:#253142;--chat-accent:#8bc2ff}}
+#thread:not([hidden]){background:var(--card);gap:0;padding:0}
+#threadHeader{padding:calc(9px + env(safe-area-inset-top,0px)) 11px 9px;border-bottom:1px solid var(--line);gap:9px;background:var(--card)}
+#threadHeader button{padding:7px 10px;min-height:44px;background:transparent;border:none;color:var(--chat-accent)}
+#threadAvatar{width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:grid;place-items:center;background:var(--own);color:var(--chat-accent);font-weight:700;overflow:hidden}
+#threadAvatar img{width:100%;height:100%;object-fit:cover}
+#threadIdentity{flex:1;min-width:0}#threadIdentity small{display:block;font-size:12px}
+#messages{border:0;border-radius:0;padding:12px 10px;gap:5px;background-color:var(--chat-bg);background-image:radial-gradient(circle at 12px 12px,rgba(116,150,185,.10) 1px,transparent 1.5px);background-size:24px 24px}
+.bubble{background:var(--received);border:1px solid rgba(128,153,178,.12);padding:8px 11px 6px;border-radius:15px 15px 15px 5px;max-width:86%;box-shadow:0 1px 1px #0000000a}
+.bubble.own{background:var(--sent);border-radius:15px 15px 5px 15px}
+.bubble small{font-size:11px;white-space:nowrap;color:var(--muted)}
+.bubble.own small{color:var(--chat-accent)}
+.chat-day{align-self:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:3px 10px;font-size:12px;color:var(--muted);margin:8px 0}
+.contact{border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0;padding:13px 5px;background:transparent;min-height:66px}
+.contact img,.initials{width:48px;height:48px;flex:0 0 48px}
+.contact .name{font-weight:650}.unread{background:var(--chat-accent);color:var(--card);font-weight:700;min-width:25px;text-align:center}
+#threadNotice{background:var(--card);padding:0 12px;min-height:1.3em}
+#composer{margin:0;padding:7px 10px max(9px,env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+#draft{border-radius:22px}
+#send{border-radius:24px;background:var(--chat-accent);color:var(--card)}
+#chatPushSettings{border:1px solid var(--line);border-radius:14px;padding:12px;margin:14px 0;background:var(--card)}
+#chatPushSettings button{display:block;width:100%;margin:6px 0;color:var(--chat-accent)}
+#chatPushSettings small{display:block;font-size:12px}
+body.chat-open>#chatPushSettings{display:none!important}
+</style></head><body><header><a href="./perfil.html">Volver a mi perfil</a><button id="refresh">Actualizar</button></header><h1>Comunidad</h1><nav><button id="msgTab" aria-pressed="true">Mensajes</button><button id="adminTab" hidden>Administración</button></nav><p id="notice" role="status">Comprobando acceso…</p><input id="search" type="search" placeholder="Buscar integrante" hidden><section id="contacts"></section><section id="chatPushSettings" hidden><button type="button" disabled>Activar avisos del teléfono</button><small role="status"></small></section><section id="thread" hidden><div id="threadHeader"><button id="back" aria-label="Volver a los mensajes">Volver</button><span id="threadAvatar"></span><div id="threadIdentity"><h2 id="threadName"></h2><small>Conversación privada</small></div></div><div id="messages" aria-label="Mensajes"></div><p id="threadNotice" role="status" aria-live="polite"></p><div id="composer"><input id="draft" type="text" inputmode="text" enterkeyhint="send" maxlength="2000" autocomplete="off" autocapitalize="sentences" placeholder="Escribe un mensaje" aria-label="Mensaje"><button type="button" id="send">Enviar</button></div></section><script src="./config.js"></script><script src="./supabase.js"></script><script src="./cuenta.js?v=3.4.24"></script><script data-private="./comunidad.js?v=4"></script><script data-private="./chat-notify.js?v=1"></script><script src="./private.js?v=rapido-1"></script></body></html>
