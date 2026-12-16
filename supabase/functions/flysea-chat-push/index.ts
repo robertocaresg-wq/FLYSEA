@@ -14,6 +14,7 @@ Deno.serve(async request=>{
   let data=await rpc("fs_chat_dispatch",{job:ticket});
   if(!data)data=await rpc("fs_chat_dispatch_test",{job:ticket});
   if(!data)return new Response(null,{status:403});
+  if(data.test)await new Promise(resolve=>setTimeout(resolve,5000));
   const priv=JSON.parse(data.jwk).d;
   const outcomes=await Promise.allSettled((data.targets||[]).map(async (sub:{endpoint:string,keys:{p256dh:string,auth:string}})=>{
    if(!["https://web.push.apple.com","https://fcm.googleapis.com","https://updates.push.services.mozilla.com"].includes(new URL(sub.endpoint).origin))return 0;
