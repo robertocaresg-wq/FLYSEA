@@ -33,6 +33,33 @@ addEventListener("storage",e=>{if(e.key===key)syncTheme()});
 function ageExemption(today,birth,resident){if(!resident||!/^\d{4}-\d{2}-\d{2}$/.test(birth||'')||birth>today)return false;const d=new Date(birth+'T00:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==birth)return false;const age=+today.slice(0,4)-+birth.slice(0,4)-(today.slice(5)<birth.slice(5)?1:0);return age<12||age>65;}
 const exempt=today=>ageExemption(today,localStorage.getItem(Account.prefix+'birth'),localStorage.getItem(Account.prefix+'resident')==='yes');
 const waters={sea:"Mar",inland:"Aguas continentales"};
+let recovered=null;
+async function recoverLicense(){
+ if(!Account.uid||!Account.client||!(el("homeLicense")||el("user")||el("modeLicense")))return;
+ try{
+  const {data,error}=await Account.client.functions.invoke("license-recovery",{body:{}});
+  Account.guard();
+  if(error||!data||data.owner!==Account.uid||data.coverage!=="both"||!/^[\w-]{15,100}$/.test(data.file||""))return;
+  const {status,days}=licenseStatus({...data,today:localDay()});
+  if(!Number.isFinite(days))return;
+  recovered=data;
+  const box=el("licenses");
+  if(box){
+   const card=document.createElement("section");
+   card.id="recoveredLicense";
+   card.style.cssText="padding:12px;margin:10px 0;border:1px solid currentColor;border-radius:12px;display:grid;gap:6px";
+   const title=document.createElement("strong"),dates=document.createElement("span"),link=document.createElement("a");
+   title.textContent="Licencia "+status+" · Aguas continentales y mar";
+   dates.textContent=[data.start,data.expiry].map(d=>d.split("-").reverse().join("/")).join(" – ");
+   link.textContent="Abrir licencia original en Drive";
+   link.href="https://drive.google.com/file/d/"+data.file+"/view";
+   link.target="_blank";link.rel="noopener noreferrer";
+   card.append(title,dates,link);
+   el("documentMode").closest("label").before(card);
+  }
+  window.dispatchEvent(new Event("license-recovered"));
+ }catch{}
+}
 const sharedKey=Account.prefix+"sharedLicense";
 const sharedWater=()=>["sea","inland"].find(w=>w===localStorage.getItem(sharedKey));
 const legacyKey=Account.prefix+"licenseWater";
@@ -44,6 +71,10 @@ const localDay=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Santiago"}
 function statusFor(water,useShared=true){
  const prefix=licensePrefix((useShared&&sharedWater())||water),today=localDay();
  const expiry=localStorage.getItem(prefix+"expiry");
+ if(!expiry&&recovered){
+   const {status}=licenseStatus({...recovered,today});
+   return "Licencia "+status+" · "+recovered.expiry.split("-").reverse().join("/")+" · Ambas modalidades";
+ }
  const {status}=licenseStatus({today,start:localStorage.getItem(prefix+"start"),expiry});
  const label=status[0].toUpperCase()+status.slice(1);
  return exempt(today)?"Exención por edad declarada":label+(expiry?" · "+expiry.split("-").reverse().join("/"):"")+(useShared&&sharedWater()?" · Ambas modalidades":"");
@@ -274,7 +305,7 @@ if(panel){
   el('identityFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;im.textContent='Leyendo documento localmente…';try{if(f.size>8388608)throw Error();let text='';if(f.type==='application/pdf'){const p=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.min.mjs');p.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.worker.min.mjs';const doc=await p.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;for(let i=1;i<=Math.min(doc.numPages,2);i++)text+=(await (await doc.getPage(i)).getTextContent()).items.map(x=>x.str).join(' ')+' ';}else if(f.type.startsWith('image/')&&'TextDetector' in window){text=(await new window.TextDetector().detect(await createImageBitmap(f))).map(x=>x.rawValue).join(' ');}const m=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/(?:fecha de nacimiento|nacimiento)\s*:?\s*(\d{1,2})[ ./-]+(\d{1,2}|ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)[ ./-]+(\d{4})/i);if(!m)throw Error();const month=/^\d+$/.test(m[2])?+m[2]:['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'].indexOf(m[2].toUpperCase())+1;birth.value=m[3]+'-'+String(month).padStart(2,'0')+'-'+m[1].padStart(2,'0');im.textContent='Confirma la fecha detectada. No se conserva la imagen.';}catch{im.textContent='No fue posible leer la fecha automáticamente. Ingresa la fecha de nacimiento manualmente.';}finally{e.target.value='';}};
   el('saveExemption').onclick=()=>{Account.guard();const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(new Date());if(!ageExemption(today,birth.value,resident.checked)){im.textContent='No cumple los requisitos de exención por edad o faltan datos.';return;}localStorage.setItem(Account.prefix+'birth',birth.value);localStorage.setItem(Account.prefix+'resident','yes');im.textContent='Exención declarada guardada. Identidad sin verificación oficial.';refresh();};
   el('removeExemption').onclick=()=>{Account.guard();localStorage.removeItem(Account.prefix+'birth');localStorage.removeItem(Account.prefix+'resident');birth.value='';resident.checked=false;im.textContent='Exención eliminada.';refresh();};
-  refresh();addEventListener('pageshow',refresh);setInterval(refresh,60000);
+  refresh();addEventListener('license-recovered',refresh);addEventListener('pageshow',refresh);setInterval(refresh,60000);
   files(legacy,water=>{
     if(mode.value!=="one"||single.files.length||sharedWater())return;
     const other=water==="sea"?"inland":"sea";
@@ -460,22 +491,24 @@ if(el('homeLicense')){
      const {status,days}=licenseStatus({today,start:localStorage.getItem(prefix+"start"),expiry});
      return {w,expiry,status,active:days>=0};
    }).filter(r=>r.expiry);
+   const fallback=recovered&&!records.some(r=>r.active)&&licenseStatus({...recovered,today}).days>=0;
+   if(fallback)records.splice(0,records.length,{w:"inland",expiry:recovered.expiry,status:licenseStatus({...recovered,today}).status,active:true});
    const active=records.filter(r=>r.active);
    const shown=active.length?active:records;
    const pending=!localStorage.getItem(legacyKey)&&localStorage.getItem(Account.prefix+"expiry");
    el("licenseHeadline").textContent=active.length?"Licencia vigente":exempt(today)?"Exención por edad declarada":!records.length?pending?"Licencia pendiente de asignación":"Registrar licencia de pesca":records.every(r=>r.status==="vencida")?"Licencia vencida":"Licencia sin vigencia actual";
    el("licenseHeadline").style.setProperty("color",active.length?(active.some(r=>r.status==="próxima a vencer")?"#ffd166":"#62e6a2"):exempt(today)?"#62e6a2":records.length?"#ff7777":"#ffffff","important");
-   el("licenseScope").textContent=!shown.length?"":source||shown.length===2?"Pesca aguas continentales y mar":"Pesca "+waters[shown[0].w].toLowerCase();
+   el("licenseScope").textContent=!shown.length?"":fallback||source||shown.length===2?"Pesca aguas continentales y mar":"Pesca "+waters[shown[0].w].toLowerCase();
    el("licenseDates").textContent=records.map(r=>(records.length>1?waters[r.w]+" · ":"")+(r.active?r.status==="próxima a vencer"?"Próxima a vencer":"Vence":r.status)+" "+r.expiry.split("-").reverse().join("/")).join("\n");
  };
- updateLicense();addEventListener("pageshow",updateLicense);setInterval(updateLicense,60000);
+ updateLicense();addEventListener("license-recovered",updateLicense);addEventListener("pageshow",updateLicense);setInterval(updateLicense,60000);
 }
 const currentWater=el("modeLicense");
 if(currentWater){
  const water=document.body.dataset.page==="sea"?"sea":"inland";
  currentWater.href="./perfil.html#licencia-"+water;
  const update=()=>currentWater.textContent="Licencia de "+waters[water].toLowerCase()+" · "+statusFor(water);
- update();addEventListener("pageshow",update);
+ update();addEventListener("license-recovered",update);addEventListener("pageshow",update);
 }
 function fillDates(field,result){
  const {start,expiry}=result;
@@ -556,3 +589,5 @@ if(el("user")){
   },true);
  }
 }
+
+recoverLicense();
