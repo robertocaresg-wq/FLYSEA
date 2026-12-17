@@ -182,7 +182,7 @@ function open(person,user,copy,license){
   if(task==='Nombre'||task==='Notificaciones'){
    const target=task==='Nombre'?id('editName'):id('chatPushSettings');
    if(!target||target.hidden)throw Error('Esta opción no está disponible en este dispositivo.');
-   dialog.close();if(task==='Nombre')target.click();target.scrollIntoView({block:'center'});return;
+   dialog.close();if(task==='Nombre')target.click();else if(id('fsAlertSettings'))id('fsAlertSettings').open=true;target.scrollIntoView({block:'center'});return;
   }
   try{
    if(task==='Diagnóstico'){if(!await share())return tell('')}
@@ -253,47 +253,81 @@ function open(person,user,copy,license){
 let mine;
 let supportRows=null,paintProfile=()=>{};
 function setupChecklist(){
- const anchor=id('revistaSettings');if(!anchor)return;
+ const anchor=id('fsAlertSettings')||id('revistaSettings');if(!anchor)return;
  const css=el(document.head,'style');
  css.textContent=`
- #fsChecklist{padding:13px;margin:14px 0;border-radius:16px;background:#f2f7fa;color:#153648;letter-spacing:normal;text-align:left}
- #fsChecklist strong{font-size:17px}
- #fsChecklist small{display:block;color:#415e70;font-size:13px;margin:4px 0 8px}
- #fsChecklist .fsLine{display:flex!important;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 7px;min-height:42px;width:100%;text-align:left;font:600 14px/1.3 system-ui!important;color:#153648!important;background:transparent!important;border:0!important;border-top:1px solid #cedfe7!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:6px 0!important;letter-spacing:normal}
- #fsChecklist .fsState{margin:0 0 0 auto;padding:5px 8px;font-size:13px;max-width:100%}
+ #fsChecklist{--profile-ink:#153648;--profile-line:#cbd8df;--profile-card:#fff;padding:0;margin:22px 0 18px;border:0;background:transparent!important;color:var(--profile-ink)!important;letter-spacing:normal;text-align:left}
+ html.dark #fsChecklist{--profile-ink:#f5f5f5;--profile-line:#494949;--profile-card:#191919}
+ html.light #fsChecklist{--profile-ink:#182f3b;--profile-line:#cbd8df;--profile-card:#fff}
+ #fsChecklist .fsGroup{margin:0 0 14px;min-width:0}
+ #fsChecklist .fsGroupTitle{display:block;color:var(--profile-ink)!important;font:700 16px/1.25 system-ui;margin:0 0 7px;letter-spacing:normal}
+ #fsChecklist .fsGroupRows{border:1px solid var(--profile-line);border-radius:13px;background:var(--profile-card);overflow:hidden}
+ #fsChecklist .fsLine{display:grid!important;grid-template-columns:21px minmax(0,1fr) auto 11px;align-items:center;gap:8px;min-height:45px;width:100%;text-align:left;font:600 14px/1.3 system-ui!important;color:var(--profile-ink)!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:8px 10px!important;letter-spacing:normal}
+ #fsChecklist .fsLine+.fsLine{border-top:1px solid var(--profile-line)!important}
+ #fsChecklist .fsLine:active{background:color-mix(in srgb,var(--profile-ink) 7%,transparent)!important}
+ #fsChecklist .fsLine svg{width:20px;height:20px;display:block;flex:none;color:var(--profile-ink)}
+ #fsChecklist .fsLine .fsChevron{width:12px;height:12px;opacity:.75}
+ #fsChecklist .fsLine .fsLineTitle{color:var(--profile-ink)!important;min-width:0;overflow-wrap:normal;hyphens:auto}
+ #fsChecklist .fsState{margin:0!important;padding:5px 8px;font-size:12px;max-width:122px;text-align:right;line-height:1.2;border-radius:9px;white-space:normal}
+ @media(max-width:370px){#fsChecklist .fsLine{grid-template-columns:18px minmax(0,1fr) auto 9px;gap:5px;padding:8px 7px!important;font-size:13px!important}#fsChecklist .fsLine svg{width:18px;height:18px}#fsChecklist .fsState{font-size:11px;max-width:98px;padding:5px 6px}}
  .fsFlag{display:block!important;margin:7px 0!important;width:fit-content;max-width:100%;letter-spacing:normal}
  [data-choice=yes] [aria-pressed=true]{outline:3px solid #60d6a8!important}
  [data-choice=no] [aria-pressed=true]{outline:3px solid #ff8892!important}
- #fsChecklist details{background:transparent!important;color:#153648!important;padding:0!important;margin:0!important}
- #fsChecklist summary{cursor:pointer;padding:8px 0;font-weight:650;font-size:14px}
+ #fsChecklist details.fsMore{background:transparent!important;color:var(--profile-ink)!important;padding:0!important;margin:6px 0 0!important;border:0}
+ #fsChecklist .fsMore>summary{cursor:pointer;padding:10px 7px;font-weight:650;font-size:13px;color:var(--profile-ink)!important;min-height:42px}
  `;
- const box=document.createElement('section');box.id='fsChecklist';anchor.before(box);
- el(box,'strong','Estado de mi perfil');
- el(box,'small','Toca un elemento para revisarlo. Los permisos son opcionales.');
- const main=el(box,'div'),more=el(box,'details'),summary=el(more,'summary','Permisos y avisos');
- const list=el(more,'div'),refs=new Map(),flags=new Map();
+ const box=document.createElement('section');box.id='fsChecklist';box.setAttribute('aria-label','Estado de mi perfil');anchor.before(box);
+ const group=title=>{
+  const holder=el(box,'div','','fsGroup');el(holder,'h2',title,'fsGroupTitle');
+  return {holder,rows:el(holder,'div','','fsGroupRows')};
+ };
+ const account=group('Cuenta y documentos'),backup=group('Respaldo'),help=group('Asistencia'),permissions=group('Permisos y avisos');
+ const more=el(permissions.holder,'details','','fsMore'),summary=el(more,'summary','Más permisos');
+ const list=el(more,'div','','fsGroupRows'),refs=new Map(),flags=new Map();
  const choices={yes:['Autorizado','done'],no:['No autorizado','error'],pending:['Pendiente','pending'],wait:['En proceso','work'],na:['No disponible','off'],unknown:['Sin confirmar','off']};
- const row=(key,title,dest,group=main)=>{
-  const b=el(group,dest?'button':'div','','fsLine');el(b,'span',title);
+ const icons={
+  access:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',
+  license:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  photo:'<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.5"/>',
+  drive:'<path d="M7 19a5 5 0 1 1 .8-9.9 6.5 6.5 0 0 1 12.5 2A4 4 0 0 1 18 19z"/>',
+  backup:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  files:'<path d="M3 7V5h7l2 2h9v13H3z"/>',
+  requests:'<path d="m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/>',
+  revistaSettings:'<path d="M12 5v15M12 5Q6 2 3 5v13q5-2 9 2 4-4 9-2V5q-3-3-9 0"/>',
+  chatPushSettings:'<path d="M20 11a8 8 0 0 1-8 8H8l-5 3 1.5-6A8 8 0 1 1 20 11z"/>',
+  geophysicalPushSettings:'<path d="M2 12h5l3-8 4 16 3-8h5"/>',
+  phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+  camera:'<rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="3.5"/>',
+  geolocation:'<path d="M20 10c0 5-8 11-8 11s-8-6-8-11a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.5"/>'
+ };
+ const icon=(parent,shape,cls='')=>{
+  const holder=el(parent,'span','','fsIcon'+(cls?' '+cls:''));
+  holder.innerHTML='<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"'+(cls?' class="'+cls+'"':'')+'>'+shape+'</svg>';
+ };
+ const row=(key,title,dest,group)=>{
+  const b=el(group,dest?'button':'div','','fsLine');icon(b,icons[key]);el(b,'span',title,'fsLineTitle');
   const label=el(b,'span','','fsState off');refs.set(key,label);
-  if(dest){b.type='button';b.onclick=()=>{
+  if(dest){icon(b,'<path d="m9 5 7 7-7 7"/>','fsChevron');b.type='button';b.onclick=()=>{
     const target=typeof dest==='function'?dest():id(dest);
     if(target===mine){mine.click();return}
-    if(target){target.closest('details')?.setAttribute('open','');target.scrollIntoView({block:'center'})}
-  }}
+    if(target){
+     for(let parent=target.closest('details');parent;parent=parent.parentElement?.closest('details'))parent.open=true;
+     target.scrollIntoView({block:'center'});
+    }
+  }}else el(b,'span');
  };
  const set=(key,txt,kind)=>{const n=refs.get(key);if(!n)return;
   if(n.textContent!==txt)n.textContent=txt;n.className='fsState '+kind;
  };
- row('access','Acceso a FLYSEA');set('access','Autorizado','done');
- row('license','Licencia de pesca',()=>id('recoveredLicense')||id('licenses'));
- row('photo','Foto de perfil',()=>id('localAvatar')||id('identityCard'));
- row('drive','Respaldo en Drive',()=>id('fsDriveStatus')||id('actions'));
- row('backup','Estado de la copia',()=>id('fsDriveStatus')||id('actions'));
- row('files','Archivos de asistencia',()=>mine);
- row('requests','Gestiones',()=>mine);
- const settings=[['revistaSettings','Revista'],['chatPushSettings','Avisos de mensajes'],['geophysicalPushSettings','Avisos sísmicos']];
- for(const [key,title] of settings)row(key,title,key,list);
+ row('access','Acceso a FLYSEA',null,account.rows);set('access','Autorizado','done');
+ row('license','Licencia de pesca',()=>id('recoveredLicense')||id('licenses'),account.rows);
+ row('photo','Foto de perfil',()=>id('localAvatar')||id('identityCard'),account.rows);
+ row('drive','Drive',()=>id('fsDriveStatus')||id('actions'),backup.rows);
+ row('backup','Estado de la copia',()=>id('fsDriveStatus')||id('actions'),backup.rows);
+ row('files','Archivos',()=>mine,help.rows);
+ row('requests','Gestiones',()=>mine,help.rows);
+ const settings=[['revistaSettings','Revista FLYSEA'],['chatPushSettings','Avisos de mensajes'],['geophysicalPushSettings','Avisos sísmicos']];
+ for(const [key,title] of settings)row(key,title,key,permissions.rows);
  row('phone','Avisos del teléfono',null,list);
  row('camera','Cámara',null,list);row('geolocation','Ubicación',null,list);
  const flag=(key,node,txt,color)=>{
@@ -343,7 +377,8 @@ function setupChecklist(){
     if(buttons.length===2)buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(state===(i?'no':'yes'))));
    }
   }
-  summary.textContent='Permisos y avisos'+(pending?' · Pendientes ('+pending+')':'');
+  summary.textContent='Más permisos del teléfono';
+
   set('phone',...choices[({granted:'yes',denied:'no',default:'pending'})[window.Notification?.permission]||'na']);
  }
  paintProfile=paint;
@@ -360,6 +395,8 @@ function setupChecklist(){
  observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-choice','data-backup','data-remote','data-legacy','data-pdf','data-pdf-inland','data-local-avatar','data-photo']});
  const update=()=>{if(!document.hidden){paint();check('camera');check('geolocation')}};
  document.addEventListener('visibilitychange',update);update();
+ const revealHash=()=>{const hash=window.location?.hash;if(['#revistaSettings','#chatPushSettings','#geophysicalPushSettings'].includes(hash)&&id('fsAlertSettings')){id('fsAlertSettings').open=true;requestAnimationFrame(()=>id(hash.slice(1))?.scrollIntoView({block:'center'}))}};
+ addEventListener('hashchange',revealHash);revealHash();
 }
 async function badge(){
  if(!mine)return;
