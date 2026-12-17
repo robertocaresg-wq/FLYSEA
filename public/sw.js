@@ -1,5 +1,5 @@
 const cacheName = "flysea-shell-3.4-134";
-const shell = ["private.js","private.css","notices.mjs","geophysical-notice.js",
+const shell = ["revista.js?v=1","private.js","private.css","notices.mjs","geophysical-notice.js",
   "pdfjs/pdf.min.mjs","pdfjs/pdf.worker.min.mjs","revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
   "index.html",
@@ -30,7 +30,7 @@ const shell = ["private.js","private.css","notices.mjs","geophysical-notice.js",
   ...Array.from({ length: 8 }, (_, i) => "land-" + i + ".jpg"),
 ];
 // Only the startup shell is prefetched; larger tools are cached the first time they are used.
-const initial = ["./","index.html","mar.html","mosca.html","perfil.html","geophysical-notice.js?v=4",
+const initial = ["revista.js?v=1","./","index.html","mar.html","mosca.html","perfil.html","geophysical-notice.js?v=4",
  "private.js?v=rapido-1","private.js?v=rapido-2","private.css?v=3.4.24","config.js","supabase.js","591.supabase.js","cuenta.js?v=3.4.24",
  "distribucion.js","distribucion.js?v=2","distribucion.js?v=icon7","mobile.css?v=2.9-rc1","mobile.css?v=rc4-36","revision.css?v=3.4.24",
  "revision.mjs?v=3.4.49","licencias.mjs","alertas.mjs","notices.mjs","inicio.js?v=34","drive.js?v=38","capture.js?v=ley-43","app.js?v=entrada-71","actividad.js?v=dial-102","manifest.webmanifest","flysea-icon-v8-192.png","flysea-icon-v8-512.png"];
@@ -115,11 +115,41 @@ self.addEventListener("message", event => {
 });
 
 // Actualiza el contador propio de la app; nunca almacena textos del chat.
+// Serializar los dos contadores incluso si el navegador reinicia el worker.
+let badgeQueue=Promise.resolve();
+function combinedBadge(kind,count){
+ badgeQueue=badgeQueue.catch(()=>{}).then(async()=>{
+  const cache=await caches.open("flysea-revista-badge");
+  const key=new URL("./__revista_counts",self.location.href).href;
+  const previous=await cache.match(key);
+  const counts=previous?await previous.json():{chat:0,revista:0};
+  counts[kind]=Math.max(0,Math.min(9999,Math.floor(count)));
+  await cache.put(key,new Response(JSON.stringify(counts)));
+  const total=counts.chat+counts.revista;
+  if(total)await self.navigator.setAppBadge?.(total);
+  else await self.navigator.clearAppBadge?.();
+ }).catch(()=>{});
+ return badgeQueue;
+}
+self.addEventListener("message",event=>{
+ const m=event.data;
+ if(m?.type!=="revista-badge"||!Number.isFinite(m.count))return;
+ event.waitUntil((async()=>{
+  await combinedBadge("revista",m.count);
+  if(m.opened)for(const n of await self.registration.getNotifications({tag:"flysea-revista:"+m.opened}))n.close();
+ })());
+});
+async function magazinePush({volume,count}){
+ if(!Number.isInteger(volume)||volume<2||volume>999999||!Number.isFinite(count))return;
+ const body="Nueva edición de Revista FLYSEA disponible. Descubre nuestro volumen "+String(volume).padStart(3,"0");
+ await self.registration.showNotification("FLYSEA",{body,icon:"./flysea-icon-v8-192.png",tag:"flysea-revista:"+volume,renotify:false});
+ await combinedBadge("revista",count);
+ for(const c of await self.clients.matchAll({type:"window"}))c.postMessage({kind:"revista"});
+}
 async function applyChatBadge(count,clearNotices=false){
  if(!Number.isFinite(count))return;
  const total=Math.max(0,Math.min(9999,Math.floor(count)));
- try{if(total>0&&self.navigator.setAppBadge)await self.navigator.setAppBadge(total);
- else if(total===0&&self.navigator.clearAppBadge)await self.navigator.clearAppBadge()}catch{}
+ await combinedBadge("chat",total);
  if(total===0&&clearNotices){try{for(const n of await self.registration.getNotifications())if(n.tag==="flysea-chat"||n.tag.startsWith("flysea-chat:"))n.close()}catch{}}
 }
 self.addEventListener("message",event=>{
@@ -128,6 +158,7 @@ self.addEventListener("message",event=>{
 // Las solicitudes de ingreso mantienen su canal original.
 self.addEventListener("push",event=>{
  let data={};try{data=event.data?.json()||{}}catch{}
+ if(data.kind==="revista"){event.waitUntil(magazinePush(data));return}
  if(data.kind==="geophysical"){
   const mag=Number(data.mag),km=Number(data.km),ts=Date.parse(data.occurred);
   if(typeof data.id!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(data.id)||!Number.isFinite(mag)||mag<4.5||mag>10||!Number.isFinite(km)||km<0||km>200||!Number.isFinite(ts)||Date.now()-ts>3600000||ts>Date.now()+120000)return;
@@ -144,6 +175,12 @@ self.addEventListener("push",event=>{
 });
 self.addEventListener("notificationclick",event=>{
  const tag=event.notification.tag;
+ if(/^flysea-revista:[0-9]{1,6}$/.test(tag)){
+  event.notification.close();
+  const url=new URL("./index.html",self.location.href);
+  url.searchParams.set("revista",tag.split(":")[1]);
+  event.waitUntil(self.clients.openWindow(url.href));return;
+ }
  if(tag.startsWith("flysea-event:")){
   event.notification.close();const url=new URL("./index.html",self.location.href).href;
   event.waitUntil((async()=>{const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});const existing=clients.find(c=>c.url===url||c.url===new URL("./",self.location.href).href);if(existing)return existing.focus();return self.clients.openWindow(url)})());return;
