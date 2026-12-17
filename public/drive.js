@@ -59,7 +59,7 @@ const centralBackup = (() => {
       return response.message;
     }finally{clearTimeout(timeout);}
   }
-  async function runCopy(){
+  async function runCopy(force=false){
     if(!uid||running||document.hidden||!navigator.onLine)return;
     running=true;
     let local=false;
@@ -84,7 +84,7 @@ const centralBackup = (() => {
       const fingerprint=JSON.stringify([state.changed,data,await Promise.all(docs.map(async d=>[d.id,Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await d.blob.arrayBuffer())))]))]);
       const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(fingerprint)))).join('-');
       const marker=prefix+'drive-verified';
-      if(state.status==='Verificado'&&Date.now()-Date.parse(state.verified)<86400000&&localStorage.getItem(marker)===digest)return;
+      if(force!==true&&state.status==='Verificado'&&Date.now()-Date.parse(state.verified)<86400000&&localStorage.getItem(marker)===digest)return;
       local=false;
       const photos=new Set(data.points.map(p=>p.photoId).filter(Boolean));
       let done=0;
@@ -110,7 +110,7 @@ const centralBackup = (() => {
       progress('Verificando bitácora y archivos…');
       await send('journal',new Blob([JSON.stringify(data)],{type:'application/json'}));
       localStorage.setItem(marker,digest);
-      show(await consent());
+      const finalState=await consent();show(finalState);return finalState.status==='Verificado';
     }catch{
       if(local)await send('missing').catch(()=>{});
       if(label){
@@ -121,6 +121,10 @@ const centralBackup = (() => {
       }
     }finally{running=false;}
   }
+  window.fsRetryCopy=async()=>{
+    if(running||!(await consent())?.enabled)return false;
+    return runCopy(true);
+  };
   addEventListener('online',runCopy);
   document.addEventListener('visibilitychange',runCopy);
   document.addEventListener('close',()=>{if(!asked)setTimeout(runCopy,500)},true);

@@ -358,6 +358,14 @@ function files(legacy,found){
    }
    const prefix=licensePrefix(water);
    const id=isPDF?prefix+"pdf":Account.prefix+"avatar",target=isPDF?field("documentLink"):el("portrait");
+   function versionedWrite(data){
+     const docs=store(),previous=docs.get(id);
+     previous.onsuccess=()=>{
+       if(previous.result)docs.add(previous.result,Account.prefix+'support-version-'+Date.now()+'|'+(isPDF?'Licencia '+waters[water]:'Foto de perfil')+'|'+crypto.randomUUID());
+       docs.put(data,id);
+     };
+     return previous;
+   }
    function show(file){
     if(!file)return;
     const url=URL.createObjectURL(file.bytes instanceof ArrayBuffer?new Blob([file.bytes],{type:file.type}):file);
@@ -380,7 +388,7 @@ function files(legacy,found){
    };
    if(isPDF){
      field("pdf").persist=data=>new Promise((resolve,reject)=>{
-       const write=store().put(data,id);
+       const write=versionedWrite(data);
        write.transaction.oncomplete=()=>{show(data);resolve()};
        write.transaction.onabort=reject;
      });
@@ -407,7 +415,7 @@ function files(legacy,found){
         el('avatar').hidden=true;
       }catch{return alert('No se pudo guardar la foto. Revisa el formato y la conexión.')}
     }
-    const bytes=await file.arrayBuffer();Account.guard();const write=store().put({bytes,type:file.type},id);
+    const bytes=await file.arrayBuffer();Account.guard();const write=versionedWrite({bytes,type:file.type});
     write.transaction.oncomplete=()=>show(file);write.transaction.onabort=()=>fail(field);
    };
   }

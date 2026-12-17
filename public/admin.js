@@ -61,6 +61,7 @@ async function loadDirectory(index) {
     if(!data||error)throw error||Error();
     if (id !== request) return;
     Account.guard();
+    const overview=window.fsOverview();
     const licenses=Promise.resolve().then(()=>Account.client.functions.invoke("license-recovery?summary=1",{body:{}}))
       .then(({data,error})=>{Account.guard();return error?null:data?.assigned}).catch(()=>null);
     const report=await Account.client.rpc("fs_admin");
@@ -126,6 +127,7 @@ async function loadDirectory(index) {
         card.append(node);
       }
       supportStatus(card,u,data.events||[],licenses,id);
+      window.fsAssist(card,u,backups.error?undefined:copy,licenses,overview);
       list.append(card);
       if (u.owner !== Account.uid) {
         for (const [label, desired] of [[u.state==="Pendiente"?"Autorizar":"Reactivar","Autorizado"],["Rechazar","Rechazado"],["Desactivar","Desactivado"],["Bloquear","Bloqueado"]]) {
@@ -164,6 +166,7 @@ async function loadDirectory(index) {
     }
   }
 }
+addEventListener("fs-support-refresh",()=>{if(!document.hidden)loadDirectory(page)});
 addEventListener('flysea-request',()=>{if(!dashboard.hidden)loadDirectory(0)});
 prev.onclick = () => loadDirectory(page - 1);
 next.onclick = () => loadDirectory(page + 1);

@@ -30,12 +30,19 @@ function action(parent, title, fn) {
 }
 async function sync() {
   notice("Sincronizando…");
-  await Account.sync();
+  window.fsSyncState="En curso";
+  try{await Account.sync();window.fsSyncState="Completada"}
+  catch(e){window.fsSyncState="Error de sincronización";throw e}
   renderProfile();
   notice(
     "Sincronizado. Abre Mi perfil al cambiar de dispositivo o tras guardar nuevos datos.",
   );
 }
+window.fsRetrySync=async()=>{
+ if(busy)return false;
+ busy=true;
+ try{await sync();return true}finally{busy=false}
+};
 async function init() {
   const actions = $("actions"),
     privacy = $("privacy");
