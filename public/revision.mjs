@@ -54,7 +54,25 @@ async function recoverLicense(){
    link.textContent="Abrir licencia original en Drive";
    link.href="https://drive.google.com/file/d/"+data.file+"/view";
    link.target="_blank";link.rel="noopener noreferrer";
-   card.append(title,dates,link);
+   if(data.privatePdf){
+    title.textContent+=" · N.º "+data.number;
+    link.removeAttribute("href");
+    const retry=document.createElement("button");
+    retry.type="button";retry.textContent="Reintentar abrir PDF";retry.hidden=true;
+    const prepare=async()=>{
+     retry.hidden=true;link.textContent="Cargando licencia original…";
+     try{
+      const result=await Account.client.functions.invoke("license-recovery?document=1",{body:{}});
+      Account.guard();
+      if(result.error||!(result.data instanceof Blob)||await result.data.slice(0,5).text()!=="%PDF-")throw Error();
+      Account.guard();
+      const url=URL.createObjectURL(result.data.slice(0,result.data.size,"application/pdf"));
+      link.href=url;link.textContent="Abrir licencia original (PDF)";
+      addEventListener("pagehide",e=>{if(!e.persisted)URL.revokeObjectURL(url)},{once:true});
+     }catch{link.textContent="No se pudo abrir el PDF.";retry.hidden=false}
+    };
+    retry.onclick=prepare;card.append(title,dates,link,retry);prepare();
+   }else card.append(title,dates,link);
    el("documentMode").closest("label").before(card);
   }
   window.dispatchEvent(new Event("license-recovered"));
