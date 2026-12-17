@@ -156,6 +156,23 @@ if(panel){
     field("expiry").value=localStorage.getItem(prefix+"expiry")||"";
     field("fileMsg").textContent=field("suggestion").textContent="";
   }
+  const single=el("singlePDF");
+  async function readSingle(suggest=true){
+    const notice=el("singleNotice");
+    notice.textContent="";
+    let result;
+    try{result=await readDocument(single,notice)}
+    catch{notice.textContent="No se pudo leer el PDF. Vuelve a seleccionarlo.";return}
+    if(!result||mode.value!=="one")return;
+    if(suggest&&result.water){
+      choice.value=result.water;
+      if(result.water!=="both")primary=result.water;
+      layout();
+    }
+    notice.textContent="Revisa la cobertura y las fechas antes de guardar.";
+    fillDates(fieldFor(primary),result);
+  }
+  single.onchange=()=>readSingle();
   choice.onchange=()=>{
     const previous=primary;
     if(choice.value!=="both")primary=choice.value;
@@ -258,10 +275,17 @@ if(panel){
   el('saveExemption').onclick=()=>{Account.guard();const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(new Date());if(!ageExemption(today,birth.value,resident.checked)){im.textContent='No cumple los requisitos de exención por edad o faltan datos.';return;}localStorage.setItem(Account.prefix+'birth',birth.value);localStorage.setItem(Account.prefix+'resident','yes');im.textContent='Exención declarada guardada. Identidad sin verificación oficial.';refresh();};
   el('removeExemption').onclick=()=>{Account.guard();localStorage.removeItem(Account.prefix+'birth');localStorage.removeItem(Account.prefix+'resident');birth.value='';resident.checked=false;im.textContent='Exención eliminada.';refresh();};
   refresh();addEventListener('pageshow',refresh);setInterval(refresh,60000);
-  files(legacy);
+  files(legacy,water=>{
+    if(mode.value!=="one"||single.files.length||sharedWater())return;
+    const other=water==="sea"?"inland":"sea";
+    if(water===primary&&!has(other)&&fieldFor(other)("documentLink").hidden)return;
+    if(has(other)||!fieldFor(other)("documentLink").hidden){mode.value=previousMode="two"}
+    else if(!requested){choice.value=primary=water}
+    layout();refresh();
+  });
  }
 }
-function files(legacy){
+function files(legacy,found){
  const req=indexedDB.open('flysea-documents',1);
  req.onupgradeneeded=()=>req.result.createObjectStore('docs');
  const fail=(target=el)=>target('fileMsg').textContent='No se pudo acceder al archivo local.';
@@ -299,6 +323,7 @@ function files(legacy){
    read.onsuccess=()=>{
      show(read.result);
      if(isPDF){
+       if(read.result)found(water);
        field("pdf").disabled=false;
        el("singlePDF").disabled=el("pdf").disabled||el("pdfInland").disabled;
      }
