@@ -86,7 +86,11 @@
   const open = document.createElement("button");
   open.type = "button";
   open.textContent = "Compartir FLYSEA";
-  actions.after(open);
+  open.id="shareFlyseaButton";
+  open.setAttribute("aria-haspopup","dialog");
+  open.setAttribute("aria-controls","flyShare");
+  open.insertAdjacentHTML("afterbegin",'<svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-5 5 5-5 5 5M6 11H4v10h16V11h-2"/></svg>');
+  (document.querySelector("header h1")||actions).after(open);
   const dialog = document.createElement("dialog");
   dialog.setAttribute("aria-labelledby","shareTitle");
   dialog.style.cssText = "width:min(92vw,390px);max-height:88vh;border:0;border-radius:20px;padding:20px;background:var(--fs-surface,#102a36);color:var(--fs-fg,white);text-align:center";
