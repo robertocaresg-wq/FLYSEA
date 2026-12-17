@@ -23,6 +23,33 @@ function date(value) {
       })
     : "Sin acceso";
 }
+function supportStatus(card,u,events,licenses,id){
+  const box=document.createElement("section");
+  box.style.cssText="display:grid;gap:5px;margin:12px 0;padding:12px;border-radius:12px;background:#edf4f6;color:#123644;font-size:14px";
+  const title=document.createElement("strong");
+  title.textContent="Documentos y gestiones";
+  box.append(title);
+  const row=(label,done=false)=>{
+    const line=document.createElement("div");
+    line.textContent=label;
+    if(done)line.style.cssText="color:#116343;font-weight:650";
+    box.append(line);return line;
+  };
+  const license=row("Licencia · Consultando…");
+  if(u.photo)row("Foto de perfil · Cargada",true);
+  if(u.state==="Autorizado")row("Acceso · Autorizado",true);
+  const last=events.find(e=>u.email&&e.email===u.email&&(/ → /.test(e.event)||/^Aprobado ·/.test(e.event)));
+  if(last)row("Gestión realizada · "+last.event+" · "+date(last.at));
+  card.append(box);
+  licenses.then(records=>{
+    if(id!==request)return;
+    const entry=records?.[u.owner];
+    if(!records){license.textContent="Licencia · Consulta no disponible";return}
+    if(!entry?.loaded){license.textContent="Licencia · Sin confirmar";return}
+    license.style.cssText="color:#116343;font-weight:650";
+    license.textContent="Licencia · Cargada · Vencimiento "+entry.expiry.split("-").reverse().join("/");
+  });
+}
 async function loadDirectory(index) {
   clearPanel();
   const id = request;
@@ -34,6 +61,8 @@ async function loadDirectory(index) {
     if(!data||error)throw error||Error();
     if (id !== request) return;
     Account.guard();
+    const licenses=Promise.resolve().then(()=>Account.client.functions.invoke("license-recovery?summary=1",{body:{}}))
+      .then(({data,error})=>{Account.guard();return error?null:data?.assigned}).catch(()=>null);
     const report=await Account.client.rpc("fs_admin");
     const backups=await Account.client.rpc("fs_backup_admin");
     if(id!==request)return;
@@ -96,6 +125,7 @@ async function loadDirectory(index) {
         node.textContent = label;
         card.append(node);
       }
+      supportStatus(card,u,data.events||[],licenses,id);
       list.append(card);
       if (u.owner !== Account.uid) {
         for (const [label, desired] of [[u.state==="Pendiente"?"Autorizar":"Reactivar","Autorizado"],["Rechazar","Rechazado"],["Desactivar","Desactivado"],["Bloquear","Bloqueado"]]) {

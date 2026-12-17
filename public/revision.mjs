@@ -49,7 +49,7 @@ async function recoverLicense(){
    card.id="recoveredLicense";
    card.style.cssText="padding:12px;margin:10px 0;border:1px solid currentColor;border-radius:12px;display:grid;gap:6px";
    const title=document.createElement("strong"),dates=document.createElement("span"),link=document.createElement("a");
-   title.textContent="Licencia "+status+" · Aguas continentales y mar";
+   title.textContent="Licencia cargada · "+status+" · Aguas continentales y mar";
    dates.textContent=[data.start,data.expiry].map(d=>d.split("-").reverse().join("/")).join(" – ");
    link.textContent="Abrir licencia original en Drive";
    link.href="https://drive.google.com/file/d/"+data.file+"/view";
@@ -179,7 +179,7 @@ if(panel){
       field("pdf").parentElement.hidden=!two;
       details.querySelector("summary").firstChild.textContent=one?"Licencia de pesca":"Pesca "+waters[w].toLowerCase();
       field("saveLicense").textContent=one?"Guardar licencia":"Guardar pesca "+waters[w].toLowerCase();
-      field("documentLink").textContent="Descargar PDF guardado";
+      field("documentLink").textContent="PDF cargado en este dispositivo · Descargar";
     }
   }
   function refresh(){
@@ -273,7 +273,7 @@ if(panel){
       localStorage.setItem(prefix+"expiry",expiry.value);
       localStorage.setItem(prefix+"reviewed","yes");
       refresh();
-      msg.textContent=both?"Licencia guardada para mar y aguas continentales.":"Licencia de "+waters[water].toLowerCase()+" guardada en este dispositivo.";
+      msg.textContent=both?"Datos guardados para mar y aguas continentales.":"Datos de "+waters[water].toLowerCase()+" guardados en este dispositivo.";
       field("verifyLicense").hidden=false;
     };
     const details=el("licencia-"+water);
@@ -321,6 +321,7 @@ if(panel){
   if(location.hash==="#licenses")requestAnimationFrame(()=>el("licenses").scrollIntoView());
   const birth=el('birth'),resident=el('resident'),im=el('identityMsg');birth.value=localStorage.getItem(Account.prefix+'birth')||'';resident.checked=localStorage.getItem(Account.prefix+'resident')==='yes';
   el('identityFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;im.textContent='Leyendo documento localmente…';try{if(f.size>8388608)throw Error();let text='';if(f.type==='application/pdf'){const p=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.min.mjs');p.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.worker.min.mjs';const doc=await p.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;for(let i=1;i<=Math.min(doc.numPages,2);i++)text+=(await (await doc.getPage(i)).getTextContent()).items.map(x=>x.str).join(' ')+' ';}else if(f.type.startsWith('image/')&&'TextDetector' in window){text=(await new window.TextDetector().detect(await createImageBitmap(f))).map(x=>x.rawValue).join(' ');}const m=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/(?:fecha de nacimiento|nacimiento)\s*:?\s*(\d{1,2})[ ./-]+(\d{1,2}|ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)[ ./-]+(\d{4})/i);if(!m)throw Error();const month=/^\d+$/.test(m[2])?+m[2]:['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'].indexOf(m[2].toUpperCase())+1;birth.value=m[3]+'-'+String(month).padStart(2,'0')+'-'+m[1].padStart(2,'0');im.textContent='Confirma la fecha detectada. No se conserva la imagen.';}catch{im.textContent='No fue posible leer la fecha automáticamente. Ingresa la fecha de nacimiento manualmente.';}finally{e.target.value='';}};
+  if(birth.value&&resident.checked)im.textContent="Declaración guardada en este dispositivo. No se conserva la imagen.";
   el('saveExemption').onclick=()=>{Account.guard();const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago'}).format(new Date());if(!ageExemption(today,birth.value,resident.checked)){im.textContent='No cumple los requisitos de exención por edad o faltan datos.';return;}localStorage.setItem(Account.prefix+'birth',birth.value);localStorage.setItem(Account.prefix+'resident','yes');im.textContent='Exención declarada guardada. Identidad sin verificación oficial.';refresh();};
   el('removeExemption').onclick=()=>{Account.guard();localStorage.removeItem(Account.prefix+'birth');localStorage.removeItem(Account.prefix+'resident');birth.value='';resident.checked=false;im.textContent='Exención eliminada.';refresh();};
   refresh();addEventListener('license-recovered',refresh);addEventListener('pageshow',refresh);setInterval(refresh,60000);
