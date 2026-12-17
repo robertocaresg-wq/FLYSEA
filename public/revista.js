@@ -28,6 +28,7 @@
   const [yes,no]=settings.querySelectorAll("button"),status=settings.querySelector("small");
   const supported=reg?.pushManager&&"Notification" in window;
   const show=data=>{
+   settings.dataset.choice=!supported?'na':data.enabled&&Notification.permission==='granted'?'yes':'no';
    status.textContent=!supported?"Para recibir avisos en iPhone, instala FLYSEA en Inicio y ábrela desde allí.":
     data.enabled&&Notification.permission==="granted"?"Avisos autorizados en este dispositivo.":"Avisos no autorizados en este dispositivo.";
    yes.disabled=!supported;no.disabled=false;
@@ -36,17 +37,17 @@
    const initial=await state();
    show(initial);
    async function change(enable){
-    yes.disabled=no.disabled=true;
+    settings.dataset.choice='wait';yes.disabled=no.disabled=true;
     try{
      if(enable){
       if(await Notification.requestPermission()!=="granted"){
-       status.textContent="El dispositivo no permite notificaciones. Revisa sus ajustes.";return;
+       settings.dataset.choice="no";status.textContent="El dispositivo no permite notificaciones. Revisa sus ajustes.";return;
       }
       sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:initial.key});
      }
      const keys=sub?.toJSON().keys;
      show(await state({onoff:enable,p256:keys?.p256dh,secret:keys?.auth}));
-    }catch{status.textContent="No se pudo guardar la elección. Inténtalo de nuevo."}
+    }catch{settings.dataset.choice="unknown";status.textContent="No se pudo guardar la elección. Inténtalo de nuevo."}
     finally{yes.disabled=!supported;no.disabled=false}
    }
    yes.onclick=()=>change(true);no.onclick=()=>change(false);

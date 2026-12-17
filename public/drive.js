@@ -16,6 +16,7 @@ const centralBackup = (() => {
   }
   function show(state){
     if(!button)return;
+    button.id="fsDriveStatus";button.dataset.choice=state.enabled?"yes":state.owner?"no":"pending";button.dataset.backup=state.enabled?state.status:"";
     button.disabled=false;
     button.textContent=state.enabled?'Desactivar respaldo automático':'Activar respaldo automático';
     label.textContent=state.enabled?state.status+(state.verified?' · Última verificación '+new Date(state.verified).toLocaleString():''):'Respaldo desactivado';
@@ -26,7 +27,7 @@ const centralBackup = (() => {
         const next=await consent(!state.enabled);
         show(next);
         if(next.enabled)await runCopy();
-      }catch{button.disabled=false;label.textContent='No se pudo confirmar el cambio';}
+      }catch{button.dataset.choice='unknown';button.disabled=false;label.textContent='No se pudo confirmar el cambio';}
     };
   }
   function documents(){

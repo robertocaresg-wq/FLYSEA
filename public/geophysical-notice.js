@@ -26,6 +26,7 @@ function footerState(){
  action.textContent=enabled?"Avisos activos":"Activar avisos al teléfono";
  action.title=enabled?"Desactivar notificaciones sísmicas y borrar la zona guardada":"Recibir avisos sísmicos por ubicación aproximada";
  if(profileStatus){
+  profile.dataset.choice=busy?'wait':!known?'unknown':enabled?'yes':savedChoice()==='no'?'no':'pending';
   profileStatus.textContent=!known?"Estado sin verificar":enabled?"Autorizado en este teléfono":savedChoice()==="no"?"No autorizado en este teléfono":"Pendiente de autorización";
   profileStatus.style.color=enabled?"#86efac":"inherit";
   yes.disabled=busy||!known||enabled;no.disabled=busy||!known||!enabled&&savedChoice()==="no";

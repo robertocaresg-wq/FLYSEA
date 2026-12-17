@@ -34,15 +34,19 @@ function ageExemption(today,birth,resident){if(!resident||!/^\d{4}-\d{2}-\d{2}$/
 const exempt=today=>ageExemption(today,localStorage.getItem(Account.prefix+'birth'),localStorage.getItem(Account.prefix+'resident')==='yes');
 const waters={sea:"Mar",inland:"Aguas continentales"};
 let recovered=null;
+function reportLicense(key,value){
+ const box=el("licenses");if(box?.dataset)box.dataset[key]=value;
+}
 async function recoverLicense(){
  if(!Account.uid||!Account.client||!(el("homeLicense")||el("user")||el("modeLicense")))return;
  try{
   const {data,error}=await Account.client.functions.invoke("license-recovery",{body:{}});
   Account.guard();
+  if(!error&&data&&!data.owner)reportLicense('remote','empty');
   if(error||!data||data.owner!==Account.uid||data.coverage!=="both"||!/^[\w-]{15,100}$/.test(data.file||""))return;
   const {status,days}=licenseStatus({...data,today:localDay()});
   if(!Number.isFinite(days))return;
-  recovered=data;
+  recovered=data;reportLicense('remote','loaded');
   const box=el("licenses");
   if(box){
    const card=document.createElement("section");
@@ -343,7 +347,7 @@ function files(legacy,found){
  req.onsuccess=()=>{
   const store=()=>req.result.transaction('docs','readwrite').objectStore('docs');
   const old=store().get(Account.prefix+"pdf");
-  old.onsuccess=()=>legacy(old.result);
+  old.onsuccess=()=>{legacy(old.result);reportLicense('legacy',old.result?'loaded':'empty')};
   for(const type of ['pdf','pdfInland','localAvatar']){
    const isPDF=type!=="localAvatar";
    const field=name=>el(name+(type==="pdfInland"?"Inland":""));
@@ -368,6 +372,7 @@ function files(legacy,found){
    }
    function show(file){
     if(!file)return;
+    reportLicense(type,'loaded');
     const url=URL.createObjectURL(file.bytes instanceof ArrayBuffer?new Blob([file.bytes],{type:file.type}):file);
     if(isPDF){
       if(target.href)URL.revokeObjectURL(target.href);
@@ -380,6 +385,7 @@ function files(legacy,found){
    if(isPDF)read.onerror=()=>fail(field);
    read.onsuccess=()=>{
      show(read.result);
+     reportLicense(type,read.result?'loaded':'empty');
      if(isPDF){
        if(read.result)found(water);
        field("pdf").disabled=false;
@@ -412,7 +418,7 @@ function files(legacy,found){
         image.close();
         const result=await Account.client.rpc('fs_access',{picture:canvas.toDataURL('image/jpeg',0.8)});
         if(result.error||!result.data)throw Error();
-        el('avatar').hidden=true;
+        reportLicense('photo','loaded');el('avatar').hidden=true;
       }catch{return alert('No se pudo guardar la foto. Revisa el formato y la conexión.')}
     }
     const bytes=await file.arrayBuffer();Account.guard();const write=versionedWrite({bytes,type:file.type});

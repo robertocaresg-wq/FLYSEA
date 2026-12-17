@@ -34,6 +34,7 @@ let button,status,test,badgeTest;
 function message(s){if(status)status.textContent=s}
 function render(){
  if(!settings)return;
+ settings.dataset.choice=busy?'wait':!enabled?'pending':!canUse?'na':opted&&Notification.permission==='granted'?'yes':'no';
  settings.hidden=false;button.disabled=busy||!canUse||!registration||!key||!enabled;
  button.textContent=busy?"Actualizando…":opted?"Desactivar notificaciones":"Activar notificaciones";
  if(test){test.hidden=!opted;test.disabled=busy||!opted}
@@ -98,5 +99,5 @@ if(badgeTest)badgeTest.onclick=async()=>{
  try{await navigator.setAppBadge(Math.max(1,lastCount));message("Prueba temporal: sal a la pantalla de inicio y busca el número sobre FLYSEA. Se restablece al regresar o después de un minuto.");badgeTestTimer=setTimeout(()=>{badgeTestUntil=0;unread()},60000)}
  catch{badgeTestUntil=0;message("El teléfono no permitió activar el globo. Revisa los ajustes de notificaciones.")}
 };
-prepare().catch(()=>{render();message("No pudimos comprobar los avisos. Vuelve a abrir FLYSEA para reintentar.")});
+prepare().catch(()=>{render();settings.dataset.choice="unknown";message("No pudimos comprobar los avisos. Vuelve a abrir FLYSEA para reintentar.")});
 })();

@@ -23,7 +23,7 @@ function date(value) {
       })
     : "Sin acceso";
 }
-function supportStatus(card,u,events,licenses,id){
+function supportStatus(card,u,events,licenses,id,copy,failed){
   const box=document.createElement("section");
   box.style.cssText="display:grid;gap:5px;margin:12px 0;padding:12px;border-radius:12px;background:#edf4f6;color:#123644;font-size:14px";
   const title=document.createElement("strong");
@@ -36,8 +36,11 @@ function supportStatus(card,u,events,licenses,id){
     box.append(line);return line;
   };
   const license=row("Licencia · Consultando…");
-  if(u.photo)row("Foto de perfil · Cargada",true);
-  if(u.state==="Autorizado")row("Acceso · Autorizado",true);
+  const mark=(text,state)=>{row(text).className="fsState "+state};
+  mark(u.photo?"Foto de perfil · Cargada":"Foto de perfil · No cargada",u.photo?"done":"pending");
+  mark("Acceso · "+(u.state==="Autorizado"?"Autorizado":u.state==="Pendiente"?"Pendiente de autorización":"No autorizado · "+u.state),u.state==="Autorizado"?"done":u.state==="Pendiente"?"pending":"error");
+  mark("Respaldo en Drive · "+(failed?"Sin confirmar":!copy?"Pendiente de autorización":copy.enabled?"Autorizado":"No autorizado"),failed?"off":!copy?"pending":copy.enabled?"done":"error");
+  license.className="fsState off";
   const last=events.find(e=>u.email&&e.email===u.email&&(/ → /.test(e.event)||/^Aprobado ·/.test(e.event)));
   if(last)row("Gestión realizada · "+last.event+" · "+date(last.at));
   card.append(box);
@@ -46,7 +49,7 @@ function supportStatus(card,u,events,licenses,id){
     const entry=records?.[u.owner];
     if(!records){license.textContent="Licencia · Consulta no disponible";return}
     if(!entry?.loaded){license.textContent="Licencia · Sin confirmar";return}
-    license.style.cssText="color:#116343;font-weight:650";
+    license.className="fsState done";
     license.textContent="Licencia · Cargada · Vencimiento "+entry.expiry.split("-").reverse().join("/");
   });
 }
@@ -126,7 +129,7 @@ async function loadDirectory(index) {
         node.textContent = label;
         card.append(node);
       }
-      supportStatus(card,u,data.events||[],licenses,id);
+      supportStatus(card,u,data.events||[],licenses,id,copy,!!backups.error);
       window.fsAssist(card,u,backups.error?undefined:copy,licenses,overview);
       list.append(card);
       if (u.owner !== Account.uid) {

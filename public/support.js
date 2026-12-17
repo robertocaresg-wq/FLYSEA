@@ -41,8 +41,8 @@ const api=async(op,person,info={},ref_id=null,payload=null)=>{
  return data;
 };
 const tag=(p,text,kind)=>el(p,'div',text,'fsState '+kind);
-const label={help:'Ayuda solicitada',message:'Mensaje',diagnostic:'Diagnóstico compartido',file:'Archivo cargado',task:'Solicitud',resolved:'Resuelto',accept:'Recibido',decline:'Rechazado',done:'Realizado',failed:'Intento fallido'};
-const color={help:'pending',message:'work',file:'done',task:'pending',resolved:'done',accept:'done',decline:'off',done:'done',failed:'error',diagnostic:'work'};
+const label={help:'Ayuda solicitada',message:'Mensaje',diagnostic:'Diagnóstico compartido',file:'Archivo cargado',task:'Solicitud',resolved:'Resuelto',accept:'Recibido',decline:'No autorizado',done:'Realizado',failed:'Intento fallido'};
+const color={help:'pending',message:'work',file:'done',task:'pending',resolved:'done',accept:'done',decline:'error',done:'done',failed:'error',diagnostic:'work'};
 const tasks=['Diagnóstico','Respaldo','Sincronización','Cámara','Ubicación','Notificaciones','Nombre'];
 const dataURL=file=>new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=fail;reader.readAsDataURL(file)});
 async function diagnostic(){
@@ -213,7 +213,10 @@ function open(person,user,copy,license){
    if(d.text)el(p,'div',d.text).style.whiteSpace='pre-wrap';
    if(kind!=='file'&&kind!=='task')continue;
    const pending=!r.outcome||r.outcome==='failed';
-   tag(p,r.outcome?label[r.outcome]:'Pendiente de revisión',color[r.outcome]||'pending');
+   const state=r.outcome;
+   const text=kind==='file'?(state==='accept'?'Recepción confirmada':state==='decline'?'Recepción rechazada':'Falta confirmar recepción'):
+    state==='done'?'Autorizado y realizado':state==='failed'?'No completado · Reintentar':state==='decline'?'No autorizado':'Autorización pendiente';
+   tag(p,text,color[state]||'pending');
    if(kind==='file'){
     button(p,'Recuperar esta versión',async()=>{
      const f=await retrieve(r),url=URL.createObjectURL(f);urls.push(url);
@@ -248,13 +251,129 @@ function open(person,user,copy,license){
  refresh().then(()=>tell('')).catch(e=>tell(e.message,'error'));
 }
 let mine;
+let supportRows=null,paintProfile=()=>{};
+function setupChecklist(){
+ const anchor=id('revistaSettings');if(!anchor)return;
+ const css=el(document.head,'style');
+ css.textContent=`
+ #fsChecklist{padding:13px;margin:14px 0;border-radius:16px;background:#f2f7fa;color:#153648;letter-spacing:normal;text-align:left}
+ #fsChecklist strong{font-size:17px}
+ #fsChecklist small{display:block;color:#415e70;font-size:13px;margin:4px 0 8px}
+ #fsChecklist .fsLine{display:flex!important;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 7px;min-height:42px;width:100%;text-align:left;font:600 14px/1.3 system-ui!important;color:#153648!important;background:transparent!important;border:0!important;border-top:1px solid #cedfe7!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:6px 0!important;letter-spacing:normal}
+ #fsChecklist .fsState{margin:0 0 0 auto;padding:5px 8px;font-size:13px;max-width:100%}
+ .fsFlag{display:block!important;margin:7px 0!important;width:fit-content;max-width:100%;letter-spacing:normal}
+ [data-choice=yes] [aria-pressed=true]{outline:3px solid #60d6a8!important}
+ [data-choice=no] [aria-pressed=true]{outline:3px solid #ff8892!important}
+ #fsChecklist details{background:transparent!important;color:#153648!important;padding:0!important;margin:0!important}
+ #fsChecklist summary{cursor:pointer;padding:8px 0;font-weight:650;font-size:14px}
+ `;
+ const box=document.createElement('section');box.id='fsChecklist';anchor.before(box);
+ el(box,'strong','Estado de mi perfil');
+ el(box,'small','Toca un elemento para revisarlo. Los permisos son opcionales.');
+ const main=el(box,'div'),more=el(box,'details'),summary=el(more,'summary','Permisos y avisos');
+ const list=el(more,'div'),refs=new Map(),flags=new Map();
+ const choices={yes:['Autorizado','done'],no:['No autorizado','error'],pending:['Pendiente','pending'],wait:['En proceso','work'],na:['No disponible','off'],unknown:['Sin confirmar','off']};
+ const row=(key,title,dest,group=main)=>{
+  const b=el(group,dest?'button':'div','','fsLine');el(b,'span',title);
+  const label=el(b,'span','','fsState off');refs.set(key,label);
+  if(dest){b.type='button';b.onclick=()=>{
+    const target=typeof dest==='function'?dest():id(dest);
+    if(target===mine){mine.click();return}
+    if(target){target.closest('details')?.setAttribute('open','');target.scrollIntoView({block:'center'})}
+  }}
+ };
+ const set=(key,txt,kind)=>{const n=refs.get(key);if(!n)return;
+  if(n.textContent!==txt)n.textContent=txt;n.className='fsState '+kind;
+ };
+ row('access','Acceso a FLYSEA');set('access','Autorizado','done');
+ row('license','Licencia de pesca',()=>id('recoveredLicense')||id('licenses'));
+ row('photo','Foto de perfil',()=>id('localAvatar')||id('identityCard'));
+ row('drive','Respaldo en Drive',()=>id('fsDriveStatus')||id('actions'));
+ row('backup','Estado de la copia',()=>id('fsDriveStatus')||id('actions'));
+ row('files','Archivos de asistencia',()=>mine);
+ row('requests','Gestiones',()=>mine);
+ const settings=[['revistaSettings','Revista'],['chatPushSettings','Avisos de mensajes'],['geophysicalPushSettings','Avisos sísmicos']];
+ for(const [key,title] of settings)row(key,title,key,list);
+ row('phone','Avisos del teléfono',null,list);
+ row('camera','Cámara',null,list);row('geolocation','Ubicación',null,list);
+ const flag=(key,node,txt,color)=>{
+  if(!node)return;
+  if(!flags.has(key)){const n=document.createElement('span');node.after(n);flags.set(key,n)}
+  const n=flags.get(key);if(n.textContent!==txt)n.textContent=txt;
+  n.className='fsState fsFlag '+color;
+ };
+ function paint(){
+  const d=id('licenses')?.dataset||{};
+  const local=[d.pdf,d.pdfInland,d.legacy],loaded=d.remote==='loaded'||local.includes('loaded');
+  const empty=local.every(s=>s==='empty')&&d.remote==='empty';
+  const fileList=supportRows?.filter(r=>r.kind==='file')||[];
+  const received=fileList.some(r=>r.details.category==='Licencia'&&r.outcome!=='decline');
+  if(loaded)set('license',d.remote==='loaded'?'Cargada':'Cargada en el teléfono','done');
+  else if(received)set('license','Recibida · Revisar','pending');
+  else if(empty)set('license','No cargada','pending');
+  else set('license',...choices.unknown);
+  for(const [field,key] of [['licenseStart','pdf'],['licenseStartInland','pdfInland']]){
+   const target=id(field)?.closest('label');
+   const available=d[key]==='loaded';
+   const choice=id(key)?.files?.length||(!id(key)?.closest('details')?.hidden&&id('singlePDF')?.files?.length);
+   flag(key,target,choice?'Nuevo PDF sin guardar':available?'PDF local cargado':d[key]==='empty'?'Sin PDF local':'PDF local sin confirmar',choice?'pending':available?'done':'off');
+  }
+  let declared=false;try{declared=localStorage.getItem(Account.prefix+'resident')==='yes'&&!!localStorage.getItem(Account.prefix+'birth')}catch{}
+  flag('identity',id('identityPanel')?.querySelector('summary'),declared?'Declaración guardada':'Sin declaración guardada',declared?'done':'off');
+  const photo=window.member?.photo||d.photo==='loaded'||d.localAvatar==='loaded';
+  set('photo',photo?'Cargada':d.localAvatar==='empty'?'No cargada':'Sin confirmar',photo?'done':d.localAvatar==='empty'?'pending':'off');
+  const drive=id('fsDriveStatus'),choice=drive?.dataset.choice||'unknown',backup=drive?.dataset.backup;
+  set('drive',...choices[choice]);flag('drive',drive,'Respaldo · '+choices[choice][0],choices[choice][1]);
+  if(choice==='yes')set('backup',backup||'Sin confirmar',backup==='Verificado'?'done':backup==='En curso'?'work':backup==='Pendiente'?'pending':backup?'error':'off');
+  else set('backup',choice==='no'?'Desactivado':'Sin confirmar','off');
+  if(supportRows){
+   const waiting=supportRows.filter(r=>['file','task'].includes(r.kind)&&(!r.outcome||r.outcome==='failed')).length;
+   const count=fileList.length;
+   set('files',count?count+(count===1?' cargado':' cargados'):'Sin archivos',count?'done':'off');
+   set('requests',waiting?waiting+' por revisar':'Sin pendientes',waiting?'pending':'done');
+  }else{set('files',...choices.unknown);set('requests',...choices.unknown)}
+  let pending=0;
+  for(const [key] of settings){
+   const section=id(key),state=section?.dataset.choice||'unknown';
+   const [txt,kind]=choices[state]||choices.unknown;
+   set(key,txt,kind);if(state==='pending')pending++;
+   flag(key,section?.querySelector('h2'),txt,kind);
+   if(section&&key!=='chatPushSettings'){
+    const buttons=section.querySelectorAll('button');
+    if(buttons.length===2)buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(state===(i?'no':'yes'))));
+   }
+  }
+  summary.textContent='Permisos y avisos'+(pending?' · Pendientes ('+pending+')':'');
+  set('phone',...choices[({granted:'yes',denied:'no',default:'pending'})[window.Notification?.permission]||'na']);
+ }
+ paintProfile=paint;
+ const check=async key=>{
+  set(key,...choices.unknown);
+  try{const s=await navigator.permissions.query({name:key});
+   const show=()=>set(key,...choices[({granted:'yes',denied:'no',prompt:'pending'})[s.state]||'unknown']);
+   s.onchange=show;show()
+  }catch{}
+ };
+ document.addEventListener('change',e=>{if(['pdf','pdfInland','singlePDF','documentMode','scopeChoice'].includes(e.target.id))paint()});
+ document.addEventListener('click',e=>{if(['saveExemption','removeExemption'].includes(e.target.id))paint()});
+ const observer=new MutationObserver(paint);
+ observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-choice','data-backup','data-remote','data-legacy','data-pdf','data-pdf-inland','data-local-avatar','data-photo']});
+ const update=()=>{if(!document.hidden){paint();check('camera');check('geolocation')}};
+ document.addEventListener('visibilitychange',update);update();
+}
 async function badge(){
  if(!mine)return;
  try{
   const data=await api('list',Account.uid);
+  while(data.length&&data.length%100===0){
+   const prev=await api('list',Account.uid,{},data.at(-1).id);
+   if(!prev.length||prev[0].id>=data.at(-1).id)break;
+   data.push(...prev);
+  }
+  supportRows=data;paintProfile();
   const count=data.filter(r=>['file','task'].includes(r.kind)&&(!r.outcome||r.outcome==='failed')).length;
   mine.textContent='Ayuda y documentos'+(count?' · '+count+' pendientes':data[0]?.kind==='message'&&!data[0].own?' · Respuesta de Administración':'');
- }catch{mine.textContent='Ayuda y documentos'}
+ }catch{supportRows=null;paintProfile();mine.textContent='Ayuda y documentos'}
 }
 if(admin){
  window.fsOverview=()=>api('overview',null).catch(()=>null);
@@ -267,14 +386,14 @@ if(admin){
   btn.onclick=()=>open(u.owner,u,copy,lic);
   overview.then(all=>{
    const a=all?.[u.owner];
-   info.className='fsState '+(a?.open||a?.pending?'pending':a?'done':'off');
+   info.className='fsState '+(!all?'off':a?.open||a?.pending?'pending':a?.files?'done':'off');
    info.textContent=!all?'Asistencia sin confirmar':!a?'Sin gestiones de asistencia':[
-    a.open?'Ayuda solicitada':'Asistencia',a.files+' archivos cargados',a.accepted+' recibidos',a.pending+' pendientes'].join(' · ');
+    a.open?'Ayuda solicitada':'Asistencia',a.files?a.files+' archivos cargados':'Sin archivos',a.accepted+' con recepción confirmada',a.pending+' pendientes'].join(' · ');
   });
  };
 }else if(id('actions')){
  mine=document.createElement('button');mine.type='button';mine.textContent='Ayuda y documentos';
- id('actions').before(mine);mine.onclick=()=>open(Account.uid);badge();
+ id('actions').before(mine);mine.onclick=()=>open(Account.uid);setupChecklist();badge();
  addEventListener('pageshow',badge);document.addEventListener('visibilitychange',()=>{if(!document.hidden)badge()});
 }
 })();
