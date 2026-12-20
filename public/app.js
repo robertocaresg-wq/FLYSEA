@@ -1447,10 +1447,10 @@ function menuIcon(label){
   if(weatherGroup){
     const waterPanel=weatherGroup.nodes[0],openWater=weatherGroup.open;
     const frame=document.createElement("div"),controls=document.createElement("div"),weatherMount=document.createElement("div");
-    controls.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 12px";
+    controls.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:0 0 5px";
     const weatherButton=document.createElement("button"),waterButton=document.createElement("button");
-    for(const b of [weatherButton,waterButton]){b.type="button";b.style.cssText="min-height:46px;width:100%;margin:0;padding:8px;font-size:14px;border-radius:10px";}
-    weatherButton.textContent="Tiempo";waterButton.textContent="Condiciones del agua";controls.append(weatherButton,waterButton);
+    for(const b of [weatherButton,waterButton]){b.type="button";b.style.cssText="min-height:38px;width:100%;margin:0;padding:4px 8px;font-size:14px;line-height:1.2;border-radius:9px";}
+    weatherButton.textContent="Tiempo";waterButton.textContent="Agua";waterButton.title="Condiciones del agua";waterButton.setAttribute("aria-label","Condiciones del agua");controls.append(weatherButton,waterButton);
     waterPanel.replaceWith(frame);frame.append(controls,weatherMount,waterPanel);waterPanel.hidden=true;
     weatherGroup.name="Tiempo";weatherGroup.nodes=[frame];
     let ready,loading;
@@ -1460,7 +1460,7 @@ function menuIcon(label){
       weatherButton.style.border="2px solid #59cbe4";waterButton.style.border="";
       if(ready){ready();return}if(loading)return;
       weatherMount.textContent="Cargando tiempo…";
-      loading=import("./tiempo.mjs?v=6").then(({weatherPanel})=>{weatherMount.replaceChildren();ready=weatherPanel(weatherMount,sites.slice(),sea,placeSearchPanel);if(!weatherMount.hidden)ready();}).catch(()=>{weatherMount.replaceChildren();const retry=document.createElement("button");retry.textContent="Reintentar tiempo";retry.onclick=showWeather;weatherMount.append(retry);}).finally(()=>{loading=null;});
+      loading=import("./tiempo.mjs?v=7").then(({weatherPanel})=>{weatherMount.replaceChildren();ready=weatherPanel(weatherMount,sites.slice(),sea,placeSearchPanel);if(!weatherMount.hidden)ready();}).catch(()=>{weatherMount.replaceChildren();const retry=document.createElement("button");retry.textContent="Reintentar tiempo";retry.onclick=showWeather;weatherMount.append(retry);}).finally(()=>{loading=null;});
     };
     weatherButton.onclick=showWeather;
     waterButton.onclick=()=>{weatherMount.hidden=true;waterPanel.hidden=false;document.body.classList.add("marine-open");weatherButton.setAttribute("aria-pressed","false");waterButton.setAttribute("aria-pressed","true");weatherButton.style.border="";waterButton.style.border="2px solid #59cbe4";openWater?.();};
