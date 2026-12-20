@@ -30,6 +30,7 @@ const shell = ["chat-notify.js","support.js","revista.js?v=1","private.js","priv
   ...Array.from({ length: 8 }, (_, i) => "land-" + i + ".jpg"),
 ];
 // Only the startup shell is prefetched; larger tools are cached the first time they are used.
+// Refresh the cached fishing entry with the compact weather header.
 const initial = ["tiempo.mjs?v=7","revista.js?v=1","./","index.html","mar.html","mosca.html","perfil.html","geophysical-notice.js?v=4",
  "private.js?v=rapido-2","private.css?v=3.4.24","config.js","supabase.js","591.supabase.js","cuenta.js?v=3.4.24",
  "distribucion.js?v=icon7","mobile.css?v=2.9-rc1","mobile.css?v=rc4-36","revision.css?v=3.4.24",

@@ -1484,7 +1484,22 @@ function menuIcon(label){
   back.classList.add("fishingBack");
   header.append(back);
   header.classList.add("compactFishingHeader");
-  const compactStyle=document.createElement("style");compactStyle.textContent=`body:not(.activity-open) .compactFishingHeader{padding:6px 12px;min-height:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px} .compactFishingHeader h1{font-size:19px;letter-spacing:2px;margin:0} .compactFishingHeader>small{display:none} .compactFishingHeader>p{margin:0;font-size:12px} .compactFishingHeader #modeTitle{font-size:15px;margin:0;flex:1} .compactFishingHeader #modeLicense{font-size:12px;padding:2px 0;flex-basis:100%} .compactFishingHeader #panel{margin:0;flex-basis:100%} .compactFishingHeader #panel details{margin:0;padding:3px 8px} .compactFishingHeader #panel summary{min-height:30px;font-size:12px} .compactFishingHeader button:not([hidden]){min-height:34px;padding:4px 8px;margin:0;font-size:12px} .compactFishingHeader #installApp:not([hidden]){font-size:11px} body:not(.activity-open) .compactFishingHeader .fishingBack:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 14px;font-size:16px;font-weight:700;flex:0 1 auto} .compactFishingHeader>p:has(.homeReturn){display:block;flex:0 0 auto} .compactFishingHeader .homeReturn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:8px 13px;font-size:16px;font-weight:700;border:1px solid currentColor;border-radius:10px;text-decoration:none;white-space:nowrap} `;document.head.append(compactStyle);
+  const compactStyle=document.createElement("style");compactStyle.textContent=`body:not(.activity-open) .compactFishingHeader{padding:6px 12px;min-height:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px} .compactFishingHeader h1{font-size:19px;letter-spacing:2px;margin:0} .compactFishingHeader>small{display:none} .compactFishingHeader>p{margin:0;font-size:12px} .compactFishingHeader #modeTitle{font-size:15px;margin:0;flex:1} .compactFishingHeader #modeLicense{font-size:12px;padding:2px 0;flex-basis:100%} .compactFishingHeader #panel{margin:0;flex-basis:100%} .compactFishingHeader #panel details{margin:0;padding:3px 8px} .compactFishingHeader #panel summary{min-height:30px;font-size:12px} .compactFishingHeader button:not([hidden]){min-height:34px;padding:4px 8px;margin:0;font-size:12px} .compactFishingHeader #installApp:not([hidden]){font-size:11px} body:not(.activity-open) .compactFishingHeader .fishingBack:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 14px;font-size:16px;font-weight:700;flex:0 1 auto} .compactFishingHeader>p:has(.homeReturn){display:block;flex:0 0 auto} .compactFishingHeader .homeReturn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:8px 13px;font-size:16px;font-weight:700;border:1px solid currentColor;border-radius:10px;text-decoration:none;white-space:nowrap} 
+  body.weather-open>header.compactFishingHeader{
+    display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;
+    align-items:center;min-height:0;padding:4px 12px;border-radius:0
+  }
+  body.weather-open>header.compactFishingHeader>:not(.fishingBack):not(#panel){display:none!important}
+  body.weather-open>header.compactFishingHeader .fishingBack:not([hidden]){
+    grid-area:1/1;min-height:40px;margin:0;padding:4px 10px;font-size:14px
+  }
+  body.weather-open>header.compactFishingHeader #panel{grid-area:1/2;min-width:0;padding:0;margin:0}
+  body.weather-open>header.compactFishingHeader #panel>:not(details:has(#securityStatus)){display:none!important}
+  body.weather-open>header.compactFishingHeader #panel details{border:0;padding:0 3px;margin:0;background:transparent!important}
+  body.weather-open>header.compactFishingHeader #panel summary{font-size:12px;line-height:1.25;min-height:40px;padding:5px 0;align-content:center}
+  body.weather-open>header.compactFishingHeader #panel:has(details[open]){grid-area:2/1/3/-1;padding:0 3px 8px}
+  body.weather-open>section{padding-top:3px!important}
+  `;document.head.append(compactStyle);
   document.addEventListener("openmap", () => show(mapGroup));
   function show(g) {
     const marineOpen =
@@ -1498,7 +1513,9 @@ function menuIcon(label){
     document.body.classList.toggle("activity-open",activityOpen);
     const panel=$("panel");
     if(panel){if(!panel._originalParent){panel._originalParent=panel.parentNode;panel._originalNext=panel.nextSibling;}if(activityOpen){activity.append(panel);}else if(panel._originalNext?.parentNode===panel._originalParent){panel._originalParent.insertBefore(panel,panel._originalNext);}else panel._originalParent.append(panel);}
-    if(activityOpen)back.textContent="‹ Menú";else back.textContent="Volver al menú";
+    const weatherOpen=!!g && g===weatherGroup;
+    document.body.classList.toggle("weather-open",weatherOpen);
+    if(activityOpen||weatherOpen)back.textContent="‹ Menú";else back.textContent="Volver al menú";
     document.body.classList.toggle("catch-open", capture);
     if (capture) document.dispatchEvent(new Event("capture-open"));
     for (const item of groups)
