@@ -317,9 +317,50 @@ html body.home>header .homeTools #chatHomeAlert[hidden]{display:none!important}
         <small>Según tus registros en este dispositivo</small>
       </div>
       <div class="modes">
-        <button onclick="location.href = './mar.html'"><svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 39c12 0 13-23 29-23 10 0 15 7 15 13-8-5-14-1-14 5 0 8 12 10 24 5M5 48c8 0 10-4 16-4s10 4 16 4 10-4 16-4h6"/></svg><span>Pesca en mar</span></button
-        ><button onclick="location.href = './mosca.html'"><svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16c13-9 31-7 40 4M13 27l27 11v8a9 9 0 0 1-18 0v-3l5 4M16 19l24 19M23 19l2 11M31 23l1 11M13 31l14 1"/><circle cx="43" cy="36" r="3"/></svg><span>Pesca con mosca</span></button>
+        <button id="fishAccess" type="button" aria-haspopup="dialog" aria-controls="fishOptions"
+          style="grid-column:1/-1;justify-self:center;width:calc(50% - 5px)!important;background:rgba(242,249,255,.89)!important;backdrop-filter:blur(14px);color:#102b49!important;border-radius:24px!important">
+          <svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <g stroke="#116349"><circle cx="43" cy="23" r="3"/><path d="M40 23C31 18 9 27 10 39c1 10 13 12 18 3l-6 1M40 22Q32 10 16 10M40 22Q26 11 7 19M40 22Q20 17 3 31M40 22Q37 12 27 6"/></g>
+            <path stroke="#1168a4" d="M13 46Q22 55 37 43T61 43M33 53Q49 41 60 50"/>
+          </svg>
+          <span>Pesca</span>
+        </button>
       </div>
+      <dialog id="fishOptions" aria-label="Pesca">
+        <a href="./mar.html">Mar</a>
+        <a href="./mosca.html">Pesca con mosca</a>
+        <form method="dialog"><button type="submit">Cancelar</button></form>
+      </dialog>
+      <style>
+        #fishOptions{position:fixed;inset:0;margin:auto;padding:14px;width:min(320px,90vw);border:none;border-radius:22px;background:#f3f8fc;color:#102b49}
+        #fishOptions::backdrop{background:#00132766}
+        #fishOptions a,#fishOptions button{display:block;width:100%;padding:15px;border-radius:14px;text-align:center;text-decoration:none;font:600 17px system-ui}
+        #fishOptions a{background:#163e58;color:white;margin-bottom:10px}
+        #fishOptions a+a{background:#235740}
+        #fishOptions a[data-last]::after{content:"Última selección";display:block;font:13px system-ui;margin-top:3px}
+        #fishOptions button{background:transparent;color:inherit;margin:0;border:0}
+      </style>
+      <script>
+        (() => {
+          const picker = document.getElementById('fishOptions');
+          const links = picker.querySelectorAll('a');
+          const key = 'flysea.lastFishingMode';
+          document.getElementById('fishAccess').onclick = () => {
+            let last;
+            try { last = localStorage.getItem(key); } catch {}
+            links.forEach(link => link.toggleAttribute('data-last', link.getAttribute('href') === last));
+            picker.showModal();
+            picker.querySelector('[data-last]')?.focus();
+          };
+          links.forEach(link => link.addEventListener('click', () => {
+            try { localStorage.setItem(key, link.getAttribute('href')); } catch {}
+            picker.close();
+          }));
+          picker.addEventListener('click', event => {
+            if (event.target === picker) picker.close();
+          });
+        })();
+      </script>
 <div id="secondaryHome" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:none"><div id="horoscopeAccess" style="text-align:center;flex:none"><button type="button" aria-label="Horóscopo" onclick="location.href='./horoscopo.html?v=voz-20'" style="display:inline-flex;flex-direction:column;align-items:center;gap:3px;background:#35334d;color:white;padding:10px;margin:0;font-size:14px;width:100%;border-radius:12px"><span style="display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:transparent;color:#d6c2ff"><svg width="33" height="33" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/><path d="M17 2v6m-3-3h6"/></svg></span>Horóscopo</button></div>
 <a id="revistaLink" href="https://drive.google.com/drive/folders/1IpEs0B4nBtxzA-ctKAsguqnnUqQyiC9Q" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:#28475f;color:white;text-decoration:none;border-radius:12px;padding:10px;font-size:14px;font-weight:600"><svg width="33" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 5v16M12 5C8 2 4 3 2 4v15c4-2 7-1 10 2 3-3 6-4 10-2V4c-4-2-7-1-10 1Z"/></svg>Revista FLYSEA</a></div><style>@media(orientation:landscape) and (max-height:540px){.home #horoscopeAccess{grid-area:4/1;align-self:center}}</style>
       <div class="forecastNotice"><strong>Aviso preventivo</strong><div>Condiciones de las próximas 12 horas</div><p id="weatherStatus" role="status" style="color:#cbd5e1">◷ Consultando condiciones locales…</p><small style="font-size:12px">Pronóstico preventivo · no reemplaza alertas oficiales</small></div>
