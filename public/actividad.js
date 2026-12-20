@@ -376,6 +376,16 @@ function openTab(name){if(name==="Opciones"&&tabDialog.open){openSideMenu();retu
     opened = false,
     timer;
   const labels = ["Baja", "Media", "Alta", "Muy alta"];
+  // Only retain the last few weeks in this panel. Weather stays live.
+  const recentDays = new Map();
+  function dayData(lat, lon, start, end) {
+    const key = [lat, lon, +start, +end].join(':');
+    if (recentDays.has(key)) return recentDays.get(key);
+    const result = solunar(lat, lon, start, end);
+    if (recentDays.size >= 24) recentDays.delete(recentDays.keys().next().value);
+    recentDays.set(key, result);
+    return result;
+  }
   function render() {
     if (place.selectedIndex < 0) return;
     pressureRows=[];menuReadings={};menuTimes=[];
@@ -386,15 +396,13 @@ function openTab(name){if(name==="Opciones"&&tabDialog.open){openSideMenu();retu
         : "America/Santiago";
     const river = /^(Río|Estero)\b/i.test(type || name);
     const distance=s=>{const rad=Math.PI/180;return Math.sin((s[1]-lat)*rad/2)**2+Math.cos(lat*rad)*Math.cos(s[1]*rad)*Math.sin((s[2]-lon)*rad/2)**2;};tidePort=sea?tidePorts.reduce((best,s)=>!best||distance(s)<distance(best)?s:best,null):null;
-    const iso = (d) =>
-      new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(d);
-    const clock = (t) =>
-      new Intl.DateTimeFormat("es-CL", {
+    const iso = new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format;
+    const clock = new Intl.DateTimeFormat("es-CL", {
         timeZone: zone,
         hour: "2-digit",
         minute: "2-digit",
         hourCycle: "h23",
-      }).format(t);
+      }).format;
     const today=iso(new Date());
     const chosen=selectedDate||today;
     const offset=Math.round((Date.parse(chosen)-Date.parse(today))/86400000);
@@ -413,7 +421,7 @@ function openTab(name){if(name==="Opciones"&&tabDialog.open){openSideMenu();retu
     const bounds = dates.map(midnight);
     const week = dates
       .slice(0, 7)
-      .map((d, i) => solunar(lat, lon, bounds[i], bounds[i + 1]));
+      .map((d, i) => dayData(lat, lon, bounds[i], bounds[i + 1]));
     const index = Math.max(0,dates.indexOf(chosen));
     calendar.value=dates[index];
     day.replaceChildren(
@@ -437,7 +445,7 @@ function openTab(name){if(name==="Opciones"&&tabDialog.open){openSideMenu();retu
     const fmt = (t) =>
       clock(t) + (t < start ? " (−1 día)" : t >= end ? " (+1 día)" : "");
     const periods = events.map(e=>({...e,a:e.t-e.r*3600000,b:e.t+e.r*3600000}));
-    const following = chosen===today ? (week[index+1] || solunar(lat,lon,end,midnight(iso(end+36*3600000)))) : null;
+    const following = chosen===today ? (week[index+1] || dayData(lat,lon,end,midnight(iso(end+36*3600000)))) : null;
     const upcoming = periods.concat((following?.events || []).map(e=>({...e,a:e.t-e.r*3600000,b:e.t+e.r*3600000})).filter(e=>e.a>=end));
     const kind=e=>e.r===1?'Mayor':'Menor';
     const eventName=e=>e.name==='Salida'?'Salida de la luna':e.name==='Puesta'?'Puesta de la luna':e.name;
@@ -448,7 +456,7 @@ function openTab(name){if(name==="Opciones"&&tabDialog.open){openSideMenu();retu
     const score=week[index].score;
     const longDate=new Intl.DateTimeFormat('es-CL',{timeZone:zone,dateStyle:'full'}).format(start);
     datePick.querySelector("span").textContent=new Intl.DateTimeFormat('es-CL',{timeZone:zone,day:'numeric',month:'short',year:'numeric'}).format(start);
-    const yesterday=chosen===today?solunar(lat,lon,start-86400000,start).events
+    const yesterday=chosen===today?dayData(lat,lon,start-86400000,start).events
       .map(e=>({b:e.t+e.r*3600000})).filter(e=>e.b<=start).at(-1):null;
     function draw() {
       const now=Date.now(), current=now>=start && now<end;
