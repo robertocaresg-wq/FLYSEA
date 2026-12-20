@@ -1,7 +1,7 @@
 // Tiempo: datos meteorológicos públicos y visor oficial de Windy, sin cambios en perfiles.
-const weatherFields=["temperature_2m","apparent_temperature","relative_humidity_2m","dew_point_2m","precipitation_probability","precipitation","rain","snowfall","weather_code","cloud_cover","pressure_msl","surface_pressure","wind_speed_10m","wind_gusts_10m","wind_direction_10m","visibility","uv_index"];
+const weatherFields=["is_day","temperature_2m","apparent_temperature","relative_humidity_2m","dew_point_2m","precipitation_probability","precipitation","rain","snowfall","weather_code","cloud_cover","pressure_msl","surface_pressure","wind_speed_10m","wind_gusts_10m","wind_direction_10m","visibility","uv_index"];
 const seaFields=["wave_height","wave_period","wave_direction","swell_wave_height","swell_wave_period","swell_wave_direction","wind_wave_height","wind_wave_period","wind_wave_direction","sea_surface_temperature","ocean_current_velocity","ocean_current_direction","sea_level_height_msl"];
-const dailyFields=["weather_code","temperature_2m_max","temperature_2m_min","sunrise","sunset","precipitation_probability_max","wind_speed_10m_max","wind_gusts_10m_max","uv_index_max"];
+const dailyFields=["precipitation_sum","wind_direction_10m_dominant","weather_code","temperature_2m_max","temperature_2m_min","sunrise","sunset","precipitation_probability_max","wind_speed_10m_max","wind_gusts_10m_max","uv_index_max"];
 const nf=new Intl.NumberFormat("es-CL",{maximumFractionDigits:1});
 const value=(v,u="")=>Number.isFinite(v)?nf.format(v)+(u?" "+u:""):"—";
 const bearing=v=>Number.isFinite(v)?["N","NE","E","SE","S","SO","O","NO"][Math.round(v/45)%8]+" · "+Math.round(v)+"°":"—";
@@ -12,7 +12,41 @@ const sym={sun:"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2
 const ns="http://www.w3.org/2000/svg";
 function svgEl(tag,attrs={},t){const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(t!==undefined)e.textContent=t;return e}
 function icon(name){const e=svgEl("svg",{viewBox:"0 0 24 24",width:21,height:21,fill:"none",stroke:"currentColor","stroke-width":1.7,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"});e.append(svgEl("path",{d:sym[name]||sym.cloud}));return e}
-function weatherIcon(code){return code===0?"sun":code>=51?"rain":"cloud"}
+
+const degrees=n=>Number.isFinite(n)?Math.round(n)+"°":"—";
+function symbol(code,night=false,outline=false){
+ const svg=svgEl("svg",{viewBox:"0 0 40 36",class:"tw-symbol",width:40,height:36,role:"img","aria-label":condition(code)});
+ const path=(d,stroke="none",fill="none",width=2)=>svg.append(svgEl("path",{d,stroke,fill,"stroke-width":width,"stroke-linecap":"round","stroke-linejoin":"round"}));
+ if(!Number.isFinite(code)){path("M12 18h16","currentColor");return svg}
+ if(code<3){
+   const sky=svgEl("g",{transform:code===0?"translate(20 18) scale(1.35)":"translate(26 12)"});
+   const color=outline?"white":night?"#cbd8ff":"#ffc449";
+   sky.append(svgEl("path",{d:night?"M2 -9A9 9 0 1 0 9 3Q-2 4 2 -9Z":"M-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0",fill:outline?"none":color,stroke:color,"stroke-width":1.6}));
+   if(!night)for(let a=0;a<360;a+=45)sky.append(svgEl("path",{transform:"rotate("+a+")",d:"M0 9v2",stroke:color,"stroke-width":1.7}));
+   svg.append(sky);
+ }
+ if(code===0)return svg;
+ const snow=(code>=71&&code<=77)||code===85||code===86;
+ path("M9 26a7 7 0 0 1-1-14 10 10 0 0 1 19-1 8 8 0 1 1 3 15Z",outline?"white":"#a8b5c8",outline?"#418fbd":code>=51?"#c3cddf":"#edf3fd",outline?2:.8);
+ const accent=outline?"white":"#45adff";
+ if(code>=95)path("M21 19l-7 10h6l-1 6 9-11h-7l3-5Z","none",outline?"white":"#ffb625");
+ else if(code>=51)for(const x of [11,20,29])path("M"+x+" 29"+(snow?"v2":"l-3 5"),snow?"currentColor":accent, "none",3);
+ else if(code>=45)path("M6 30h23m-17 4h21","currentColor");
+ return svg
+}
+function windLine(speed,gust,dir,full=false){
+ const box=$("div","tw-wind"),info=$("div");
+ if(Number.isFinite(dir)){
+  const arrow=svgEl("svg",{viewBox:"0 0 32 32","aria-label":bearing(dir),role:"img"});
+  arrow.append(svgEl("path",{transform:"rotate("+dir+" 16 16)",d:"M16 3v26m-6-6 6 6 6-6M6 4h10M8 9h8",stroke:"currentColor","stroke-width":2.2,fill:"none"}));box.append(arrow);
+  if(full)info.append($("b","",["Norte","Noreste","Este","Sureste","Sur","Suroeste","Oeste","Noroeste"][Math.round(dir/45)%8]));
+ }
+ const km=n=>Number.isFinite(n)?Math.round(n):"—";
+ info.append($("div","",km(speed)+" – "+km(gust)+(full?" km/h":"")));
+ if(!full)info.append("km/h");
+ box.append(info);box.title="Viento y ráfagas en km/h";return box
+}
+
 function sectionTitle(title,subtitle){const e=$("div","tw-section-head");e.append($("h3","",title));if(subtitle)e.append($("small","",subtitle));return e}
 function card(name,v,ico,detail){const e=$("div","tw-card");const head=$("div","tw-card-label");head.append(icon(ico),$("span","",name));e.append(head,$("strong","tw-card-val",v));if(detail)e.append($("small","",detail));return e}
 function plot(title,unit,series,rows,{bars=false,bounds=null}={}){
@@ -40,10 +74,10 @@ function style(host){const e=$("style");e.textContent=`
 .time-dashboard .tw-button,.time-dashboard .tw-day{font:600 14px system-ui;min-height:44px;margin:0;padding:8px;border:1px solid #8396a04d;border-radius:10px;cursor:pointer;max-width:100%}
 .time-dashboard .tw-button[aria-pressed=true],.time-dashboard .tw-day[aria-pressed=true]{outline:2px solid #3198be;outline-offset:-2px}
 .tw-status{font-size:12px;min-height:16px;margin:7px 0 0;line-height:1.4;overflow-wrap:anywhere}
-.tw-week{margin:0 0 12px}.tw-week-head{display:flex;align-items:baseline;justify-content:space-between;gap:5px;margin:0 0 7px;flex-wrap:wrap}.tw-week-head h3{margin:0}.tw-week-head small{font-size:11px}
-.tw-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding:1px;max-width:100%}
-.time-dashboard .tw-days .tw-day{display:grid;justify-items:center;align-content:start;grid-template-rows:16px 15px 24px 14px 14px 14px;gap:2px;padding:6px 1px;line-height:1.12;text-align:center;border-radius:8px;min-width:0;min-height:103px;overflow:hidden}
-.tw-day .tw-dayname{font-size:10px;white-space:nowrap}.tw-day .tw-daydate{font-size:11px;font-weight:600}.tw-day .tw-max{font-size:12px;font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums}.tw-day .tw-min{font-size:11px;opacity:.75;white-space:nowrap}.tw-day .tw-rain{font-size:10px;color:inherit;white-space:nowrap;opacity:.85}.tw-day svg{width:20px;height:20px;color:#efad51;align-self:center}
+
+
+
+
 .tw-hero,.tw-card,.tw-plot,.tw-windy{border:1px solid #8899a34d;border-radius:12px;padding:12px;background:color-mix(in srgb,currentColor 4%,transparent);overflow:hidden}
 .tw-hero{display:grid;grid-template-columns:42px minmax(0,1fr) 84px;gap:10px;align-items:center;margin:0 0 12px;padding:13px 10px}.tw-hero strong{display:block;font-size:clamp(25px,7.8vw,34px);font-weight:720;line-height:1.18;font-variant-numeric:tabular-nums;white-space:nowrap}.tw-hero svg{width:40px;height:40px;color:#efa943;flex:none}.tw-hero .tw-now-label{font-size:12px;line-height:1.25;opacity:.86}.tw-hero .tw-hour-control{width:100%}.tw-hour-control label{font-size:12px;margin:0}.tw-hour-control select{padding:6px 3px;font-size:14px;width:100%;margin:4px 0 0;min-height:44px}
 .tw-metric-group{margin:0 0 15px}.tw-group-heading{font-size:15px!important;font-weight:700;margin:0 0 7px!important}
@@ -55,24 +89,57 @@ function style(host){const e=$("style");e.textContent=`
 .tw-table{margin:12px 0}.tw-table summary{font-weight:650;cursor:pointer;padding:9px 0}.tw-table-wrap{max-width:100%;overflow:auto}.tw-table table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}.tw-table th,.tw-table td{padding:8px 6px;border-bottom:1px solid #8b99a54d;text-align:right}.tw-table th:first-child,.tw-table td:first-child{text-align:left}
 @media(max-width:345px){.tw-top{padding:9px}.tw-days{gap:2px}.time-dashboard .tw-days .tw-day{padding-inline:0}.tw-day .tw-dayname{font-size:9px}.tw-day .tw-max{font-size:11px}.tw-hero{grid-template-columns:32px minmax(0,1fr) 75px;gap:7px}.tw-hero svg{width:32px;height:32px}}
 @media(min-width:650px){.tw-days{gap:7px}.tw-day .tw-dayname,.tw-day .tw-daydate{font-size:12px}.tw-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.tw-grid:has(> .tw-card:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}.tw-plots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.time-dashboard{--tile:#1d1d20;--ink:#fafafa;--sky:#54bafa;--hot:#ffaaa3;--cold:#aecaff;text-align:left}
+html.light .time-dashboard{--tile:#eef3f8;--ink:#162433;--sky:#00669e;--hot:#b64541;--cold:#265aa7}
+.time-dashboard .tw-top{padding:4px 0;border:none;background:none;margin-bottom:8px}
+.time-dashboard .tw-location{font-size:18px}
+.tw-view{container-type:inline-size;color:var(--ink)}
+.tw-view .tw-box{background:var(--tile);border-radius:24px;margin-bottom:14px;overflow:hidden;padding:14px}
+.tw-view .tw-blue{background:linear-gradient(125deg,#3986b5,#489bc7);color:white;padding:16px 18px;line-height:1.22}
+.tw-blue .tw-main,.tw-blue .tw-foot,.tw-wind,.tw-rainline,.tw-caption{display:flex;align-items:center;gap:7px}
+.tw-blue .tw-main{gap:16px;margin:15px 0 8px;font-size:clamp(16px,5cqi,22px)}
+.tw-view .tw-symbol{height:auto}.tw-main .tw-symbol{width:21%;max-width:88px;flex:none}
+.tw-main .tw-temp{font-size:clamp(34px,11cqi,50px);font-weight:750}
+.tw-blue .tw-foot,.tw-caption{justify-content:space-between;flex-wrap:wrap;font-size:clamp(13px,4.1cqi,17px)}
+.tw-wind{line-height:1.3}
+.tw-wind svg{width:28px;flex:none}
+.tw-view .tw-caption{color:var(--sky);font-size:17px;font-weight:700}
+.tw-view .tw-note{margin:3px 0 10px;line-height:1.3}
+.tw-view .tw-strip{display:flex;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;gap:2px}
+.tw-view button.tw-choice{appearance:none;display:grid;align-items:center;background:transparent;color:inherit;border:0;border-radius:0;margin:0;padding:0;font:600 13px/1.3 system-ui;box-shadow:none;cursor:pointer;text-transform:none;letter-spacing:normal}
+.tw-view button.tw-choice:is(:focus-visible,[aria-pressed=true]){background:color-mix(in srgb,var(--sky) 13%,transparent);outline:2px solid var(--sky);outline-offset:-2px;border-radius:12px}
+.tw-strip button.tw-choice{justify-items:center;flex:0 0 max(45px,calc((100% - 12px)/7));gap:5px;scroll-snap-align:start;padding:7px 0}
+.tw-strip .tw-symbol{width:31px}
+.tw-view .tw-list{padding:4px 8px}
+.tw-list button.tw-choice{width:100%;grid-template-columns:24% 26% 26% 24%;text-align:left;padding:13px 6px;font-size:clamp(11px,3.75cqi,17px);min-height:78px}
+.tw-list button+button{border-top:1px solid #8899a34d}
+.tw-list .tw-sub{display:block;font-size:.88em;font-weight:450;margin-top:4px}
+.tw-rainline{gap:2px;font-size:.9em}
+.tw-rainline svg{width:clamp(21px,8cqi,34px)}
+.tw-view .tw-wet,.tw-list .tw-wind svg{color:var(--sky)}
+.tw-list .tw-range{text-align:center;font-weight:750}
+.tw-list .tw-wind{font-size:.79em;gap:3px;justify-content:center}
+.tw-list .tw-wind svg{width:clamp(15px,6cqi,27px)}
+@container(max-width:290px){.tw-list .tw-wind,.tw-rainline{flex-direction:column;text-align:center}.tw-wet{text-align:center}.tw-view .tw-blue{padding:13px}.tw-list button.tw-choice{padding-inline:3px}}
 `;host.append(e)}
 export function weatherPanel(host,sites,sea,searchPanel){
  if(!sites.length)throw Error("No hay sectores");host.classList.add("time-dashboard");style(host);
- const h=$("h2","","Tiempo"),controls=$("div","tw-place"),label=$("label","","Lugar de pesca"),place=$("select");place.setAttribute("aria-label","Lugar de pesca");sites.forEach((s,i)=>place.add(new Option(s[0]+(s[3]?" · "+s[3]:""),i)));label.append(place);
+ const controls=$("div","tw-place"),label=$("label","","Lugar de pesca"),place=$("select");place.setAttribute("aria-label","Lugar de pesca");sites.forEach((s,i)=>place.add(new Option(s[0]+(s[3]?" · "+s[3]:""),i)));label.append(place);
  const coastalSites=sea?sites.slice():[];let marineSite=null;
  let followGPS=true,lastGPS=0,gpsIndex=-1,catalogTask=null,locationRun=0,lastLocalityKey="",controller,loadRun=0,weather=null,marine=null,selectedDay="",selectedHour="",updated=0,activeKey="",windyMode="forecast",chartDay="",chartWeather=null,chartMarine=null;
  const gps=button("GPS",()=>locate());controls.append(label,gps);const locationName=$("div","tw-location","");locationName.setAttribute("aria-live","polite");const status=$("div","tw-status","");status.setAttribute("role","status");
- const days=$("div","tw-days");const dashboard=$("div"),plots=$("div"),windy=$("section","tw-windy");
+ const days=$("div","tw-box tw-list");const dashboard=$("div"),plots=$("div"),windy=$("section","tw-windy");
  windy.append(sectionTitle("Windy","Pronóstico y mapa del proveedor oficial"));const bar=$("div","tw-windy-bar");const forecast=button("Pronóstico",()=>{windyMode="forecast";updateWindy(true)}),map=button("Mapa Windy",()=>{windyMode="map";updateWindy(true)});bar.append(forecast,map);const layer=$("select");layer.setAttribute("aria-label","Capa del mapa Windy");for(const [name,key] of [["Viento","wind"],["Ráfagas","gust"],["Lluvia","rain"],["Temperatura","temp"],["Nubes","clouds"],["Presión","pressure"],["Humedad","rh"],...(sea?[["Oleaje","waves"],["Mar de fondo","swell"],["Olas de viento","wwaves"]]:[])])layer.add(new Option(name,key));layer.hidden=true;layer.onchange=()=>updateWindy(true);windy.append(layer);const layerInfo=$("div","tw-layer-info");layerInfo.hidden=true;const frame=$("iframe");frame.title="Pronóstico oficial de Windy";frame.loading="lazy";frame.referrerPolicy="no-referrer";frame.setAttribute("sandbox","allow-scripts allow-same-origin");windy.append(bar,frame,layerInfo);
  const source=$("p","tw-source");source.textContent="Gráficos y datos meteorológicos: Open-Meteo · Pronóstico modelado, no garantiza condiciones seguras. Hora local del sector. Windy se muestra por separado.";
- const top=$("div","tw-top");top.append(h,locationName,controls,status);const week=$("div","tw-week"),weekHead=$("div","tw-week-head");weekHead.append($("h3","","Pronóstico semanal"),$("small","","Máx. / mín. · lluvia %"));week.append(weekHead,days);host.append(top,week,dashboard,windy,plots,source);source.textContent+=" · Nombre de ubicación: © OpenStreetMap contributors (openstreetmap.org/copyright).";
+ const top=$("div","tw-top");top.append(locationName,controls,status);host.append(top,dashboard,windy,plots,source);source.textContent+=" · Nombre de ubicación: © OpenStreetMap contributors (openstreetmap.org/copyright).";
  function loadCatalog(){if(catalogTask)return catalogTask;catalogTask=fetch("./aguas.json").then(r=>{if(!r.ok)throw Error("Catálogo no disponible");return r.json()}).then(rows=>{if(!Array.isArray(rows))throw Error("Catálogo no disponible");const keys=new Set(sites.map(s=>[s[0],s[1],s[2]].join("|")));for(const [name,type,lat,lon] of rows){if(typeof name!=="string"||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;const k=[name,lat,lon].join("|");if(!keys.has(k)){keys.add(k);sites.push([name,lat,lon,"",type]);}}return sites;}).catch(error=>{catalogTask=null;throw error;});return catalogTask;}
  searchPanel?.(place,sites,sea,{allPlaces:true,loadCatalog,onGPS:locate});
  const waveLayer=()=>["waves","swell","wwaves"].includes(layer.value);
  function updateWindy(force=false){const selected=sites[+place.value]||sites[0],s=windyMode==="map"&&waveLayer()&&marineSite?marineSite:selected,lat=s[1],lon=s[2];const p=new URLSearchParams({type:windyMode,location:"coordinates",detail:windyMode==="forecast"?"true":"",detailLat:lat,detailLon:lon,lat,lon,metricTemp:"°C",metricWind:"km/h",metricRain:"mm"});if(windyMode==="map"){p.set("zoom","8");p.set("overlay",layer.value||"wind");p.set("product",waveLayer()?"ecmwfWaves":"ecmwf");p.set("level","surface");p.set("marker","true");p.set("calendar","now");}const u="https://embed.windy.com/embed2.html?"+p; if(force||frame.getAttribute("src")!==u)frame.src=u;layer.hidden=windyMode!=="map";frame.style.height=windyMode==="map"?"350px":"230px";frame.title=windyMode==="map"?"Mapa oficial de Windy":"Pronóstico oficial de Windy";forecast.setAttribute("aria-pressed",String(windyMode==="forecast"));map.setAttribute("aria-pressed",String(windyMode==="map"));renderLayer();}
  function renderLayer(){layerInfo.hidden=windyMode!=="map";if(layerInfo.hidden)return;const wave=waveLayer(),data=wave?marine:weather,date=selectedDay||data?.hourly?.time?.[0]?.slice(0,10),rows=rowsFor(data?.hourly,date),r=rows.find(x=>x.time===selectedHour)||rows[0]||{},k=layer.value;const spec={wind:["Viento","km/h","wind_speed_10m","wind_gusts_10m","Viento","Ráfagas","wind_direction_10m"],gust:["Ráfagas","km/h","wind_gusts_10m","wind_speed_10m","Ráfagas","Viento","wind_direction_10m"],rain:["Lluvia","mm","precipitation",null,"Lluvia"],temp:["Temperatura","°C","temperature_2m","apparent_temperature","Temperatura","Sensación"],clouds:["Nubosidad","%","cloud_cover",null,"Nubes"],pressure:["Presión","hPa","pressure_msl",null,"Presión"],rh:["Humedad","%","relative_humidity_2m",null,"Humedad"],waves:["Oleaje","m","wave_height","swell_wave_height","Oleaje","Mar de fondo","wave_direction","wave_period"],swell:["Mar de fondo","m","swell_wave_height",null,"Mar de fondo",null,"swell_wave_direction","swell_wave_period"],wwaves:["Olas de viento","m","wind_wave_height",null,"Olas de viento",null,"wind_wave_direction","wind_wave_period"]}[k]||["Viento","km/h","wind_speed_10m",null,"Viento"];const [title,unit,key,key2,label1,label2,dir,period]=spec;const placeName=wave&&marineSite?marineSite[0]:(sites[+place.value]||sites[0])[0];const heading=sectionTitle(title,placeName+" · "+(date||"")+" "+(r.time?.slice(11,16)||"")+" · Open-Meteo");const details=[label1+": "+value(r[key],unit)];if(key2)details.push(label2+": "+value(r[key2],unit));if(dir)details.push("Dirección: "+bearing(r[dir]));if(period)details.push("Período: "+value(r[period],"s"));if(k==="rain")details.push("Probabilidad: "+value(r.precipitation_probability,"%"));const values=$("p","",details.join(" · "));const series=[{key,label:label1,color:"#42a5bc"},...(key2?[{key:key2,label:label2,color:"#e8a14b"}]:[])];layerInfo.replaceChildren(heading,values,plot(title+" por hora",unit,series,rows,{bars:k==="rain",bounds:unit==="%"?[0,100]:null}));if(!rows.some(x=>Number.isFinite(x[key])))layerInfo.append($("small","",wave?"Sin pronóstico marino disponible para el sector. Selecciona un lugar costero.":"Pronóstico no disponible todavía para esta capa."));}
  const localityCache=new Map();
- function displayPlace(){const s=sites[+place.value]||sites[0];locationName.textContent="Pronóstico para: "+s[0]+(s[3]?" · "+s[3]:"")+(s[4]==="GPS"?" · GPS":"");}
+ function displayPlace(){const s=sites[+place.value]||sites[0];locationName.textContent=s[0]+(s[3]?" · "+s[3]:"")+(s[4]==="GPS"?" · GPS":"");}
  async function resolveLocality(s,run){
   // Only a rounded locality cell goes to the geocoder; the weather coordinates remain unchanged.
   const lat=s[1].toFixed(2),lon=s[2].toFixed(2),key=lat+","+lon;
@@ -90,17 +157,56 @@ export function weatherPanel(host,sites,sea,searchPanel){
  }
  function locate(){followGPS=true;const run=++locationRun;if(!navigator.geolocation){status.textContent="GPS no disponible. Elige un lugar.";if(!weather)load();return}gps.disabled=true;status.textContent="Ubicando el teléfono…";navigator.geolocation.getCurrentPosition(({coords})=>{if(run!==locationRun)return;gps.disabled=false;lastGPS=Date.now();const lat=Number(coords.latitude.toFixed(4)),lon=Number(coords.longitude.toFixed(4));if(gpsIndex<0){gpsIndex=sites.length;sites.push(["Mi ubicación actual",lat,lon,"","GPS"]);place.add(new Option("Mi ubicación actual · GPS",gpsIndex));}else{sites[gpsIndex][1]=lat;sites[gpsIndex][2]=lon;}place.value=String(gpsIndex);const s=sites[gpsIndex],localityKey=lat.toFixed(2)+","+lon.toFixed(2);if(lastLocalityKey!==localityKey){lastLocalityKey=localityKey;s[0]="Mi ubicación actual";s[3]="";const option=[...place.options].find(o=>o.value===String(gpsIndex));if(option)option.textContent="Mi ubicación actual · GPS";}displayPlace();resolveLocality(s,run);const changed=activeKey!==cacheKey(sites[gpsIndex],sea);if(changed||!weather||Date.now()-updated>300000)load();else status.textContent="Ubicación actual del teléfono · GPS";},()=>{if(run!==locationRun)return;gps.disabled=false;status.textContent="GPS no disponible · Elige un lugar de pesca.";if(!weather)load();},{timeout:6500,maximumAge:60000,enableHighAccuracy:false})}
  function pickDay(d){selectedDay=d;selectedHour="";render()}
- function render(){if(!weather)return;const zone=weather.timezone||zoneFor(sites[+place.value]||sites[0]),now=localNow(zone),d=weather.daily;let available=d?.time||[...new Set(weather.hourly.time.map(t=>t.slice(0,10)))];if(!available.includes(selectedDay))selectedDay=available[0];days.replaceChildren();available.forEach((date,i)=>{const b=button("",()=>pickDay(date));b.classList.add("tw-day");b.setAttribute("aria-pressed",String(date===selectedDay));const label=date===now.day?"Hoy":new Intl.DateTimeFormat("es-CL",{weekday:"short",timeZone:"UTC"}).format(new Date(date+"T12:00Z")).replace(/\.$/,"");b.setAttribute("aria-label",label+" "+date+" · máxima "+value(d?.temperature_2m_max?.[i],"°C")+" · mínima "+value(d?.temperature_2m_min?.[i],"°C")+" · lluvia "+value(d?.precipitation_probability_max?.[i],"%"));b.append($("span","tw-dayname",label),$("span","tw-daydate",date.slice(-2)),icon(weatherIcon(d?.weather_code?.[i])),$("strong","tw-max",value(d?.temperature_2m_max?.[i],"°")),$("span","tw-min",value(d?.temperature_2m_min?.[i],"°")),$("small","tw-rain",value(d?.precipitation_probability_max?.[i],"%")));days.append(b)});
+ function render(){if(!weather)return;const zone=weather.timezone||zoneFor(sites[+place.value]||sites[0]),now=localNow(zone),d=weather.daily;let available=d?.time||[...new Set(weather.hourly.time.map(t=>t.slice(0,10)))];if(!available.includes(selectedDay))selectedDay=available[0];days.replaceChildren();
  const rows=rowsFor(weather.hourly,selectedDay),waterRows=rowsFor(marine?.hourly,selectedDay);if(!rows.length){dashboard.textContent="Sin datos para este día.";plots.replaceChildren();return}
  const current=rows.find(r=>r.time===selectedHour)||rows.find(r=>selectedDay===now.day&&Number(r.time.slice(11,13))===now.hour)||rows[0];selectedHour=current.time;
  const water=waterRows.find(r=>r.time===current.time)||{},idx=available.indexOf(selectedDay);
- const hero=$("div","tw-hero"),left=$("div");left.append($("div","tw-now-label",condition(current.weather_code)), $("strong","",value(current.temperature_2m,"°C")),$("small","","Sensación "+value(current.apparent_temperature,"°C")));hero.append(icon(weatherIcon(current.weather_code)),left);
- const hr=$("div","tw-hour-control"),hl=$("label","","Hora"),hs=$("select");hs.setAttribute("aria-label","Hora del pronóstico");rows.forEach(r=>hs.add(new Option(r.time.slice(11,16),r.time)));hs.value=current.time;hs.onchange=()=>{selectedHour=hs.value;render()};hl.append(hs);hr.append(hl);hero.append(hr);
+
+ const dateLabel=(date,options)=>new Date(date+"T12:00Z").toLocaleDateString("es-CL",{...options,timeZone:"UTC"});
+ const isNight=r=>r.is_day===0;
+ const hero=$("div","tw-box tw-blue"),main=$("div","tw-main"),temp=$("div"),foot=$("div","tw-foot");
+ temp.append(condition(current.weather_code),$("div","tw-temp",degrees(current.temperature_2m)));
+ main.append(symbol(current.weather_code,isNight(current),true),temp);
+ foot.append($("div","","Sensación de "+degrees(current.apparent_temperature)),windLine(current.wind_speed_10m,current.wind_gusts_10m,current.wind_direction_10m,true));
+ hero.append(current.time.slice(11,16)+" · "+dateLabel(selectedDay,{weekday:"long",day:"numeric",month:"short"}),main,foot);
+ const hours=$("div","tw-box"),strip=$("div","tw-strip"),caption=$("div","tw-caption","Por horas");
+ const start=rows.indexOf(current),upcoming=rows.slice(start,start+6);
+ const rain=upcoming.find(r=>r.precipitation>0);
+ const note=rain?"Precipitaciones previstas a las "+rain.time.slice(11,16):upcoming.every(r=>r.precipitation===0)?"Sin precipitaciones entre las "+current.time.slice(11,16)+" y las "+(Number(upcoming.at(-1).time.slice(11,13))+1)+":00":"Precipitaciones sin datos completos";
+ caption.append($("span","tw-sub",selectedDay===now.day?"Hoy":dateLabel(selectedDay,{day:"numeric",month:"short"})));
+ hours.append(caption,$("div","tw-note",note),strip);
+ const choice=active=>{
+   const b=$("button","tw-choice");b.type="button";b.setAttribute("aria-pressed",String(active));return b
+ };
+ rows.forEach((r,j)=>{
+   const b=choice(j===start);
+   b.append(r.time.slice(11,16),symbol(r.weather_code,isNight(r)),degrees(r.temperature_2m));
+   b.onclick=()=>{selectedHour=r.time;render();dashboard.querySelector('.tw-strip [aria-pressed=true]')?.focus({preventScroll:true})};
+   strip.append(b);
+ });
+ available.forEach((date,i)=>{
+   const b=choice(date===selectedDay);
+   const name=date===now.day?"Hoy":i===1&&available[0]===now.day?"Mañana":dateLabel(date,{weekday:"short"}).replace(/^./,c=>c.toUpperCase());
+   const day=$("div","",name),wet=$("div","tw-wet"),line=$("div","tw-rainline"),range=$("div","tw-range");
+   day.append($("span","tw-sub",dateLabel(date,{month:"short",day:"numeric"})));
+   line.append(symbol(d?.weather_code?.[i]),value(d?.precipitation_probability_max?.[i],"%"));
+   wet.append(line,$("span","tw-sub",value(d?.precipitation_sum?.[i],"mm")));
+   const high=$("span","",degrees(d?.temperature_2m_max?.[i])),low=$("span","",degrees(d?.temperature_2m_min?.[i]));
+   high.style.color="var(--hot)";low.style.color="var(--cold)";range.append(high,"/",low);
+   b.append(day,wet,range,windLine(d?.wind_speed_10m_max?.[i],d?.wind_gusts_10m_max?.[i],d?.wind_direction_10m_dominant?.[i]));
+   b.onclick=()=>{pickDay(date);dashboard.scrollIntoView({block:"start",behavior:"auto"})};days.append(b)
+ });
+ const view=$("div","tw-view");view.append(hero,hours,days);
+ requestAnimationFrame(()=>{
+   const active=strip.children[start];if(active&&strip.firstElementChild)strip.scrollLeft=active.offsetLeft-strip.firstElementChild.offsetLeft-active.offsetWidth;
+ });
+
+
  const metricGroup=(title,...cards)=>{const group=$("div","tw-metric-group"),grid=$("div","tw-grid");grid.append(...cards);group.append($("h3","tw-group-heading",title),grid);return group};
  const principal=metricGroup("Condiciones principales",card("Viento",value(current.wind_speed_10m,"km/h"),"wind",bearing(current.wind_direction_10m)),card("Ráfagas",value(current.wind_gusts_10m,"km/h"),"wind"),card("Lluvia",value(current.precipitation,"mm"),"rain","Probabilidad "+value(current.precipitation_probability,"%")),card("Presión",value(current.pressure_msl,"hPa"),"gauge"));
  const ambient=[card("Humedad",value(current.relative_humidity_2m,"%"),"drop","Rocío "+value(current.dew_point_2m,"°C")),card("Nubosidad",value(current.cloud_cover,"%"),"cloud"),card("Visibilidad",value(Number.isFinite(current.visibility)?current.visibility/1000:null,"km"),"eye"),card("Índice UV",value(current.uv_index),"sun")];if(current.snowfall>0)ambient.push(card("Nieve",value(current.snowfall,"cm"),"cloud"));
  const sunshine=metricGroup("Luz solar",card("Amanecer",d?.sunrise?.[idx]?.slice(11,16)||"—","sun"),card("Atardecer",d?.sunset?.[idx]?.slice(11,16)||"—","sun"));
- const sections=[hero,principal];
+ const sections=[view,principal];
  if(sea)sections.push(metricGroup("Condiciones del mar",card("Oleaje",value(water.wave_height,"m"),"water",value(water.wave_period,"s")+" · "+bearing(water.wave_direction)),card("Mar de fondo",value(water.swell_wave_height,"m"),"water",value(water.swell_wave_period,"s")+" · "+bearing(water.swell_wave_direction)),card("Temperatura del mar",value(water.sea_surface_temperature,"°C"),"thermo"),card("Corriente marina",value(water.ocean_current_velocity,marine?.hourly_units?.ocean_current_velocity||"km/h"),"water",bearing(water.ocean_current_direction))));if(sea&&marineSite)sections.at(-1).append($("small","","Referencia marina: "+marineSite[0]+" · Open-Meteo"));if(sea&&!waterRows.some(r=>Number.isFinite(r.wave_height)))sections.at(-1).append($("small","","Oleaje no disponible para este sector. Elige un lugar costero."));
  sections.push(metricGroup("Ambiente",...ambient),sunshine);dashboard.replaceChildren(...sections);renderLayer();
  if(chartDay===selectedDay&&chartWeather===weather&&chartMarine===marine&&plots.firstChild)return;chartDay=selectedDay;chartWeather=weather;chartMarine=marine;
