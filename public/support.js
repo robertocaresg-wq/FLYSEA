@@ -256,6 +256,15 @@ function setupChecklist(){
  const anchor=id('fsAlertSettings')||id('revistaSettings');if(!anchor)return;
  const css=el(document.head,'style');
  css.textContent=`
+ #fsChecklist .fsLine.fsSwitch{grid-template-columns:20px minmax(0,1fr) auto 36px;gap:6px;opacity:1}
+ #fsChecklist .fsTrack{display:block;background:#697887;border-radius:12px;width:36px;height:22px;padding:3px;box-sizing:border-box}
+ #fsChecklist .fsTrack:before{display:block;content:"";width:16px;height:16px;border-radius:50%;background:white}
+ #fsChecklist [aria-checked=true] .fsTrack{background:#087758}
+ #fsChecklist [aria-checked=true] .fsTrack:before{transform:translateX(14px)}
+ #fsChecklist button:disabled .fsTrack{opacity:.45}
+ #fsChecklist .fsSwitchNote{display:block;font:13px/1.4 system-ui;color:inherit;margin:6px 0 10px}
+ #fsChecklist .fsSwitchNote:empty{display:none}
+ #fsChecklist .fsEnableAll{min-height:44px;background:#116650;color:white;border-radius:12px;width:100%;margin:0;font:600 15px system-ui}
  #fsChecklist{--profile-ink:#153648;--profile-line:#cbd8df;--profile-card:#fff;padding:0;margin:22px 0 18px;border:0;background:transparent!important;color:var(--profile-ink)!important;letter-spacing:normal;text-align:left}
  html.dark #fsChecklist{--profile-ink:#f5f5f5;--profile-line:#494949;--profile-card:#191919}
  html.light #fsChecklist{--profile-ink:#182f3b;--profile-line:#cbd8df;--profile-card:#fff}
@@ -322,12 +331,80 @@ function setupChecklist(){
  row('access','Acceso a FLYSEA',null,account.rows);set('access','Autorizado','done');
  row('license','Licencia de pesca',()=>id('recoveredLicense')||id('licenses'),account.rows);
  row('photo','Foto de perfil',()=>id('localAvatar')||id('identityCard'),account.rows);
- row('drive','Drive',()=>id('fsDriveStatus')||id('actions'),backup.rows);
+ 
  row('backup','Estado de la copia',()=>id('fsDriveStatus')||id('actions'),backup.rows);
  row('files','Archivos',()=>mine,help.rows);
  row('requests','Gestiones',()=>mine,help.rows);
  const settings=[['revistaSettings','Revista FLYSEA'],['chatPushSettings','Avisos de mensajes'],['geophysicalPushSettings','Avisos sísmicos']];
  for(const [key,title] of settings)row(key,title,key,permissions.rows);
+ row('drive','Respaldo en Drive',()=>id('fsDriveStatus'),permissions.rows);
+ const options=[...settings,['drive','Respaldo en Drive']];
+ const source=k=>id(k==='drive'?'fsDriveStatus':k);
+ const stateOf=k=>source(k)?.dataset.choice||'unknown';
+ function control(k,on){
+  const s=source(k);
+  if(!s)return;
+  if(k==='drive')return s;
+  if(k==='chatPushSettings')return s.querySelector('[data-chat-toggle]');
+  if(k==='geophysicalPushSettings')return s.querySelector(on?'[data-event-yes]':'[data-event-no]');
+  return s.querySelectorAll('button')[on?0:1];
+ }
+ const all=el(permissions.holder,'button','Activar todo','fsEnableAll');
+ all.type='button';
+ const note=el(permissions.holder,'small','Activa los avisos de este teléfono y el respaldo en el Drive privado de Roberto Cares. Se pedirá confirmar la zona sísmica y la copia de datos.','fsSwitchNote');
+ const feedback=el(permissions.holder,'small','','fsSwitchNote');
+ feedback.setAttribute('role','status');
+ permissions.holder.insertBefore(all,permissions.rows);
+ permissions.holder.insertBefore(note,permissions.rows);
+ permissions.holder.insertBefore(feedback,more);
+ let changing=false;
+ function available(k){
+  const state=stateOf(k),btn=control(k,state!=='yes');
+  return ['yes','no','pending'].includes(state)&&btn&&!btn.disabled&&typeof btn.onclick==='function';
+ }
+ function refreshSwitches(){
+  for(const [key] of options){
+   const b=refs.get(key).parentElement;
+   b.setAttribute('aria-checked',String(stateOf(key)==='yes'));
+   b.disabled=changing||!available(key);
+  }
+  const complete=options.every(([key])=>stateOf(key)==='yes');
+  all.disabled=changing||!options.some(([key])=>stateOf(key)!=='yes'&&available(key));
+  all.textContent=changing?'Actualizando…':complete?'Todo activado':'Activar todo';
+ }
+ async function apply(items,bulk){
+  if(changing)return;
+  changing=true;refreshSwitches();feedback.textContent='';
+  try{
+   for(const [key,title] of items){
+    if(!available(key)||bulk&&stateOf(key)==='yes')continue;
+    const on=stateOf(key)!=='yes';
+    const btn=control(key,on);
+    try{
+     Account.guard();
+     await btn.onclick();
+    }catch{feedback.textContent='No se pudo confirmar el cambio. Revisa la conexión.';break}
+    if(!bulk&&on!==(stateOf(key)==='yes')){
+     const message=source(key)?.querySelector('[data-event-status],[role="status"]')?.textContent;
+     feedback.textContent=message||title+' sin cambios.';
+    }
+   }
+   if(bulk&&!feedback.textContent){
+    const remaining=options.filter(([k])=>stateOf(k)!=='yes').map(([,title])=>title);
+    feedback.textContent=remaining.length?'Sin activar: '+remaining.join(', ')+'. Revisa los permisos y los detalles en Configurar avisos.':'Avisos y respaldo activados.';
+   }
+  }finally{changing=false;paint()}
+ }
+ all.onclick=()=>apply(options,true);
+ for(const item of options){
+  const [key,title]=item,b=refs.get(key).parentElement;
+  b.classList.add('fsSwitch');
+  b.setAttribute('role','switch');b.setAttribute('aria-label',title);
+  b.lastElementChild.remove();
+  const track=el(b,'span','','fsTrack');track.setAttribute('aria-hidden','true');
+  b.onclick=()=>apply([item],false);
+ }
+
  row('phone','Avisos del teléfono',null,list);
  row('camera','Cámara',null,list);row('geolocation','Ubicación',null,list);
  const flag=(key,node,txt,color)=>{
@@ -377,7 +454,7 @@ function setupChecklist(){
     if(buttons.length===2)buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(state===(i?'no':'yes'))));
    }
   }
-  summary.textContent='Más permisos del teléfono';
+  refreshSwitches();summary.textContent='Más permisos del teléfono';
 
   set('phone',...choices[({granted:'yes',denied:'no',default:'pending'})[window.Notification?.permission]||'na']);
  }
@@ -391,6 +468,9 @@ function setupChecklist(){
  };
  document.addEventListener('change',e=>{if(['pdf','pdfInland','singlePDF','documentMode','scopeChoice'].includes(e.target.id))paint()});
  document.addEventListener('click',e=>{if(['saveExemption','removeExemption'].includes(e.target.id))paint()});
+ const controlsObserver=new MutationObserver(refreshSwitches);
+ controlsObserver.observe(anchor,{subtree:true,attributes:true,attributeFilter:['disabled']});
+ controlsObserver.observe(id('actions'),{subtree:true,attributes:true,attributeFilter:['disabled']});
  const observer=new MutationObserver(paint);
  observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-choice','data-backup','data-remote','data-legacy','data-pdf','data-pdf-inland','data-local-avatar','data-photo']});
  const update=()=>{if(!document.hidden){paint();check('camera');check('geolocation')}};
