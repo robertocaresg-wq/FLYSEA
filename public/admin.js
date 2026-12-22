@@ -53,10 +53,39 @@ function supportStatus(card,u,events,licenses,id,copy,failed){
     license.textContent="Licencia · Cargada · Vencimiento "+entry.expiry.split("-").reverse().join("/");
   });
 }
-async function loadDirectory(index) {
-  clearPanel();
-  const id = request;
-  summary.textContent = "Verificando acceso…";
+// Mantener la ficha visible aunque cambie el orden de los usuarios.
+let pausedView;
+function captureView(){
+  const card=Array.from(list.children).find(node=>!node.hidden && node.getBoundingClientRect().bottom>0);
+  return {
+    y:scrollY,
+    key:card?.dataset.person,
+    top:card?.getBoundingClientRect().top,
+    expanded:Array.from(dashboard.querySelectorAll("details[open]"),d=>d.firstElementChild.textContent)
+  };
+}
+function restoreView(view){
+  if(!view)return;
+  for(const d of dashboard.querySelectorAll("details")){
+    if(view.expanded.includes(d.firstElementChild.textContent))d.open=true;
+  }
+  const card=Array.from(list.children).find(node=>!node.hidden && node.dataset.person===view.key);
+  const y=card && view.y>0 && view.top<innerHeight ? scrollY+card.getBoundingClientRect().top-view.top : view.y;
+  scrollTo({top:y,behavior:"instant"});
+}
+function scheduleRefresh(){
+  clearTimeout(timer);
+  timer=setTimeout(()=>loadDirectory(page,true),30000);
+}
+function interacting(){
+  return document.querySelector("dialog[open], #dashboard :focus:is(input,select), main button:disabled, #dashboard article button:disabled");
+}
+async function loadDirectory(index,automatic=false) {
+  if(document.hidden)return;
+  if(automatic && interacting())return scheduleRefresh();
+  clearTimeout(timer);
+  const id = ++request;
+  if(dashboard.hidden)summary.textContent = "Verificando acceso…";
   try {
     Account.guard();
     if (!Account.uid) throw Error();
@@ -67,9 +96,19 @@ async function loadDirectory(index) {
     const overview=window.fsOverview();
     const licenses=Promise.resolve().then(()=>Account.client.functions.invoke("license-recovery?summary=1",{body:{}}))
       .then(({data,error})=>{Account.guard();return error?null:data?.assigned}).catch(()=>null);
-    const report=await Account.client.rpc("fs_admin");
-    const backups=await Account.client.rpc("fs_backup_admin");
-    if(id!==request)return;
+    const [report,backups,devices]=await Promise.all([
+      Account.client.rpc("fs_admin"),Account.client.rpc("fs_backup_admin"),
+      Promise.resolve(Account.client.rpc("fs_devices")).catch(()=>({error:true}))
+    ]);
+    // Resolver los textos que cambian la altura antes de restaurar la posición.
+    if(!dashboard.hidden || pausedView)await Promise.allSettled([licenses,overview]);
+    if(id!==request || document.hidden)return;
+    Account.guard();
+    if(automatic && interacting())return scheduleRefresh();
+    const view=pausedView || (!dashboard.hidden && captureView());
+    pausedView=null;
+    dashboard.replaceChildren();
+    list.replaceChildren();
     if(report.error||!report.data){
       dashboard.hidden=false;
       dashboard.textContent="Las estadísticas opcionales no están disponibles en este momento.";
@@ -105,10 +144,11 @@ async function loadDirectory(index) {
     totals.textContent="Activos · "+count("Activo")+"   |   Inactivos · "+count("Inactivo")+"   |   Pendientes · "+count("Pendiente");
     filter.style.cssText="font:inherit;width:100%;padding:12px;border-radius:12px;margin-bottom:12px";
     dashboard.prepend(title,totals,filter);
-    renderDevices(id).catch(()=>{if(id===request)summary.textContent='No se pudieron consultar los dispositivos.'});
+    renderDevices(devices);
     page = index;
     for (const u of data.users.filter(u=>matches(u,selected))) {
       const card = document.createElement("article");
+      card.dataset.person=u.id;
       const copy=backups.data?.[u.owner];
       const status=copy?.status==='En curso'&&Date.now()-Date.parse(copy.attempted)>300000
         ? 'Pendiente de confirmación' : copy?.status;
@@ -159,7 +199,19 @@ async function loadDirectory(index) {
     nav.hidden = false;
     prev.hidden=next.hidden=true;
 
-    timer = setTimeout(() => loadDirectory(page), 30000);
+    queueMicrotask(()=>{
+      if(id!==request || !view)return;
+      if(document.documentElement.classList.contains('locked')){
+        const unlocked=()=>{
+          if(id!==request || !document.documentElement.classList.contains('locked')){
+            removeEventListener('resize',unlocked);
+            if(id===request)restoreView(view);
+          }
+        };
+        addEventListener('resize',unlocked);
+      }else restoreView(view);
+    });
+    scheduleRefresh();
   } catch {
     if (id === request) {
       clearPanel();
@@ -170,15 +222,18 @@ async function loadDirectory(index) {
   }
 }
 addEventListener("fs-support-refresh",()=>{if(!document.hidden)loadDirectory(page)});
-addEventListener('flysea-request',()=>{if(!dashboard.hidden)loadDirectory(0)});
+addEventListener('flysea-request',()=>{if(!dashboard.hidden)loadDirectory(0,true)});
 prev.onclick = () => loadDirectory(page - 1);
 next.onclick = () => loadDirectory(page + 1);
 refresh.onclick = () => loadDirectory(page);
 addEventListener("pagehide", clearPanel);
 loadDirectory(0);
-document.addEventListener("visibilitychange", () =>
-  document.hidden ? clearPanel() : loadDirectory(page),
-);
+document.addEventListener("visibilitychange", () => {
+  if(document.hidden){
+    if(!dashboard.hidden)pausedView=captureView();
+    clearPanel();
+  }else loadDirectory(page);
+});
 
 
 
@@ -250,9 +305,7 @@ function renderDashboard(data){
   queueMicrotask(filter);
 }
 
-async function renderDevices(id){
-  const {data,error}=await Account.client.rpc('fs_devices');
-  if(id!==request)return;
+function renderDevices({data,error}){
   const box=document.createElement('section');
   dashboard.prepend(box);
   const title=document.createElement('h2');
