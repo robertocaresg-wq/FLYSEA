@@ -225,7 +225,7 @@ window.addEventListener("storage",e=>{if(e.key===choiceKey)reloadState()});
  refreshZone();document.addEventListener("visibilitychange",refreshZone);
  setInterval(refreshZone,15*60000);
 })();
-const releaseId="2026-12-22-drive-retry",releaseKey="flysea-release-seen:"+A.uid;
+const releaseId=window.member?.admin?"2026-12-22-drive-alerts":"2026-12-22-drive-retry",releaseKey="flysea-release-seen:"+A.uid;
 function release(){
  if(document.hidden||document.documentElement.classList.contains("locked")||document.getElementById("releaseNotice"))return;
  try{if(localStorage.getItem(releaseKey)===releaseId)return}catch{}
@@ -234,6 +234,7 @@ function release(){
  const t=document.createElement("div");t.style.flex="1";const b=document.createElement("strong");b.textContent="Aplicación actualizada";
  const p=document.createElement("div");p.textContent="22/12/2026 · Si se interrumpe la conexión, FLYSEA reintentará el respaldo en Drive mientras esté abierta.";
  const link=document.createElement("a");link.href="./perfil.html#fsDriveStatus";link.textContent="Ver respaldo";link.style.color="#b9e7ff";
+ if(window.member?.admin){p.textContent="22/12/2026 · Puedes recibir avisos por fallas de Drive en el teléfono.";link.href="./perfil.html#avisos";link.textContent="Ver avisos"}
  t.append(b,p,link);
  const x=document.createElement("button");x.type="button";x.textContent="Cerrar";x.style.cssText="width:auto!important;margin:0!important;padding:7px!important;font-size:12px!important";
  const dismiss=()=>{try{localStorage.setItem(releaseKey,releaseId)}catch{}n.remove()};x.onclick=dismiss;link.onclick=dismiss;n.append(t,x);document.body.append(n)

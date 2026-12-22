@@ -304,6 +304,7 @@ function setupChecklist(){
  const icons={
   weatherPushSettings:'<path d="M6 16a5 5 0 1 1 2-10 6 6 0 0 1 11 4 3 3 0 0 1 0 6h-3M12 11l-3 5h5l-3 6"/>',
   screen:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/>',
+  driveAlerts:'<path d="M7 18a5 5 0 1 1 1-10 6 6 0 0 1 11 3 4 4 0 0 1-1 7M13 11v4m0 3v1"/>',
   notificaciones:'<path d="M4 18h16l-2-4V9a6 6 0 0 0-12 0v5zM10 21h4"/>',
   accessBanner:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h10M7 14h6"/>',
   access:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',
@@ -354,7 +355,40 @@ function setupChecklist(){
  row('files','Archivos',()=>mine,help.rows);
  row('requests','Gestiones',()=>mine,help.rows);
  const settings=[['weatherPushSettings','Tiempo y tsunami'],['geophysicalPushSettings','Sismos'],['chatPushSettings','Mensajes'],['revistaSettings','Revista FLYSEA']];
- if(window.member?.admin)settings.push(['notificaciones','Solicitudes de acceso']);
+ if(window.member?.admin){
+  settings.push(['notificaciones','Solicitudes de acceso'],['driveAlerts','Fallas de Drive']);
+  const box=el(anchor,'section');box.id='driveAlerts';box.hidden=true;
+  const yes=el(box,'button','Autorizar'),no=el(box,'button','No autorizar'),msg=el(box,'small');
+  msg.setAttribute('role','status');yes.type=no.type='button';
+  async function driveAlertState(onoff=null){
+   box.dataset.choice='wait';yes.disabled=no.disabled=true;
+   try{
+    if(!navigator.serviceWorker||!window.PushManager||!window.Notification){box.dataset.choice='na';return}
+    if(onoff===true&&Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted'){
+     msg.textContent='Autoriza las notificaciones en el teléfono.';box.dataset.choice='no';return
+    }
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    const call=async(flag)=>{
+     Account.guard();
+     const keys=sub?.toJSON().keys;
+     const {data,error}=await Account.client.rpc('fs_drive_alerts',{device:sub?.endpoint||null,p256key:keys?.p256dh||null,authkey:keys?.auth||null,onoff:flag});
+     Account.guard();if(error||!data)throw Error();return data;
+    };
+    if(onoff===true&&!sub){
+     const {key}=await call(null);
+     const raw=atob(key.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(key.length/4)*4,'='));
+     sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))})
+    }
+    const info=await call(onoff);
+    box.dataset.choice=info.subscribed&&Notification.permission==='granted'?'yes':'no';
+    msg.textContent='';
+   }catch{box.dataset.choice='unknown';msg.textContent='No se pudo confirmar el aviso de Drive.'}
+   finally{yes.disabled=no.disabled=false}
+  }
+  yes.onclick=()=>driveAlertState(true);no.onclick=()=>driveAlertState(false);
+  driveAlertState();
+ }
  const master='screen';
  row(master,'Notificaciones en pantalla',master,permissions.rows);
  for(const [key,title] of settings)row(key,title,key,permissions.rows);
@@ -366,6 +400,7 @@ function setupChecklist(){
  const pref=k=>Account.prefix+'notice-default:'+k;
  function selected(k){
   if(stateOf(k)==='yes')return true;
+  if(k==='driveAlerts')return false;
   if(['unknown','na','wait'].includes(stateOf(k)))return false;
   if(k==='weatherPushSettings'&&localStorage.getItem('flysea-weather-consent:'+Account.uid)==='no')return false;
   if(k==='geophysicalPushSettings'&&localStorage.getItem('flysea-event-consent:'+Account.uid)==='no')return false;
