@@ -114,12 +114,12 @@
 #chatPushSettings button{flex:1 1 130px;margin:0;min-height:42px;background:#dcecff;color:#163052;font-size:13px;font-weight:650}
 #chatPushSettings button[data-chat-test]{background:#284c71;color:white;border-color:#9bb7d5}
 #chatPushSettings [hidden]{display:none!important}
-#geophysicalPushSettings{padding:12px;margin:12px 0;border:1px solid #ffffff55;border-radius:13px;background:#142b40;color:white;scroll-margin-top:12px}
-#geophysicalPushSettings h2{margin:0 0 5px;font-size:16px}
-#geophysicalPushSettings small{display:block;color:#dce8f7;font-size:12px;line-height:1.45;margin:7px 0}
-#geophysicalPushSettings .notifyButtons{display:flex;flex-wrap:wrap;gap:6px}
-#geophysicalPushSettings button{flex:1 1 130px;margin:0;min-height:42px;background:#dcecff;color:#163052;font-size:13px;font-weight:650}
-#geophysicalPushSettings [data-event-no]{background:#284c71;color:white;border-color:#9bb7d5}
+:is(#geophysicalPushSettings,#weatherPushSettings){padding:12px;margin:12px 0;border:1px solid #ffffff55;border-radius:13px;background:#142b40;color:white;scroll-margin-top:12px}
+:is(#geophysicalPushSettings,#weatherPushSettings) h2{margin:0 0 5px;font-size:16px}
+:is(#geophysicalPushSettings,#weatherPushSettings) small{display:block;color:#dce8f7;font-size:12px;line-height:1.45;margin:7px 0}
+:is(#geophysicalPushSettings,#weatherPushSettings) .notifyButtons{display:flex;flex-wrap:wrap;gap:6px}
+:is(#geophysicalPushSettings,#weatherPushSettings) button{flex:1 1 130px;margin:0;min-height:42px;background:#dcecff;color:#163052;font-size:13px;font-weight:650}
+:is(#geophysicalPushSettings,#weatherPushSettings) [data-event-no]{background:#284c71;color:white;border-color:#9bb7d5}
 </style>
   <header class="profileHeader">
     <a href="./index.html" style="display:inline-flex;align-items:center;min-height:48px;padding:8px 14px;border:1px solid currentColor;border-radius:10px;font-size:16px;font-weight:700;text-decoration:none;box-sizing:border-box">‹ Volver al inicio</a
@@ -139,7 +139,7 @@
       <button type="button" disabled>Autorizar</button><button type="button" disabled>No autorizar</button>
       <small role="status">Comprobando autorización…</small>
     </section>
-    <section id="chatPushSettings" hidden aria-labelledby="chatNotifyTitle"><h2 id="chatNotifyTitle">Notificaciones de mensajes</h2><div class="notifyButtons"><button type="button" data-chat-toggle disabled>Activar notificaciones</button><button type="button" data-chat-test hidden>Enviar prueba</button><button type="button" data-chat-badge-test hidden>Probar globo del icono</button></div><small role="status">Comprobando permisos…</small></section><section id="geophysicalPushSettings" aria-labelledby="eventNotifyTitle"><h2 id="eventNotifyTitle">Avisos sísmicos al teléfono</h2><small>Opcional. Usa tu última zona aproximada durante un máximo de 7 días. No reemplaza las alertas oficiales.</small><small data-event-status role="status">Comprobando autorización…</small><div class="notifyButtons"><button type="button" data-event-yes disabled>Autorizar</button><button type="button" data-event-no disabled>No autorizar</button></div></section></details><label id="themeSettings">Tema
+    <section id="chatPushSettings" hidden aria-labelledby="chatNotifyTitle"><h2 id="chatNotifyTitle">Notificaciones de mensajes</h2><div class="notifyButtons"><button type="button" data-chat-toggle disabled>Activar notificaciones</button><button type="button" data-chat-test hidden>Enviar prueba</button><button type="button" data-chat-badge-test hidden>Probar globo del icono</button></div><small role="status">Comprobando permisos…</small></section><section id="weatherPushSettings" aria-labelledby="weatherNotifyTitle"><h2 id="weatherNotifyTitle">Tiempo y tsunami</h2><small>Avisos preventivos de las próximas 12 h según Open-Meteo para tu última zona aproximada, guardada hasta 7 días. Al abrir la app se renueva. Incluye boletines del PTWC sobre amenaza de tsunami para Chile, de alcance nacional. No reemplaza al SAE ni a las autoridades.</small><small data-event-status role="status">Comprobando autorización…</small><div class="notifyButtons"><button type="button" data-event-yes disabled>Autorizar</button><button type="button" data-event-no disabled>No autorizar</button></div></section><section id="geophysicalPushSettings" aria-labelledby="eventNotifyTitle"><h2 id="eventNotifyTitle">Avisos sísmicos al teléfono</h2><small>Opcional. Usa tu última zona aproximada durante un máximo de 7 días. No reemplaza las alertas oficiales.</small><small data-event-status role="status">Comprobando autorización…</small><div class="notifyButtons"><button type="button" data-event-yes disabled>Autorizar</button><button type="button" data-event-no disabled>No autorizar</button></div></section></details><label id="themeSettings">Tema
       <select id="appearance">
         <option value="auto">Automático</option>
         <option value="light">Blanco</option>
@@ -194,5 +194,5 @@
   <script data-private="./drive.js?v=40"></script>
   <script data-private="./distribucion.js?v=share1"></script>
   <script data-private="./chat-notify.js?v=5"></script><script data-private="./revista.js?v=1&status=1"></script><script data-private="./perfil.js?v=37"></script>
-  <link rel="stylesheet" href="./revision.css?v=3.4.24"><script data-private="./revision.mjs?v=3.4.135&lic=6"></script><script data-private="./geophysical-notice.js?v=4&status=1"></script>
+  <link rel="stylesheet" href="./revision.css?v=3.4.24"><script data-private="./revision.mjs?v=3.4.135&lic=6"></script><script data-private="./geophysical-notice.js?v=5&status=1"></script>
 <script data-private="./support.js?v=4"></script><script data-private="./visitas.js?v=34"></script><script src="./private.js?v=rapido-2"></script></html>

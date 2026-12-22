@@ -167,15 +167,73 @@ setInterval(()=>{if(!document.hidden&&Date.now()-lastLocationSync>300000)reloadS
 document.addEventListener("visibilitychange",()=>{if(document.hidden)resetRotation();else reloadState()});
 window.addEventListener("pageshow",reloadState);
 window.addEventListener("storage",e=>{if(e.key===choiceKey)reloadState()});
-const releaseId="2026-12-16-event-window-visible",releaseKey="flysea-release-seen:"+A.uid;
+// The weather subscription is independent of seismic, magazine and chat alerts.
+(()=>{
+ const box=document.getElementById("weatherPushSettings");
+ const yes=box?.querySelector("[data-event-yes]"),no=box?.querySelector("[data-event-no]"),label=box?.querySelector("[data-event-status]");
+ const pref="flysea-weather-consent:"+A.uid;
+ let pending=false;
+ const settings=args=>rpc("fs_weather_settings",args);
+ if(box&&location.hash==="#weatherPushSettings"){box.closest("details").open=true;box.scrollIntoView()}
+ function state(message,on=false){
+  if(!box)return;
+  label.textContent=message;yes.disabled=pending||on;no.disabled=pending;
+  box.dataset.choice=on?"yes":"no";
+ }
+ async function update(action){
+  if(pending)return;
+  pending=true;let message="No se pudo verificar. Reintenta.",on=false;
+  state("Comprobando…");
+  try{
+   if(action==="off"){
+    await settings({device:null,onoff:false});
+    localStorage.setItem(pref,"no");message="No autorizado en este teléfono";return
+   }
+   if(!("serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window)){
+    message="Abre FLYSEA desde su icono en un teléfono compatible";return
+   }
+   if(action==="on"){
+    if(await Notification.requestPermission()!=="granted"){message="Activa las notificaciones del teléfono";return}
+   }
+   const registration=await navigator.serviceWorker.getRegistration()||await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});
+   const ready=registration.active?registration:await navigator.serviceWorker.ready;
+   let push=await ready.pushManager.getSubscription();
+   const info=await settings({device:push?.endpoint||null});
+   on=!!info?.subscribed;
+   if(action!=="on"&&!on){message=localStorage.getItem(pref)==="no"?"No autorizado en este teléfono":"Pendiente de autorización";return}
+   if(Notification.permission!=="granted"){
+    await settings({device:push?.endpoint||null,onoff:false});on=false;message="Permiso del teléfono desactivado";return
+   }
+   if(action==="on"&&!push){
+    const raw=atob(info.key.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(info.key.length/4)*4,"="));
+    push=await ready.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))});
+   }
+   if(!push)return;
+   const zone=await getPosition().catch(()=>null);
+   if(!zone){message=on?"Autorizado · no se pudo renovar tu zona":"Activa la ubicación y vuelve a autorizar";return}
+   const s=push.toJSON();
+   if(action!=="on"&&(!on||!(await settings({device:s.endpoint})).subscribed))return;
+   const result=await settings({device:s.endpoint,p256:s.keys.p256dh,secret:s.keys.auth,lat:Math.round(zone.lat*10)/10,lon:Math.round(zone.lon*10)/10,onoff:true});
+   on=!!result.subscribed;
+   if(on){localStorage.setItem(pref,"yes");message="Autorizado en este teléfono"}
+  }catch{message="No se pudo completar. Reintenta."}
+  finally{pending=false;state(message,on)}
+ }
+ if(yes)yes.onclick=()=>update("on");
+ if(no)no.onclick=()=>update("off");
+ const refreshZone=()=>{if(!document.hidden&&(box||localStorage.getItem(pref)==="yes"))update("sync")};
+ refreshZone();document.addEventListener("visibilitychange",refreshZone);
+ setInterval(refreshZone,15*60000);
+})();
+const releaseId="2026-12-22-weather-places",releaseKey="flysea-release-seen:"+A.uid;
 function release(){
  if(document.hidden||document.documentElement.classList.contains("locked")||document.getElementById("releaseNotice"))return;
  try{if(localStorage.getItem(releaseKey)===releaseId)return}catch{}
  const n=document.createElement("aside");n.id="releaseNotice";n.setAttribute("role","status");
  n.style.cssText="position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:50%;transform:translateX(-50%);width:min(90vw,400px);box-sizing:border-box;z-index:19999;background:#14243c;color:white;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;font:13px system-ui;box-shadow:0 3px 15px #0004";
  const t=document.createElement("div");t.style.flex="1";const b=document.createElement("strong");b.textContent="Aplicación actualizada";
- const p=document.createElement("div");p.textContent="16/12/2026 · Corregido el aviso preventivo: toda su ventana cambia de estado. Las autorizaciones permanecen en Mi perfil.";
- const link=document.createElement("a");link.href="./perfil.html#geophysicalPushSettings";link.textContent="Ir a Mi perfil";link.style.color="#b9e7ff";
+ const p=document.createElement("div");p.textContent="22/12/2026 · En El Tiempo, guarda lugares y desliza para cambiar. Autoriza los avisos de tiempo y tsunami en Mi perfil.";
+ const link=document.createElement("a");link.href="./perfil.html#weatherPushSettings";link.textContent="Ir a Mi perfil";link.style.color="#b9e7ff";
  t.append(b,p,link);
  const x=document.createElement("button");x.type="button";x.textContent="Cerrar";x.style.cssText="width:auto!important;margin:0!important;padding:7px!important;font-size:12px!important";
  const dismiss=()=>{try{localStorage.setItem(releaseKey,releaseId)}catch{}n.remove()};x.onclick=dismiss;link.onclick=dismiss;n.append(t,x);document.body.append(n)

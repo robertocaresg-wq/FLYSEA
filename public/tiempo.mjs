@@ -94,6 +94,15 @@ function style(host){const e=$("style");e.textContent=`
 html.light .time-dashboard{--tile:#eef3f8;--ink:#162433;--sky:#00669e;--hot:#b64541;--cold:#265aa7}
 .time-dashboard .tw-top{padding:4px 0;border:none;background:none;margin-bottom:8px}
 .time-dashboard .tw-location{font-size:18px}
+.tw-saved,.tw-dots{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.tw-saved{margin:0 0 5px}
+.tw-blue{touch-action:pan-y}
+.time-dashboard .tw-saved button{width:auto;min-height:36px;font-size:13px;padding:5px 9px;margin:0;flex:none}
+.tw-saved [aria-pressed=true]{color:var(--sky)}
+.tw-saved .tw-dots{position:relative;justify-content:flex-start;gap:0;overflow:auto;scrollbar-width:none}
+.time-dashboard .tw-dots button{display:grid;place-items:center;padding:0 6px;border:none;background:none;color:var(--ink);opacity:.58}
+.time-dashboard .tw-dots button:empty:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.time-dashboard .tw-dots button[aria-current]{color:var(--sky);opacity:1;transform:scale(1.18)}
 .tw-view{container-type:inline-size;color:var(--ink)}
 .tw-view .tw-box{background:var(--tile);border-radius:24px;margin-bottom:14px;overflow:hidden;padding:14px}
 .tw-view .tw-blue{background:linear-gradient(125deg,#3986b5,#489bc7);color:white;padding:16px 18px;line-height:1.22}
@@ -133,13 +142,63 @@ export function weatherPanel(host,sites,sea,searchPanel){
  windy.append(sectionTitle("Windy","Pronóstico y mapa del proveedor oficial"));const bar=$("div","tw-windy-bar");const forecast=button("Pronóstico",()=>{windyMode="forecast";updateWindy(true)}),map=button("Mapa Windy",()=>{windyMode="map";updateWindy(true)});bar.append(forecast,map);const layer=$("select");layer.setAttribute("aria-label","Capa del mapa Windy");for(const [name,key] of [["Viento","wind"],["Ráfagas","gust"],["Lluvia","rain"],["Temperatura","temp"],["Nubes","clouds"],["Presión","pressure"],["Humedad","rh"],...(sea?[["Oleaje","waves"],["Mar de fondo","swell"],["Olas de viento","wwaves"]]:[])])layer.add(new Option(name,key));layer.hidden=true;layer.onchange=()=>updateWindy(true);windy.append(layer);const layerInfo=$("div","tw-layer-info");layerInfo.hidden=true;const frame=$("iframe");frame.title="Pronóstico oficial de Windy";frame.loading="lazy";frame.referrerPolicy="no-referrer";frame.setAttribute("sandbox","allow-scripts allow-same-origin");windy.append(bar,frame,layerInfo);
  const source=$("p","tw-source");source.textContent="Gráficos y datos meteorológicos: Open-Meteo · Pronóstico modelado, no garantiza condiciones seguras. Hora local del sector. Windy se muestra por separado.";
  const top=$("div","tw-top");top.append(locationName,controls,status);const lower=$("div"),weekView=$("div","tw-view");weekView.append(days);host.append(dashboard,top,weekView,lower,windy,plots,source);source.textContent+=" · Nombre de ubicación: © OpenStreetMap contributors (openstreetmap.org/copyright).";
+ const savedKey="flysea-weather-places:"+Account.uid;
+ const same=(a,b)=>a&&b&&a[1]===b[1]&&a[2]===b[2];
+ let saved=[];
+ try{saved=JSON.parse(localStorage.getItem(savedKey)||"[]").filter(s=>Array.isArray(s)&&typeof s[0]==="string"&&Number.isFinite(s[1])&&Number.isFinite(s[2]))}catch{}
+ const rail=$("nav","tw-saved"),dots=$("div","tw-dots");
+ rail.setAttribute("aria-label","Lugares guardados");
+ const search=button("Buscar",()=>{
+  place.click();
+  const input=document.querySelector('dialog[open] input[placeholder="Lugar o sector"]');
+  if(input){input.focus();input.select()}
+ });
+ const save=button("Guardar",()=>{
+  const s=sites[+place.value],found=saved.some(x=>same(x,s));
+  if(found&&!confirm("¿Quitar "+s[0]+" de tus lugares guardados?"))return;
+  const next=found?saved.filter(x=>!same(x,s)):[...saved,[s[0],s[1],s[2],s[3]||"",s[4]==="GPS"?"":s[4]||""]];
+  try{localStorage.setItem(savedKey,JSON.stringify(next));saved=next;refreshRail()}
+  catch{status.textContent="No se pudo guardar en este teléfono."}
+ });
+ function currentIndex(){return gpsIndex>=0&&+place.value===gpsIndex?0:saved.findIndex(s=>same(s,sites[+place.value]))+1||-1}
+ function visit(n){
+  if(n===0){locate();return}
+  const s=saved[n-1];if(!s)return;
+  let i=sites.findIndex((x,j)=>j!==gpsIndex&&same(x,s));
+  if(i<0){i=sites.length;sites.push([...s])}
+  if(!Array.from(place.options).some(o=>+o.value===i))place.add(new Option(s[0],i));
+  place.value=String(i);place.dispatchEvent(new Event("change"));
+ }
+ function refreshRail(){
+  const n=currentIndex(),found=saved.some(x=>same(x,sites[+place.value]));
+  save.textContent=found?"Guardado":"Guardar";save.setAttribute("aria-pressed",String(found));
+  dots.replaceChildren();
+  ["GPS",...saved.map(s=>s[0])].forEach((name,i)=>{
+   const b=button(i?"":"GPS",()=>visit(i));b.title=name;b.setAttribute("aria-label",name);
+   if(n===i)b.setAttribute("aria-current","true");dots.append(b)
+  });
+  const a=dots.querySelector("[aria-current]");
+  if(a)dots.scrollLeft=a.offsetLeft-dots.clientWidth/2+a.offsetWidth/2;
+ }
+ rail.append(search,dots,save);host.prepend(rail);
+ let start;
+ host.addEventListener("touchstart",e=>{
+  start=e.touches.length===1&&!e.target.closest(".tw-strip,.tw-dots,.tw-windy,.tw-plot,select,input")?e.touches[0]:null;
+ },{passive:true});
+ host.addEventListener("touchcancel",()=>start=null);
+ host.addEventListener("touchend",e=>{
+  const a=start;start=null;if(!a||!saved.length)return;
+  const b=e.changedTouches[0],dx=b.clientX-a.clientX;
+  if(Math.abs(dx)<50||Math.abs(dx)<1.6*Math.abs(b.clientY-a.clientY))return;
+  const n=currentIndex();visit(n<0?(dx<0?1:0):(n+(dx<0?1:saved.length))%(saved.length+1))
+ },{passive:true});
  function loadCatalog(){if(catalogTask)return catalogTask;catalogTask=fetch("./aguas.json").then(r=>{if(!r.ok)throw Error("Catálogo no disponible");return r.json()}).then(rows=>{if(!Array.isArray(rows))throw Error("Catálogo no disponible");const keys=new Set(sites.map(s=>[s[0],s[1],s[2]].join("|")));for(const [name,type,lat,lon] of rows){if(typeof name!=="string"||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;const k=[name,lat,lon].join("|");if(!keys.has(k)){keys.add(k);sites.push([name,lat,lon,"",type]);}}return sites;}).catch(error=>{catalogTask=null;throw error;});return catalogTask;}
  searchPanel?.(place,sites,sea,{allPlaces:true,loadCatalog,onGPS:locate});
  const waveLayer=()=>["waves","swell","wwaves"].includes(layer.value);
  function updateWindy(force=false){const selected=sites[+place.value]||sites[0],s=windyMode==="map"&&waveLayer()&&marineSite?marineSite:selected,lat=s[1],lon=s[2];const p=new URLSearchParams({type:windyMode,location:"coordinates",detail:windyMode==="forecast"?"true":"",detailLat:lat,detailLon:lon,lat,lon,metricTemp:"°C",metricWind:"km/h",metricRain:"mm"});if(windyMode==="map"){p.set("zoom","8");p.set("overlay",layer.value||"wind");p.set("product",waveLayer()?"ecmwfWaves":"ecmwf");p.set("level","surface");p.set("marker","true");p.set("calendar","now");}const u="https://embed.windy.com/embed2.html?"+p; if(force||frame.getAttribute("src")!==u)frame.src=u;layer.hidden=windyMode!=="map";frame.style.height=windyMode==="map"?"350px":"230px";frame.title=windyMode==="map"?"Mapa oficial de Windy":"Pronóstico oficial de Windy";forecast.setAttribute("aria-pressed",String(windyMode==="forecast"));map.setAttribute("aria-pressed",String(windyMode==="map"));renderLayer();}
  function renderLayer(){layerInfo.hidden=windyMode!=="map";if(layerInfo.hidden)return;const wave=waveLayer(),data=wave?marine:weather,date=selectedDay||data?.hourly?.time?.[0]?.slice(0,10),rows=rowsFor(data?.hourly,date),r=rows.find(x=>x.time===selectedHour)||rows[0]||{},k=layer.value;const spec={wind:["Viento","km/h","wind_speed_10m","wind_gusts_10m","Viento","Ráfagas","wind_direction_10m"],gust:["Ráfagas","km/h","wind_gusts_10m","wind_speed_10m","Ráfagas","Viento","wind_direction_10m"],rain:["Lluvia","mm","precipitation",null,"Lluvia"],temp:["Temperatura","°C","temperature_2m","apparent_temperature","Temperatura","Sensación"],clouds:["Nubosidad","%","cloud_cover",null,"Nubes"],pressure:["Presión","hPa","pressure_msl",null,"Presión"],rh:["Humedad","%","relative_humidity_2m",null,"Humedad"],waves:["Oleaje","m","wave_height","swell_wave_height","Oleaje","Mar de fondo","wave_direction","wave_period"],swell:["Mar de fondo","m","swell_wave_height",null,"Mar de fondo",null,"swell_wave_direction","swell_wave_period"],wwaves:["Olas de viento","m","wind_wave_height",null,"Olas de viento",null,"wind_wave_direction","wind_wave_period"]}[k]||["Viento","km/h","wind_speed_10m",null,"Viento"];const [title,unit,key,key2,label1,label2,dir,period]=spec;const placeName=wave&&marineSite?marineSite[0]:(sites[+place.value]||sites[0])[0];const heading=sectionTitle(title,placeName+" · "+(date||"")+" "+(r.time?.slice(11,16)||"")+" · Open-Meteo");const details=[label1+": "+value(r[key],unit)];if(key2)details.push(label2+": "+value(r[key2],unit));if(dir)details.push("Dirección: "+bearing(r[dir]));if(period)details.push("Período: "+value(r[period],"s"));if(k==="rain")details.push("Probabilidad: "+value(r.precipitation_probability,"%"));const values=$("p","",details.join(" · "));const series=[{key,label:label1,color:"#42a5bc"},...(key2?[{key:key2,label:label2,color:"#e8a14b"}]:[])];layerInfo.replaceChildren(heading,values,plot(title+" por hora",unit,series,rows,{bars:k==="rain",bounds:unit==="%"?[0,100]:null}));if(!rows.some(x=>Number.isFinite(x[key])))layerInfo.append($("small","",wave?"Sin pronóstico marino disponible para el sector. Selecciona un lugar costero.":"Pronóstico no disponible todavía para esta capa."));}
  const localityCache=new Map();
- function displayPlace(){const s=sites[+place.value]||sites[0];locationName.textContent=s[0]+(s[3]?" · "+s[3]:"")+(s[4]==="GPS"?" · GPS":"");}
+ function displayPlace(){refreshRail();const s=sites[+place.value]||sites[0];locationName.textContent=s[0]+(s[3]?" · "+s[3]:"")+(s[4]==="GPS"?" · GPS":"");}
  async function resolveLocality(s,run){
   // Only a rounded locality cell goes to the geocoder; the weather coordinates remain unchanged.
   const lat=s[1].toFixed(2),lon=s[2].toFixed(2),key=lat+","+lon;
