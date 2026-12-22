@@ -54,13 +54,11 @@ Deno.serve(async req=>{
     const {data:old,error}=await read();
     if(error)return reply({error:"read"},503);
     const fallback=()=>old?.payload?reply(old.payload):reply(null,503);
-    if(old?.requested===today && old.payload?.batch===today || (old?.requested===today && old.payload?.start===today))return fallback();
-    // Atomic reservation: 36 fixed points x two seven-day credits per UTC day.
+    if(old?.payload?.days===35 && Date.parse(today)-Date.parse(old.payload.batch)<8*86400000)return fallback();
     const key=Deno.env.get("TIDES_WATCH_API_KEY")?.trim() || (await db.rpc("flysea_tide_credential")).data;
     if(!key)return reply({error:"configuration"},503);
-    const lock=old?await table().update({requested:today}).eq("port",port).lt("requested",today).select("port"):
-      await table().insert({port,requested:today}).select("port");
-    if(lock.error||!lock.data?.length){
+    const {data:days,error:bookError}=await db.rpc("flysea_tide_book",{p_port:port});
+    if(bookError || ![14,35].includes(days)){
       if(old?.payload)return fallback();
       for(let i=0;i<4;i++){
         await new Promise(resolve=>setTimeout(resolve,400));
@@ -70,15 +68,15 @@ Deno.serve(async req=>{
       return fallback();
     }
     const url=new URL("https://api.tides.watch/v1/tides");
-    const start=new Date(Date.parse(today)-86400000).toISOString().slice(0,10);
-    url.search=new URLSearchParams({lat:String(point[0]),lon:String(point[1]),days:"14",start:start+"T00:00:00Z",units:"m"}).toString();
+    const start=new Date(Date.parse(today)-(days===35?10:1)*86400000).toISOString().slice(0,10);
+    url.search=new URLSearchParams({lat:String(point[0]),lon:String(point[1]),days:String(days),start:start+"T00:00:00Z",units:"m"}).toString();
     const res=await fetch(url,{headers:{"x-api-key":key},signal:AbortSignal.timeout(8000),redirect:"error"});
     if(!res.ok)return old?.payload?fallback():reply({error:"provider",status:res.status},502);
     const {station,datum,units,extremes,attribution}=await res.json();
     if(!station?.type||!datum||units!=="m"||typeof attribution!=="string"||!attribution.trim()||
        !Array.isArray(extremes)||!extremes.length||!extremes.every(e=>["high","low"].includes(e.type)&&Number.isFinite(Date.parse(e.time))&&Number.isFinite(e.height)))
       return old?.payload?fallback():reply({error:"format"},502);
-    const payload={batch:today,start,days:14,port,station,datum,units,extremes,attribution};
+    const payload={batch:today,start,days,port,station,datum,units,extremes,attribution};
     const saved=await table().update({payload}).eq("port",port).eq("requested",today);
     return saved.error?reply({error:"cache"},503):reply(payload);
   }catch{return reply({error:"unavailable"},503)}

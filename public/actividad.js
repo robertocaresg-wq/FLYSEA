@@ -60,6 +60,45 @@ function solunar(lat, lon, start, end) {
   };
 }
 // The server receives a fixed coastal reference only, never the user's coordinates.
+// Relative local range. Each value describes the leg starting at an extremum.
+function tideStrength(batch,date,zone){
+  if(!batch?.extremes?.length)return null;
+  const day=new Intl.DateTimeFormat("sv-SE",{timeZone:zone}).format;
+  const hour=new Intl.DateTimeFormat("en-GB",{timeZone:zone,hour:"2-digit",hourCycle:"h23"}).format;
+  const list=batch.extremes.map(e=>({...e,t:Date.parse(e.time)})).sort((a,b)=>a.t-b.t);
+  const legs=[];
+  for(let i=1;i<list.length;i++){
+    const x=list[i-1],y=list[i],dt=y.t-x.t;
+    if(x.type===y.type||dt<=0||dt>18*3600000||![x.height,y.height].every(Number.isFinite))continue;
+    legs.push({x,y,range:Math.abs(y.height-x.height),date:day(x.t)});
+  }
+  const mean=legs.reduce((sum,l)=>sum+l.range,0)/legs.length;
+  if(!(mean>0)||legs.length<20)return null;
+  const byTime=new Map();
+  for(const leg of legs){
+    leg.value=Math.min(120,Math.round(70*leg.range/mean));
+    byTime.set(leg.x.t,leg.value);
+  }
+  const series=Array.from({length:15},(_,i)=>{
+    const key=new Date(Date.parse(date)+(i-7)*86400000).toISOString().slice(0,10);
+    const vals=key>=batch.start && key<day(Date.parse(batch.start)+(batch.days||7)*86400000)?legs.filter(l=>l.date===key).map(l=>l.value):[];
+    return {key,value:vals.length?Math.round(vals.reduce((s,v)=>s+v,0)/vals.length):null};
+  });
+  const hours=Array(24).fill(null);
+  // Use Chilean civil time, including DST. Never invent a skipped hour.
+  for(let t=Date.parse(date);t<Date.parse(date)+30*3600000;t+=3600000){
+    if(day(t)!==date)continue;
+    const leg=legs.find(l=>l.x.t<=t&&l.y.t>t);
+    if(!leg)continue;
+    const {x,y,value}=leg;
+    const fraction=(1-Math.cos(Math.PI*(t-x.t)/(y.t-x.t)))/2;
+    hours[Number(hour(t))]={value,height:x.height+(y.height-x.height)*fraction};
+  }
+  return {series,byTime,hours,mean};
+}
+function tideColor(v){
+  return v<50?"#78ff58":v<70?"#ffff00":v<90?"#ff8900":"#ff527a";
+}
 function tideDay(batch, date, zone) {
   if (!batch || !date || !batch.attribution) return [];
   const localDay = new Intl.DateTimeFormat("sv-SE",{timeZone:zone}).format;
@@ -69,7 +108,7 @@ function tideDay(batch, date, zone) {
   if (date < localDay(start) || date >= localDay(end)) return [];
   return batch.extremes.filter(e=>localDay(Date.parse(e.time))===date).map(e=>{
     const [h,m]=localTime(Date.parse(e.time)).split(":").map(Number);
-    return {i:h+m/60,high:e.type==="high",v:e.height};
+    return {stamp:Date.parse(e.time),i:h+m/60,high:e.type==="high",v:e.height};
   }).sort((a,b)=>a.i-b.i);
 }
 const tideBatches=new Map();
@@ -91,11 +130,11 @@ function getTideBatch(port,refresh) {
 function actividad(el, sites, sea) {
   sites = sites.slice();
   if(sea && Account.uid){
-    const seen=Account.prefix+"tides-watch-v1";
+    const seen=Account.prefix+"tides-watch-v2";
     try{
       if(!localStorage.getItem(seen)){
         const notice=document.createElement("p");
-        notice.textContent="22 dic 2026 · Mareas incorpora horarios de tides.watch en los sectores con cobertura.";
+        notice.textContent="22 dic 2026 · Mareas incorpora el coeficiente local estimado, su gráfico y el detalle por hora.";
         notice.setAttribute("role","status");
         el.before(notice);
         localStorage.setItem(seen,"1");
@@ -271,12 +310,19 @@ function actividad(el, sites, sea) {
 const panel=document.createElement("section");panel.style.cssText="width:100%;max-width:none;margin:0;padding:0;box-sizing:border-box";tabDialog.append(panel);panel.className="tideProfessional";const style=document.createElement("style");style.textContent=`.tideProfessional{font-variant-numeric:tabular-nums;line-height:1.45}.tideProfessional h2{font-weight:650;letter-spacing:-.025em;border-bottom:1px solid #8884;padding-bottom:9px}.tideProfessional p{font-size:clamp(13px,3.6vw,16px);line-height:1.55;margin:8px 0;color:inherit}.tideProfessional svg{border-radius:0;background:rgba(128,128,128,.07);margin:10px 0 16px}.tideProfessional button{border-radius:10px;padding:9px 14px;font-size:13px}.tideProfessional strong{font-weight:650}.tideProfessional>div{align-items:center}`;panel.append(style);
 const heading=t=>{const h=document.createElement("h2");h.textContent=t;h.style.cssText="font-size:clamp(18px,5vw,26px);margin:0;padding:12px;background:#202022;color:white";panel.append(h);};
 const line=t=>{const p=document.createElement("p");p.textContent=t;panel.append(p);};
-const a=menuReadings.sea_level_height_msl||[],valid=a.map((v,i)=>({v,i})).filter(r=>Number.isFinite(r.v));heading("Estado actual");line("Puerto de referencia: "+(tidePort?.[0]||"No disponible"));
+let a=menuReadings.sea_level_height_msl||[],valid=a.map((v,i)=>({v,i})).filter(r=>Number.isFinite(r.v));heading("Estado actual");line("Puerto de referencia: "+(tidePort?.[0]||"No disponible"));
 const port=tidePort?.[0], requestedDay=calendar.value;
 const batch=getTideBatch(port,()=>{
   if(tabDialog.open&&activeTab==="Mareas"&&tidePort?.[0]===port&&calendar.value===requestedDay)tabContent();
 });
-const predicted=tideDay(batch,requestedDay,["Aysén","Magallanes"].includes(tidePort?.[3])?"America/Punta_Arenas":"America/Santiago");
+const tideZone=["Aysén","Magallanes"].includes(tidePort?.[3])?"America/Punta_Arenas":"America/Santiago";
+const predicted=tideDay(batch,requestedDay,tideZone);
+const strength=predicted.length?tideStrength(batch,requestedDay,tideZone):null;
+const useEstimate=strength && valid.length<24 && strength.hours.filter(Boolean).length>=23;
+if(useEstimate){
+  a=strength.hours.map(h=>h?.height??null);
+  valid=a.map((v,i)=>({v,i})).filter(r=>Number.isFinite(r.v));
+}
 if(predicted.length){
   const st=batch.station;
   line("tides.watch · "+(st.type==="global tide model"?"Modelo global "+st.source:"Predicción basada en "+st.name)+" · "+st.distance_km+" km · hora local");
@@ -291,7 +337,8 @@ if(predicted.length){
     for(const e of predicted)line((e.high?"Pleamar":"Bajamar")+" · "+String(Math.floor(e.i)).padStart(2,"0")+":"+String(Math.round(e.i*60)%60).padStart(2,"0")+" · "+e.v.toFixed(2)+" m");
     return;
   }
-  line("Nivel y curva horaria de Open-Meteo sobre el nivel medio del mar. Las marcas indican la hora de cada marea.");
+  if(useEstimate)line("Alturas horarias aproximadas por interpolación entre mareas de tides.watch. Referencia: "+batch.datum);
+  else line("Nivel y curva horaria de Open-Meteo sobre el nivel medio del mar. Las marcas indican la hora de cada marea.");
 }
 if(!valid.length){line("Nivel marino no disponible para este lugar y fecha. Consulta las tablas oficiales del SHOA.");return;}
 const hour=Math.max(0,Math.min(23,summaryHour)),current=a[hour],delta=Number.isFinite(a[hour+1])&&Number.isFinite(current)?a[hour+1]-current:null;
@@ -306,7 +353,40 @@ for(const e of sunEvents){const xx=x(e.h);n(graph,"line",{x1:xx,x2:xx,y1:55,y2:2
 for(const e of events){const col=e.high?"#4925ed":"#ff0066",xx=x(e.i),yy=y(predicted.length?(a[Math.round(e.i)]??a[Math.floor(e.i)]??valid[0].v):e.v),lx=Math.max(75,Math.min(310,xx)),ly=Math.max(56,Math.min(221,yy+(e.high?-29:10)));n(graph,"circle",{cx:xx,cy:yy,r:4.5,fill:col});n(graph,"rect",{x:lx-36,y:ly,width:72,height:23,rx:3,fill:col});label(graph,lx,ly+17,clock(e.i),16,"white");}
 for(let i=0;i<=24;i+=4){n(graph,"line",{x1:x(i),x2:x(i),y1:245,y2:251,stroke:"currentColor"});label(graph,x(i),269,(i===24?0:i)+" h",13);}for(let j=0;j<=4;j++){const v=lo+(hi-lo)*j/4;label(graph,22,y(v)+4,v.toFixed(1),11);}label(graph,22,47,"m",12);n(graph,"line",{x1:x(hour),x2:x(hour),y1:55,y2:245,stroke:"#ff4362","stroke-width":1});n(graph,"path",{d:"M"+(x(hour)-5)+" 253 L"+x(hour)+" 245 L"+(x(hour)+5)+" 253 Z",fill:"#ff4362"});const chartCard=document.createElement("div");chartCard.style.cssText="background:#000;color:#fff;padding:0;margin:0;overflow:hidden";graph.style.background="transparent";chartCard.append(graph);panel.append(chartCard);
 const expand=document.createElement("button");expand.textContent="Ampliar gráfico";expand.style.cssText="display:block;margin:0 0 12px auto";expand.onclick=()=>{const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:2147483647;background:Canvas;display:flex;flex-direction:column;justify-content:center;padding:12px";const close=document.createElement("button");close.textContent="Volver";close.onclick=()=>o.remove();o.append(close,graph.cloneNode(true));tabDialog.append(o);};panel.append(expand);
-for(const e of events){const row=document.createElement("div");row.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;padding:12px 0;border:1px solid #444;background:#000;color:#fff";for(const [value,desc] of [[(e.high?"▲ ":"▼ ")+clock(e.i),e.high?"PLEAMAR":"BAJAMAR"],[e.v.toFixed(2)+" m","ALTURA"],["—","COEFICIENTE"]]){const d=document.createElement("div");d.style.cssText="min-width:0;border-right:1px solid #444";const v=document.createElement("div");v.style.cssText="font-size:clamp(17px,5vw,28px);font-weight:650";v.textContent=value;const l=document.createElement("div");l.style.cssText="font-size:clamp(10px,3vw,15px);color:#bbb";l.textContent=desc;d.append(v,l);row.append(d);}panel.append(row);}heading("Coeficiente de mareas");const coef=svg(360,310);label(coef,30,46,"0",13);label(coef,330,46,"120",13);n(coef,"rect",{x:46,y:16,width:268,height:40,rx:2,fill:"#303030"});label(coef,180,41,"— / —",20,"#ddd");label(coef,180,76,"COEFICIENTE DE MAREAS",13,"#bbb");n(coef,"rect",{x:45,y:115,width:295,height:155,fill:"#303030"});for(const v of [50,70,90,120])label(coef,29,270-v*155/120+4,String(v),11,"#ccc");for(let i=0;i<15;i++){const d=new Date(calendar.value+"T12:00:00");d.setDate(d.getDate()+i-7);label(coef,54+i*20,287,String(d.getDate()),10,"#ccc");}label(coef,192,183,"Sin datos de coeficiente",14,"#ddd");label(coef,192,202,"Fuente no disponible",12,"#bbb");coef.style.cssText="width:100%;height:auto;background:#000;color:white;display:block";panel.append(coef);heading("Nivel del mar");const table=document.createElement("div");table.style.cssText="background:#000;color:white;width:100%;font-variant-numeric:tabular-nums";const row=(values,head=false)=>{const r=document.createElement("div");r.style.cssText="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;text-align:center;padding:10px 2px;border-bottom:1px solid #333;font-size:clamp(13px,4vw,18px)";for(const v of values){const cell=document.createElement(head?"strong":"span");cell.textContent=v;r.append(cell);}table.append(r);};row(["HORA","ALTURA","COEFICIENTE"],true);for(let i=0;i<24;i++)row([clock(i),Number.isFinite(a[i])?a[i].toFixed(2)+" m":"—","—"]);panel.append(table);const source=document.createElement("a");source.href="https://www.shoa.cl/";source.target="_blank";source.rel="noopener noreferrer";source.textContent="Consultar tablas oficiales de mareas · SHOA";source.style.cssText="display:block;padding:14px;color:#168cff";panel.append(source);heading("Ayuda");const help=document.createElement("div");help.style.cssText="background:#1c1c1e;color:#bbb;padding:16px;line-height:1.5;font-size:clamp(15px,4.5vw,20px)";const h=document.createElement("strong");h.textContent="COEFICIENTE DE MAREAS";help.append(h);const desc=document.createElement("p");desc.textContent="El coeficiente expresa la amplitud relativa prevista de las mareas. Una amplitud mayor implica generalmente una diferencia mayor entre pleamar y bajamar.";help.append(desc);for(const [range,name,color] of [["< 50","Coeficiente bajo","#78ff58"],["50–70","Coeficiente medio","#ffff00"],["70–90","Coeficiente alto","#ff8900"],["> 90","Coeficiente muy alto","#ff0060"]]){const row=document.createElement("div");row.style.cssText="display:grid;grid-template-columns:16px 1fr 68px;gap:12px;align-items:center;padding:10px 0";const dot=document.createElement("span");dot.style.cssText="width:14px;height:14px;background:"+color+";border-radius:2px;border:1px solid #aaa";const title=document.createElement("span");title.textContent=name;const val=document.createElement("span");val.textContent=range;row.append(dot,title,val);help.append(row);}const met=document.createElement("strong");met.style.cssText="display:block;margin-top:24px";met.textContent="EFECTOS METEOROLÓGICOS EN LAS MAREAS";const mp=document.createElement("p");mp.textContent="El viento y la presión atmosférica pueden modificar el nivel observado respecto a la predicción astronómica.";help.append(met,mp);panel.append(help);if(!predicted.length)line("Estimaciones horarias de nivel marino respecto al nivel medio del mar (Open-Meteo). Los horarios se interpolan entre muestras horarias; son aproximados y no equivalen a predicciones oficiales al minuto. No utilizar para navegación.");
+for(const e of events){const row=document.createElement("div");row.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;padding:12px 0;border:1px solid #444;background:#000;color:#fff";for(const [value,desc] of [[(e.high?"▲ ":"▼ ")+clock(e.i),e.high?"PLEAMAR":"BAJAMAR"],[e.v.toFixed(2)+" m","ALTURA"],[strength?.byTime.get(e.stamp)??"—","COEF. EST."]]){const d=document.createElement("div");d.style.cssText="min-width:0;border-right:1px solid #444";const v=document.createElement("div");v.style.cssText="font-size:clamp(17px,5vw,28px);font-weight:650";v.textContent=value;const l=document.createElement("div");l.style.cssText="font-size:clamp(10px,3vw,15px);color:#bbb";l.textContent=desc;d.append(v,l);row.append(d);}panel.append(row);}heading("Coeficiente local estimado");
+const coef=svg(360,240);
+const avg=strength?.series[7].value;
+if(avg!=null){
+  const color=tideColor(avg);
+  label(coef,180,27,avg+" / 120 · "+(avg<50?"Bajo":avg<70?"Medio":avg<90?"Alto":"Muy alto"),21,color);
+  label(coef,180,48,"Promedio del día · FLYSEA",13,"#ccc");
+  for(const v of [0,50,70,90,120]){
+    const yy=199-v*1.12;
+    n(coef,"line",{x1:33,x2:353,y1:yy,y2:yy,stroke:"#45454a"});
+    label(coef,16,yy+4,v,11,"#ddd");
+  }
+  strength.series.forEach(({key,value},i)=>{
+    const xx=44+i*21;
+    if(i===7)n(coef,"rect",{x:xx-10,y:60,width:20,height:162,rx:5,fill:"#ffffff25",stroke:"#eee"});
+    if(value!=null){
+      const bar=n(coef,"rect",{x:xx-6,y:199-value*1.12,width:12,height:value*1.12,rx:3,fill:tideColor(value)});
+      n(bar,"title",{},key+" · "+value);
+      label(coef,xx,194-value*1.12,value,10,"white");
+    }
+    label(coef,xx,215,key.slice(-2),11,i===7?"white":"#ccc");
+  });
+  label(coef,180,236,"Día del mes · fecha seleccionada en el centro",11,"#ccc");
+}else{
+  coef.setAttribute("viewBox","0 0 360 50");
+  label(coef,180,30,"Sin serie suficiente para estimar el coeficiente",13,"#ddd");
+}
+coef.style.cssText="width:100%;height:auto;background:#000;color:white;display:block";
+panel.append(coef);
+if(avg!=null && strength.series.some(d=>d.value==null))line("Los días sin barra no tienen datos suficientes.");
+if(avg!=null)line("Cada coeficiente corresponde al tramo hasta la siguiente pleamar o bajamar. El gráfico muestra promedios diarios. Índice orientativo de FLYSEA.");
+heading("Nivel del mar");const table=document.createElement("div");table.style.cssText="background:#000;color:white;width:100%;font-variant-numeric:tabular-nums";const row=(values,head=false)=>{const r=document.createElement("div");r.style.cssText="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;text-align:center;padding:10px 2px;border-bottom:1px solid #333;font-size:clamp(13px,4vw,18px)";for(const v of values){const cell=document.createElement(head?"strong":"span");cell.textContent=v;r.append(cell);}table.append(r);};row(["HORA","ALTURA","COEF. EST."],true);
+for(let i=0;i<24;i++)row([clock(i),Number.isFinite(a[i])?a[i].toFixed(2)+" m":"—",strength?.hours[i]?.value??"—"]);
+panel.append(table);const source=document.createElement("a");source.href="https://www.shoa.cl/";source.target="_blank";source.rel="noopener noreferrer";source.textContent="Consultar tablas oficiales de mareas · SHOA";source.style.cssText="display:block;padding:14px;color:#168cff";panel.append(source);heading("Ayuda");const help=document.createElement("div");help.style.cssText="background:#1c1c1e;color:#bbb;padding:16px;line-height:1.5;font-size:clamp(15px,4.5vw,20px)";const h=document.createElement("strong");h.textContent="COEFICIENTE DE MAREAS";help.append(h);const desc=document.createElement("p");desc.textContent=strength?"FLYSEA divide la diferencia de altura entre dos mareas consecutivas por la diferencia media de la serie de "+(batch.days||7)+" días ("+strength.mean.toFixed(2)+" m), multiplica por 70 y redondea con un máximo de 120. Un valor de 70 equivale al promedio local. Es una estimación propia, sin carácter oficial.":"El cálculo requiere una serie de pleamares y bajamares del mismo lugar.";help.append(desc);for(const [range,name,color] of [["< 50","Coeficiente bajo","#78ff58"],["50–69","Coeficiente medio","#ffff00"],["70–89","Coeficiente alto","#ff8900"],["≥ 90","Coeficiente muy alto","#ff0060"]]){const row=document.createElement("div");row.style.cssText="display:grid;grid-template-columns:16px 1fr 68px;gap:12px;align-items:center;padding:10px 0";const dot=document.createElement("span");dot.style.cssText="width:14px;height:14px;background:"+color+";border-radius:2px;border:1px solid #aaa";const title=document.createElement("span");title.textContent=name;const val=document.createElement("span");val.textContent=range;row.append(dot,title,val);help.append(row);}const met=document.createElement("strong");met.style.cssText="display:block;margin-top:24px";met.textContent="EFECTOS METEOROLÓGICOS EN LAS MAREAS";const mp=document.createElement("p");mp.textContent="El viento y la presión atmosférica pueden modificar el nivel observado respecto a la predicción astronómica.";help.append(met,mp);panel.append(help);if(!predicted.length)line("Estimaciones horarias de nivel marino respecto al nivel medio del mar (Open-Meteo). Los horarios se interpolan entre muestras horarias; son aproximados y no equivalen a predicciones oficiales al minuto. No utilizar para navegación.");
 }else if(activeTab==="Barómetro"){
       const valid=pressureRows.filter(r=>Number.isFinite(r.value));
       if(!valid.length){tabDialog.append("Presión atmosférica no disponible para esta fecha.");return;}
