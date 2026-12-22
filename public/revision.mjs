@@ -580,7 +580,7 @@ async function readDocument(input,msg){
  return result;
 }
 
-if(window.member?.admin)import('./notices.mjs').catch(()=>console.warn('Avisos no disponibles'));
+if(window.member?.admin)import('./notices.mjs?v=2').catch(()=>console.warn('Avisos no disponibles'));
 
 /* Captura adicional de dos caras: conserva el flujo de PDF existente. */
 if(el("user")){

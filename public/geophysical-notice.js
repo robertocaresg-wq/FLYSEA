@@ -137,7 +137,7 @@ async function authorize(on){
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   if(ios&&!navigator.standalone&&!matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches){message="Abre FLYSEA desde su icono";return}
   if(!("serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window)){message="Avisos no compatibles";return}
-  if(!confirm("¿Recibir avisos sísmicos? Se guardará únicamente tu última zona aproximada (unos 11 km) durante un máximo de 7 días. Puedes desactivar los avisos desde este mismo lugar. No reemplazan al SAE ni a las autoridades."))return;
+  if(!profile&&!confirm("¿Recibir avisos sísmicos? Se guardará únicamente tu última zona aproximada (unos 11 km) durante un máximo de 7 días. Puedes desactivar los avisos desde este mismo lugar. No reemplazan al SAE ni a las autoridades."))return;
   const permission=await Notification.requestPermission();if(permission!=="granted"){message="Permiso de avisos no concedido";return}
   if(!coords){try{coords=await getPosition()}catch{message="Activa la ubicación y reintenta";return}}
   reg=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});if(!reg.active)reg=await navigator.serviceWorker.ready;
@@ -174,11 +174,11 @@ window.addEventListener("storage",e=>{if(e.key===choiceKey)reloadState()});
  const pref="flysea-weather-consent:"+A.uid;
  let pending=false;
  const settings=args=>rpc("fs_weather_settings",args);
- if(box&&location.hash==="#weatherPushSettings"){box.closest("details").open=true;box.scrollIntoView()}
+ 
  function state(message,on=false){
   if(!box)return;
   label.textContent=message;yes.disabled=pending||on;no.disabled=pending;
-  box.dataset.choice=on?"yes":"no";
+  box.dataset.choice=pending?"wait":on?"yes":message.startsWith("Abre FLYSEA")?"na":message.startsWith("No se pudo")?"unknown":"no";
  }
  async function update(action){
   if(pending)return;
@@ -225,15 +225,15 @@ window.addEventListener("storage",e=>{if(e.key===choiceKey)reloadState()});
  refreshZone();document.addEventListener("visibilitychange",refreshZone);
  setInterval(refreshZone,15*60000);
 })();
-const releaseId="2026-12-22-weather-places",releaseKey="flysea-release-seen:"+A.uid;
+const releaseId="2026-12-22-compact-alerts",releaseKey="flysea-release-seen:"+A.uid;
 function release(){
  if(document.hidden||document.documentElement.classList.contains("locked")||document.getElementById("releaseNotice"))return;
  try{if(localStorage.getItem(releaseKey)===releaseId)return}catch{}
  const n=document.createElement("aside");n.id="releaseNotice";n.setAttribute("role","status");
  n.style.cssText="position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:50%;transform:translateX(-50%);width:min(90vw,400px);box-sizing:border-box;z-index:19999;background:#14243c;color:white;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;font:13px system-ui;box-shadow:0 3px 15px #0004";
  const t=document.createElement("div");t.style.flex="1";const b=document.createElement("strong");b.textContent="Aplicación actualizada";
- const p=document.createElement("div");p.textContent="22/12/2026 · En El Tiempo, guarda lugares y desliza para cambiar. Autoriza los avisos de tiempo y tsunami en Mi perfil.";
- const link=document.createElement("a");link.href="./perfil.html#weatherPushSettings";link.textContent="Ir a Mi perfil";link.style.color="#b9e7ff";
+ const p=document.createElement("div");p.textContent="22/12/2026 · Todos tus avisos en un panel. Autoriza los seleccionados o apaga cada uno por separado.";
+ const link=document.createElement("a");link.href="./perfil.html#avisos";link.textContent="Ver avisos";link.style.color="#b9e7ff";
  t.append(b,p,link);
  const x=document.createElement("button");x.type="button";x.textContent="Cerrar";x.style.cssText="width:auto!important;margin:0!important;padding:7px!important;font-size:12px!important";
  const dismiss=()=>{try{localStorage.setItem(releaseKey,releaseId)}catch{}n.remove()};x.onclick=dismiss;link.onclick=dismiss;n.append(t,x);document.body.append(n)

@@ -1,7 +1,7 @@
 // Access requests. The server checks administrator privileges on every call.
 const {client,prefix}=Account;
 const pref=prefix+'access-notices';
-const active=()=>localStorage.getItem(pref)==='yes';
+const active=()=>localStorage.getItem(pref)!=='no';
 const host=document.querySelector('#themeSettings')||document.querySelector('#summary');
 const bar=document.createElement('a');
 bar.className='pendingAccess';
@@ -13,7 +13,7 @@ const settings=document.createElement('div');
 settings.className='noticeSettings';
 settings.id='notificaciones';
 settings.innerHTML='<strong>Notificaciones de acceso</strong><label><input type="checkbox"> Avisarme en FLYSEA cuando haya solicitudes pendientes</label><button type="button" disabled>Consultar notificaciones del teléfono…</button><small role="status"></small>';
-if(host)host.after(settings);
+if(host){host.after(settings);settings.hidden=!!document.getElementById('avisos')}
 const checkbox=settings.querySelector('input'),button=settings.querySelector('button'),message=settings.querySelector('small');
 checkbox.checked=active();
 let registration,device,publicKey,busy=false,subscribed=false;
@@ -48,6 +48,7 @@ addEventListener('pageshow',refresh);
 addEventListener('storage',()=>{checkbox.checked=active();if(active())refresh();else bar.hidden=true});
 setInterval(refresh,20000);
 function render(){
+  settings.dataset.choice=busy?'wait':subscribed?'yes':'no';
   button.disabled=busy;
   button.textContent=busy?'Actualizando…':subscribed?'Desactivar avisos del teléfono':'Activar avisos del teléfono';
 }
@@ -69,7 +70,7 @@ async function prepare(){
    device=await registration.pushManager.getSubscription();
    const state=await notices();
    publicKey=state.key;
-   subscribed=state.subscribed;
+   subscribed=state.subscribed&&Notification.permission==='granted';
    if(!publicKey)throw Error();
    message.textContent='Solo para nuevas solicitudes de acceso en este dispositivo.';
    render();
@@ -83,7 +84,7 @@ button.onclick=async()=>{
    if(subscribed){
      await notices(false);
      subscribed=false;
-     await device.unsubscribe().catch(()=>false);
+     // Other categories share this PushSubscription.
      device=null;
      message.textContent='Avisos del teléfono desactivados.';
    }else{
@@ -109,8 +110,8 @@ window.disableAccessPush=async()=>{
   }
 };
 if(host){
-  prepare();
-  if(location.hash==='#notificaciones'){
+  prepare().finally(()=>{if(!settings.dataset.choice)settings.dataset.choice='na';window.dispatchEvent(new Event('flysea-access-state'))});
+  if(location.hash==='#notificaciones'&&!document.getElementById('fsAlertSettings')){
     const jump=()=>settings.scrollIntoView({block:'center'});
     if(document.documentElement.classList.contains('locked'))addEventListener('resize',jump,{once:true});
     else requestAnimationFrame(jump);

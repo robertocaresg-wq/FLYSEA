@@ -180,7 +180,7 @@ function open(person,user,copy,license){
   const task=r.details.task;
   if(!confirm('¿Aceptar la solicitud de '+task+'?'))return tell('');
   if(task==='Nombre'||task==='Notificaciones'){
-   const target=task==='Nombre'?id('editName'):id('chatPushSettings');
+   const target=task==='Nombre'?id('editName'):id('avisos')||id('chatPushSettings');
    if(!target||target.hidden)throw Error('Esta opción no está disponible en este dispositivo.');
    dialog.close();if(task==='Nombre')target.click();else if(id('fsAlertSettings'))id('fsAlertSettings').open=true;target.scrollIntoView({block:'center'});return;
   }
@@ -283,6 +283,13 @@ function setupChecklist(){
  [data-choice=yes] [aria-pressed=true]{outline:3px solid #60d6a8!important}
  [data-choice=no] [aria-pressed=true]{outline:3px solid #ff8892!important}
  #fsChecklist details.fsMore{background:transparent!important;color:var(--profile-ink)!important;padding:0!important;margin:6px 0 0!important;border:0}
+ #avisos .fsLine.fsSwitch{min-height:42px;padding:5px 9px!important}
+ #avisos .fsLine.fsSwitch .fsState{font-size:11px;padding:2px 3px;max-width:70px;background:transparent!important;color:inherit!important;opacity:.78}
+ #avisos .fsSwitch.planned .fsTrack{background:#94702a}
+ #fsChecklist #avisos .fsEnableAll{min-height:36px;margin:7px 0 0;font-size:14px}
+ #fsChecklist #avisos .fsSwitchNote{font-size:12px;margin:5px 2px}
+ #fsChecklist #avisos .fsMore>summary{min-height:34px;padding:6px}
+ #fsAlertSettings[hidden],#notificaciones[hidden],#avisos [hidden]{display:none!important}
  #fsChecklist .fsMore>summary{cursor:pointer;padding:10px 7px;font-weight:650;font-size:13px;color:var(--profile-ink)!important;min-height:42px}
  `;
  const box=document.createElement('section');box.id='fsChecklist';box.setAttribute('aria-label','Estado de mi perfil');anchor.before(box);
@@ -290,11 +297,15 @@ function setupChecklist(){
   const holder=el(box,'div','','fsGroup');el(holder,'h2',title,'fsGroupTitle');
   return {holder,rows:el(holder,'div','','fsGroupRows')};
  };
- const account=group('Cuenta y documentos'),backup=group('Respaldo'),help=group('Asistencia'),permissions=group('Permisos y avisos');
+ const account=group('Cuenta y documentos'),backup=group('Respaldo'),help=group('Asistencia'),permissions=group('Notificaciones y avisos');
  const more=el(permissions.holder,'details','','fsMore'),summary=el(more,'summary','Más permisos');
  const list=el(more,'div','','fsGroupRows'),refs=new Map(),flags=new Map();
  const choices={yes:['Autorizado','done'],no:['No autorizado','error'],pending:['Pendiente','pending'],wait:['En proceso','work'],na:['No disponible','off'],unknown:['Sin confirmar','off']};
  const icons={
+  weatherPushSettings:'<path d="M6 16a5 5 0 1 1 2-10 6 6 0 0 1 11 4 3 3 0 0 1 0 6h-3M12 11l-3 5h5l-3 6"/>',
+  screen:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/>',
+  notificaciones:'<path d="M4 18h16l-2-4V9a6 6 0 0 0-12 0v5zM10 21h4"/>',
+  accessBanner:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h10M7 14h6"/>',
   access:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',
   license:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   photo:'<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -335,76 +346,128 @@ function setupChecklist(){
  row('backup','Estado de la copia',()=>id('fsDriveStatus')||id('actions'),backup.rows);
  row('files','Archivos',()=>mine,help.rows);
  row('requests','Gestiones',()=>mine,help.rows);
- const settings=[['revistaSettings','Revista FLYSEA'],['chatPushSettings','Avisos de mensajes'],['geophysicalPushSettings','Avisos sísmicos']];
+ const settings=[['weatherPushSettings','Tiempo y tsunami'],['geophysicalPushSettings','Sismos'],['chatPushSettings','Mensajes'],['revistaSettings','Revista FLYSEA']];
+ if(window.member?.admin)settings.push(['notificaciones','Solicitudes de acceso']);
+ const master='screen';
+ row(master,'Notificaciones en pantalla',master,permissions.rows);
  for(const [key,title] of settings)row(key,title,key,permissions.rows);
- row('drive','Respaldo en Drive',()=>id('fsDriveStatus'),permissions.rows);
+ if(window.member?.admin)row('accessBanner','Solicitudes en la app','notificaciones',permissions.rows);
+ row('drive','Respaldo en Drive',()=>id('fsDriveStatus'),backup.rows);
  const options=[...settings,['drive','Respaldo en Drive']];
  const source=k=>id(k==='drive'?'fsDriveStatus':k);
  const stateOf=k=>source(k)?.dataset.choice||'unknown';
+ const pref=k=>Account.prefix+'notice-default:'+k;
+ function selected(k){
+  if(stateOf(k)==='yes')return true;
+  if(['unknown','na','wait'].includes(stateOf(k)))return false;
+  if(k==='weatherPushSettings'&&localStorage.getItem('flysea-weather-consent:'+Account.uid)==='no')return false;
+  if(k==='geophysicalPushSettings'&&localStorage.getItem('flysea-event-consent:'+Account.uid)==='no')return false;
+  if(k==='chatPushSettings'&&localStorage.getItem('flysea-chat-notify:'+Account.uid)==='0')return false;
+  return localStorage.getItem(pref(k))!=='off';
+ }
  function control(k,on){
   const s=source(k);
   if(!s)return;
   if(k==='drive')return s;
+  if(k==='notificaciones')return s.querySelector('button');
   if(k==='chatPushSettings')return s.querySelector('[data-chat-toggle]');
-  if(k==='geophysicalPushSettings')return s.querySelector(on?'[data-event-yes]':'[data-event-no]');
+  if(k.endsWith('PushSettings'))return s.querySelector(on?'[data-event-yes]':'[data-event-no]');
   return s.querySelectorAll('button')[on?0:1];
  }
- const all=el(permissions.holder,'button','Activar todo','fsEnableAll');
- all.type='button';
- const note=el(permissions.holder,'small','Activa los avisos de este teléfono y el respaldo en el Drive privado de Roberto Cares. Se pedirá confirmar la zona sísmica y la copia de datos.','fsSwitchNote');
  const feedback=el(permissions.holder,'small','','fsSwitchNote');
  feedback.setAttribute('role','status');
- permissions.holder.insertBefore(all,permissions.rows);
- permissions.holder.insertBefore(note,permissions.rows);
  permissions.holder.insertBefore(feedback,more);
- let changing=false;
+ const note=el(permissions.holder,'small','Tiempo y sismos usan tu zona aproximada hasta 7 días. Los avisos no sustituyen al SAE.','fsSwitchNote');
+ permissions.holder.insertBefore(note,more);
+ const all=el(permissions.holder,'button','Autorizar seleccionados','fsEnableAll');
+ all.type='button';permissions.holder.insertBefore(all,feedback);
+ let changing=false,initializing=true;
+ setTimeout(()=>{initializing=false;refreshSwitches()},10000);
  function available(k){
   const state=stateOf(k),btn=control(k,state!=='yes');
   return ['yes','no','pending'].includes(state)&&btn&&!btn.disabled&&typeof btn.onclick==='function';
  }
- function refreshSwitches(){
-  for(const [key] of options){
-   const b=refs.get(key).parentElement;
-   b.setAttribute('aria-checked',String(stateOf(key)==='yes'));
-   b.disabled=changing||!available(key);
-  }
-  const complete=options.every(([key])=>stateOf(key)==='yes');
-  all.disabled=changing||!options.some(([key])=>stateOf(key)!=='yes'&&available(key));
-  all.textContent=changing?'Actualizando…':complete?'Todo activado':'Activar todo';
- }
- async function apply(items,bulk){
-  if(changing)return;
-  changing=true;refreshSwitches();feedback.textContent='';
-  try{
-   for(const [key,title] of items){
-    if(!available(key)||bulk&&stateOf(key)==='yes')continue;
-    const on=stateOf(key)!=='yes';
-    const btn=control(key,on);
-    try{
-     Account.guard();
-     await btn.onclick();
-    }catch{feedback.textContent='No se pudo confirmar el cambio. Revisa la conexión.';break}
-    if(!bulk&&on!==(stateOf(key)==='yes')){
-     const message=source(key)?.querySelector('[data-event-status],[role="status"]')?.textContent;
-     feedback.textContent=message||title+' sin cambios.';
-    }
-   }
-   if(bulk&&!feedback.textContent){
-    const remaining=options.filter(([k])=>stateOf(k)!=='yes').map(([,title])=>title);
-    feedback.textContent=remaining.length?'Sin activar: '+remaining.join(', ')+'. Revisa los permisos y los detalles en Configurar avisos.':'Avisos y respaldo activados.';
-   }
-  }finally{changing=false;paint()}
- }
- all.onclick=()=>apply(options,true);
- for(const item of options){
-  const [key,title]=item,b=refs.get(key).parentElement;
-  b.classList.add('fsSwitch');
+ const buttonFor=k=>refs.get(k).parentElement;
+ function switchFor(k,title,fn){
+  const b=buttonFor(k);b.classList.add('fsSwitch');
   b.setAttribute('role','switch');b.setAttribute('aria-label',title);
   b.lastElementChild.remove();
-  const track=el(b,'span','','fsTrack');track.setAttribute('aria-hidden','true');
-  b.onclick=()=>apply([item],false);
+  el(b,'span','','fsTrack').setAttribute('aria-hidden','true');
+  b.onclick=fn;
  }
-
+ const banner=()=>id('notificaciones')?.querySelector('input');
+ function refreshSwitches(){
+  let count=0,pending=0,loading=false;
+  for(const [key] of options){
+   const b=buttonFor(key),on=stateOf(key)==='yes',ready=available(key);
+   const planned=key!=='drive'&&ready&&!on&&selected(key);
+   b.setAttribute('aria-checked',String(on||planned));
+   b.disabled=changing||!ready;
+   if(key==='drive')continue;
+   if(on)count++;
+   if(planned)pending++;
+   if(initializing&&(stateOf(key)==='wait'||!source(key)?.dataset.choice))loading=true;
+   const status=on?'Activo':planned?'Por autorizar':ready?'Inactivo':stateOf(key)==='wait'?'…':'No disponible';
+   set(key,status,on?'done':planned?'pending':'off');
+   b.setAttribute('aria-description',status);
+   b.classList.toggle('planned',planned)
+  }
+  const m=buttonFor(master);
+  m.setAttribute('aria-checked',String(count>0));
+  m.setAttribute('aria-label',count?'Desactivar notificaciones en pantalla':pending?'Autorizar notificaciones seleccionadas':'Activar todas las notificaciones en pantalla');
+  m.disabled=changing||loading||!settings.some(([k])=>available(k));
+  set(master,loading?'…':count?count+'/'+settings.length:pending?'Pendiente':'Inactivo',count?'done':'off');
+  all.hidden=!pending;all.disabled=changing||loading;
+  all.textContent=changing?'Actualizando…':'Autorizar seleccionados';
+  if(refs.has('accessBanner')){
+   const input=banner(),b=buttonFor('accessBanner');
+   b.disabled=!input||changing;b.setAttribute('aria-checked',String(!!input?.checked));
+   set('accessBanner',input?.checked?'Activo':'Inactivo',input?.checked?'done':'off')
+  }
+ }
+ async function apply(items,on){
+  if(changing)return;
+  changing=true;refreshSwitches();feedback.textContent='';
+  const failed=[];
+  try{
+   if(on&&items.some(([k])=>k!=='drive')&&window.Notification?.permission!=='granted'){
+    if(!window.Notification||await Notification.requestPermission()!=='granted'){
+     feedback.textContent='Permite las notificaciones del teléfono y abre FLYSEA desde su icono.';return
+    }
+   }
+   for(const [key,title] of items){
+    if(!available(key)){failed.push(title);continue}
+    try{
+     Account.guard();
+     if(on!==(stateOf(key)==='yes'))await control(key,on).onclick();
+     if(on!==(stateOf(key)==='yes')||stateOf(key)==='unknown')failed.push(title);
+     else if(key!=='drive')localStorage.setItem(pref(key),on?'on':'off');
+    }catch{failed.push(title)}
+   }
+   if(failed.length)feedback.textContent=(items.length===1&&source(items[0][0])?.querySelector('[data-event-status],[role="status"]')?.textContent)||'Revisa los permisos de '+failed.join(', ')+'.';
+  }catch{feedback.textContent='Revisa los permisos del teléfono.'}
+  finally{changing=false;paint()}
+ }
+ all.onclick=()=>apply(settings.filter(([k])=>available(k)&&selected(k)&&stateOf(k)!=='yes'),true);
+ switchFor(master,'Notificaciones en pantalla',()=>{
+  const on=!settings.some(([k])=>stateOf(k)==='yes');
+  const ready=settings.filter(([k])=>available(k));
+  const chosen=ready.filter(([k])=>selected(k));
+  return apply(on&&chosen.length?chosen:ready,on)
+ });
+ for(const item of options){
+  const [key,title]=item;
+  switchFor(key,title,()=>apply([item],key==='drive'?stateOf(key)!=='yes':!selected(key)));
+ }
+ if(refs.has('accessBanner'))switchFor('accessBanner','Solicitudes en la app',()=>{banner()?.click();refreshSwitches()});
+ permissions.holder.id='avisos';
+ for(const test of anchor.querySelectorAll('[data-chat-test],[data-chat-badge-test]')){
+  const proxy=el(more,'button',test.textContent);proxy.type='button';
+  proxy.onclick=async()=>{await test.onclick?.();feedback.textContent=id('chatPushSettings').querySelector('[role=status]').textContent};
+  const sync=()=>{proxy.hidden=test.hidden;proxy.disabled=test.disabled};sync();
+  new MutationObserver(sync).observe(test,{attributes:true})
+ }
+ anchor.hidden=true;if(id('notificaciones'))id('notificaciones').hidden=true;
  row('phone','Avisos del teléfono',null,list);
  row('camera','Cámara',null,list);row('geolocation','Ubicación',null,list);
  const flag=(key,node,txt,color)=>{
@@ -454,7 +517,7 @@ function setupChecklist(){
     if(buttons.length===2)buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(state===(i?'no':'yes'))));
    }
   }
-  refreshSwitches();summary.textContent='Más permisos del teléfono';
+  refreshSwitches();summary.textContent='Permisos y pruebas';
 
   set('phone',...choices[({granted:'yes',denied:'no',default:'pending'})[window.Notification?.permission]||'na']);
  }
@@ -475,7 +538,10 @@ function setupChecklist(){
  observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-choice','data-backup','data-remote','data-legacy','data-pdf','data-pdf-inland','data-local-avatar','data-photo']});
  const update=()=>{if(!document.hidden){paint();check('camera');check('geolocation')}};
  document.addEventListener('visibilitychange',update);update();
- const revealHash=()=>{const hash=window.location?.hash;if(['#revistaSettings','#chatPushSettings','#geophysicalPushSettings'].includes(hash)&&id('fsAlertSettings')){id('fsAlertSettings').open=true;requestAnimationFrame(()=>id(hash.slice(1))?.scrollIntoView({block:'center'}))}};
+ const revealHash=()=>{if(['#avisos','#notificaciones','#fsAlertSettings',...settings.map(([k])=>'#'+k)].includes(location.hash))requestAnimationFrame(()=>permissions.holder.scrollIntoView({block:'center'}))};
+ window.addEventListener('flysea-access-state',refreshSwitches);
+ window.addEventListener('storage',()=>setTimeout(refreshSwitches,0));
+ if(window.member?.admin)setTimeout(refreshSwitches,4000);
  addEventListener('hashchange',revealHash);revealHash();
 }
 async function badge(){
