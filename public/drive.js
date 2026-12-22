@@ -51,7 +51,7 @@ const centralBackup = (() => {
       };
     });
   }
-  async function send(kind,body={}){
+  async function sendOnce(kind,body={}){
     guard();
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),120000);
@@ -60,6 +60,28 @@ const centralBackup = (() => {
       return response.message;
     }finally{clearTimeout(timeout);}
   }
+  // Reuse the same bytes. The server checks the Drive checksum before uploading.
+  async function send(kind,body={}){
+    const delays=[5000,20000,60000];
+    for(let attempt=0;;attempt++){
+      try{return await sendOnce(kind,body)}
+      catch(error){
+        const code=error?.context?.status||error?.status;
+        if(kind==='missing'||attempt>=delays.length||document.hidden||!navigator.onLine||
+           (code&&![408,429,500,502,503,504].includes(Number(code))))throw error;
+        guard();
+        const ms=delays[attempt];
+        if(label)label.textContent='Reintento en '+(ms/1000)+' s';
+        if(button)button.dataset.backup='Reintentando';
+        await new Promise(resolve=>setTimeout(resolve,ms));
+        guard();
+        if(document.hidden||!navigator.onLine)throw error;
+        const fresh=await consent();
+        if(!fresh.enabled||fresh.owner!==uid||fresh.changed!==copyConsent)throw error;
+      }
+    }
+  }
+  let copyConsent;
   async function runCopy(force=false){
     if(!uid||running||document.hidden||!navigator.onLine)return;
     running=true;
@@ -76,6 +98,7 @@ const centralBackup = (() => {
       }
       show(state);
       if(!state.enabled||state.owner!==uid)return;
+      copyConsent=state.changed;
       const data={...Account.snapshot(),licenses:{},files:[]};
       for(const key of ['licenseWater','sharedLicense',...['','license-sea-','license-inland-'].flatMap(p=>['start','expiry','reviewed'].map(k=>p+k))]){
         data.licenses[key]=localStorage.getItem(prefix+key);
@@ -110,13 +133,17 @@ const centralBackup = (() => {
       local=false;
       progress('Verificando bitácora y archivos…');
       await send('journal',new Blob([JSON.stringify(data)],{type:'application/json'}));
-      localStorage.setItem(marker,digest);
-      const finalState=await consent();show(finalState);return finalState.status==='Verificado';
+      const finalState=await consent();show(finalState);
+      if(!finalState.enabled||finalState.changed!==copyConsent||finalState.status!=='Verificado')return false;
+      localStorage.setItem(marker,digest);return true;
     }catch{
       if(local)await send('missing').catch(()=>{});
       if(label){
         const latest=await consent().catch(()=>null);
         if(latest)show(latest);
+        if(latest?.enabled&&latest.status==='Conexión con Drive pendiente'){
+          label.textContent='Conexión pendiente · Se reintentará con FLYSEA abierta';
+        }
         if(!latest||(latest.enabled&&['En curso','Pendiente'].includes(latest.status)))
           label.textContent='Pendiente · Se reintentará con FLYSEA abierta';
       }

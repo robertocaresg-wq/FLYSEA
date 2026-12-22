@@ -225,15 +225,15 @@ window.addEventListener("storage",e=>{if(e.key===choiceKey)reloadState()});
  refreshZone();document.addEventListener("visibilitychange",refreshZone);
  setInterval(refreshZone,15*60000);
 })();
-const releaseId="2026-12-22-compact-alerts",releaseKey="flysea-release-seen:"+A.uid;
+const releaseId="2026-12-22-drive-retry",releaseKey="flysea-release-seen:"+A.uid;
 function release(){
  if(document.hidden||document.documentElement.classList.contains("locked")||document.getElementById("releaseNotice"))return;
  try{if(localStorage.getItem(releaseKey)===releaseId)return}catch{}
  const n=document.createElement("aside");n.id="releaseNotice";n.setAttribute("role","status");
  n.style.cssText="position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:50%;transform:translateX(-50%);width:min(90vw,400px);box-sizing:border-box;z-index:19999;background:#14243c;color:white;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;font:13px system-ui;box-shadow:0 3px 15px #0004";
  const t=document.createElement("div");t.style.flex="1";const b=document.createElement("strong");b.textContent="Aplicación actualizada";
- const p=document.createElement("div");p.textContent="22/12/2026 · Todos tus avisos en un panel. Autoriza los seleccionados o apaga cada uno por separado.";
- const link=document.createElement("a");link.href="./perfil.html#avisos";link.textContent="Ver avisos";link.style.color="#b9e7ff";
+ const p=document.createElement("div");p.textContent="22/12/2026 · Si se interrumpe la conexión, FLYSEA reintentará el respaldo en Drive mientras esté abierta.";
+ const link=document.createElement("a");link.href="./perfil.html#fsDriveStatus";link.textContent="Ver respaldo";link.style.color="#b9e7ff";
  t.append(b,p,link);
  const x=document.createElement("button");x.type="button";x.textContent="Cerrar";x.style.cssText="width:auto!important;margin:0!important;padding:7px!important;font-size:12px!important";
  const dismiss=()=>{try{localStorage.setItem(releaseKey,releaseId)}catch{}n.remove()};x.onclick=dismiss;link.onclick=dismiss;n.append(t,x);document.body.append(n)

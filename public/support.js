@@ -344,6 +344,13 @@ function setupChecklist(){
  row('photo','Foto de perfil',()=>id('localAvatar')||id('identityCard'),account.rows);
  
  row('backup','Estado de la copia',()=>id('fsDriveStatus')||id('actions'),backup.rows);
+ const openStatus=refs.get('backup').parentElement,normalStatus=openStatus.onclick;
+ openStatus.onclick=()=>{
+  if(window.member?.admin&&id('fsDriveStatus')?.dataset.backup==='Autorización de Google pendiente'){
+   location.href='./admin.html#respaldo';return
+  }
+  normalStatus()
+ };
  row('files','Archivos',()=>mine,help.rows);
  row('requests','Gestiones',()=>mine,help.rows);
  const settings=[['weatherPushSettings','Tiempo y tsunami'],['geophysicalPushSettings','Sismos'],['chatPushSettings','Mensajes'],['revistaSettings','Revista FLYSEA']];
@@ -498,7 +505,7 @@ function setupChecklist(){
   set('photo',photo?'Cargada':d.localAvatar==='empty'?'No cargada':'Sin confirmar',photo?'done':d.localAvatar==='empty'?'pending':'off');
   const drive=id('fsDriveStatus'),choice=drive?.dataset.choice||'unknown',backup=drive?.dataset.backup;
   set('drive',...choices[choice]);flag('drive',drive,'Respaldo · '+choices[choice][0],choices[choice][1]);
-  if(choice==='yes')set('backup',backup||'Sin confirmar',backup==='Verificado'?'done':backup==='En curso'?'work':backup==='Pendiente'?'pending':backup?'error':'off');
+  if(choice==='yes')set('backup',backup||'Sin confirmar',backup==='Verificado'?'done':['En curso','Reintentando'].includes(backup)?'work':['Pendiente','Conexión con Drive pendiente'].includes(backup)?'pending':backup?'error':'off');
   else set('backup',choice==='no'?'Desactivado':'Sin confirmar','off');
   if(supportRows){
    const waiting=supportRows.filter(r=>['file','task'].includes(r.kind)&&(!r.outcome||r.outcome==='failed')).length;
