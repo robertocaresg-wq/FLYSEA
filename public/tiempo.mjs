@@ -65,6 +65,54 @@ function cacheKey(s,sea){return [s[1],s[2],sea].join("|")}
 function zoneFor(s){return ["Aysén","Magallanes"].includes(s[3])?"America/Punta_Arenas":"America/Santiago"}
 function localNow(zone){const d=new Date();const format=(opt)=>new Intl.DateTimeFormat("sv-SE",{timeZone:zone,...opt}).format(d);return {day:format({year:"numeric",month:"2-digit",day:"2-digit"}),hour:Number(format({hour:"2-digit",hourCycle:"h23"}))}}
 function rowsFor(hourly,day){const result=[];if(!hourly)return result;hourly.time.forEach((time,i)=>{if(!time.startsWith(day+"T"))return;const r={time};for(const k of Object.keys(hourly))if(k!=="time"&&Number.isFinite(hourly[k]?.[i]))r[k]=hourly[k][i];result.push(r)});return result}
+const uvScale=[
+  [3,"0–2","Bajo","#69e69a"],[6,"3–5","Moderado","#ffe264"],
+  [8,"6–7","Alto","#ffab54"],[11,"8–10","Muy alto","#ff8787"],
+  [Infinity,"11+","Extremo","#d1a6ff"]
+];
+function uvPanel(rows,current){
+ const panel=$("section","tw-uv"),head=$("div","tw-uv-head");
+ const valid=r=>Number.isFinite(r.uv_index)&&r.uv_index>=0;
+ const level=r=>uvScale.find(([limit])=>Math.round(r.uv_index)<limit);
+ const hour=r=>r.time.slice(11,16);
+ head.append($("span","tw-caption","Índice UV · "+hour(current)));
+ const badge=$("strong","tw-uv-badge","Sin datos");
+ if(valid(current)){
+   const [,,label,color]=level(current);
+   badge.textContent=Math.round(current.uv_index)+" · "+label;
+   badge.style.backgroundColor=color;
+ }
+ head.append(badge);
+ panel.append(head);
+ const samples=rows.filter(valid);
+ if(!samples.length)return panel;
+ const peak=samples.reduce((a,b)=>b.uv_index>a.uv_index?b:a);
+ const partial=samples.length!==rows.length;
+ const max=Math.round(peak.uv_index);
+ panel.append($("div","tw-uv-note",(partial?"Máximo disponible":"Máximo del día")+" · "+max+(max?" a las "+hour(peak):"")+(partial?" · Datos parciales":"")));
+ const graph=$("div","tw-uv-graph");
+ graph.setAttribute("aria-hidden","true");
+ for(const r of rows){
+   const column=$("div","tw-uv-col"),bar=$("span");
+   if(valid(r)){
+     bar.style.height=Math.max(3,48*r.uv_index/Math.max(11,peak.uv_index))+"px";
+     bar.style.backgroundColor=level(r)[3];
+   }else bar.textContent="–";
+   if(r===current)column.classList.add("tw-uv-selected");
+   const h=Number(r.time.slice(11,13));
+   column.append(bar,$("small","",h%4===0?hour(r).slice(0,2):""));
+   graph.append(column);
+ }
+ const legend=$("div","tw-uv-legend");
+ for(const [,range,label,color] of uvScale){
+   const item=$("span","",range);
+   item.style.borderColor=color;
+   item.append($("div","",label));
+   legend.append(item);
+ }
+ panel.append(graph,legend);
+ return panel;
+}
 function style(host){const e=$("style");e.textContent=`
 .time-dashboard{max-width:760px;width:100%;margin:auto;color:inherit;font:15px/1.4 system-ui;overflow-wrap:normal;padding:0;box-sizing:border-box}
 .time-dashboard *{box-sizing:border-box;min-width:0}.time-dashboard h2{margin:0 0 8px;font-size:24px;line-height:1.2}.time-dashboard h3{margin:0 0 6px;font-size:16px;line-height:1.25}.time-dashboard small{font-size:12px;opacity:.83;color:inherit}
@@ -131,6 +179,18 @@ html.light .time-dashboard{--tile:#eef3f8;--ink:#162433;--sky:#00669e;--hot:#b64
 .tw-list .tw-wind{font-size:.79em;gap:3px;justify-content:center}
 .tw-list .tw-wind svg{width:clamp(15px,6cqi,27px)}
 @container(max-width:290px){.tw-list .tw-wind,.tw-rainline{flex-direction:column;text-align:center}.tw-wet{text-align:center}.tw-view .tw-blue{padding:13px}.tw-list button.tw-choice{padding-inline:3px}}
+.tw-uv{margin-top:12px;border-top:1px solid #849bad55;padding-top:10px}
+.tw-uv-head{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.tw-uv-badge{font-size:14px;padding:3px 9px;border-radius:20px;color:#101827;background:#dde6ee}
+.tw-uv-note{font-size:13px;margin-top:3px}
+.tw-uv-graph{display:flex;gap:2px;margin:8px 0}
+.tw-uv-col{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;height:70px}
+.tw-uv-col span{width:100%;border-radius:4px;box-shadow:inset 0 0 0 1px #10223b22}
+.tw-uv-col small{height:17px;font:11px/17px system-ui}
+.tw-uv-selected{background:#739ebf33;border-radius:4px;outline:1px solid currentColor}
+.tw-uv-legend{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;text-align:center;font:600 clamp(10px,3.1cqi,13px)/1.4 system-ui}
+.tw-uv-legend span{border-top:4px solid;padding-top:3px;overflow-wrap:anywhere}
+.tw-uv-legend div{font-weight:400}
 `;host.append(e)}
 export function weatherPanel(host,sites,sea,searchPanel){
  if(!sites.length)throw Error("No hay sectores");host.classList.add("time-dashboard");style(host);
@@ -233,7 +293,7 @@ export function weatherPanel(host,sites,sea,searchPanel){
  const rain=upcoming.find(r=>r.precipitation>0);
  const note=rain?"Precipitaciones previstas a las "+rain.time.slice(11,16):upcoming.every(r=>r.precipitation===0)?"Sin precipitaciones entre las "+current.time.slice(11,16)+" y las "+(Number(upcoming.at(-1).time.slice(11,13))+1)+":00":"Precipitaciones sin datos completos";
  caption.append($("span","tw-sub",selectedDay===now.day?"Hoy":dateLabel(selectedDay,{day:"numeric",month:"short"})));
- hours.append(caption,$("div","tw-note",note),strip);
+ hours.append(caption,$("div","tw-note",note),strip,uvPanel(rows,current));
  const choice=active=>{
    const b=$("button","tw-choice");b.type="button";b.setAttribute("aria-pressed",String(active));return b
  };
