@@ -91,17 +91,11 @@ function draw(canvas,p){
  for(let y=r;y>=-r;y--)ctx.lineTo((2*p.light-1)*Math.sqrt(r*r-y*y),y);
  ctx.closePath();ctx.fillStyle="rgba(4,17,34,.90)";ctx.fill();ctx.restore();
 }
-function fit(){
- const label=button.querySelector("span");
- const gap=parseFloat(getComputedStyle(weather.parentNode).rowGap)||0;
- const available=weather.clientHeight+Math.max(0,gap*2-6)-label.offsetHeight-2;
- button.style.setProperty("--disc",Math.max(22,Math.min(58,available))+"px");
-}
 function refresh(){
  const p=phase(new Date());
  button.querySelector("span").textContent=p.text;
  button.setAttribute("aria-label",p.text+". Abrir calendario lunar");
- draw(button.querySelector("canvas"),p);button.hidden=false;fit();
+ draw(button.querySelector("canvas"),p);button.hidden=false;
 }
 let date=new Date();
 function localDay(offset){return new Date(date.getFullYear(),date.getMonth(),date.getDate()+offset)}
@@ -148,7 +142,7 @@ get("[data-today]").onclick=()=>{date=new Date();render()};
 for(const [selector,delta] of [["[data-prev]",-1],["[data-next]",1]])get(selector).onclick=()=>{date=new Date(date.getFullYear(),date.getMonth()+delta,1,12);render()};
 sheet.onclick=e=>{if(e.target!==sheet)return;const b=sheet.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)sheet.close()};
 function sync(){if(!document.hidden){refresh();if(sheet.open)render()}}
-refresh();new ResizeObserver(fit).observe(weather);
+refresh();
 new MutationObserver(sync).observe(weather,{attributes:true,attributeFilter:["data-lat","data-lon"]});
 new MutationObserver(()=>{if(sheet.open)details()}).observe(place,{childList:true});
 document.addEventListener("visibilitychange",sync);window.addEventListener("pageshow",sync);setInterval(()=>{if(!document.hidden){refresh();if(sheet.open)details()}},60000);

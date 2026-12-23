@@ -439,14 +439,14 @@ html body.home>header>a[href*="sernapesca.cl/manuales_y_publicaciones/temporadas
 </style>
 <style id="moonUI">
 html body.home #localWeather{position:relative}
-html body.home #localWeather:has(#homeMoon:not([hidden])){padding-right:clamp(79px,23vw,106px)}
+html body.home #localWeather{--moon-size:clamp(56px,17vw,76px)}
 html body.home #localWeather #homeMoon:not([hidden]){
- position:absolute;right:0;top:50%;transform:translateY(-50%);width:clamp(76px,22vw,102px);
+ position:relative;flex:0 0 clamp(76px,22vw,102px);width:clamp(76px,22vw,102px);height:auto!important;
  display:flex;flex-direction:column;align-items:center;justify-content:center;
- gap:2px;padding:0;margin:0;min-height:0;border:none;background:transparent!important;color:white!important;
+ gap:2px;padding:0;margin:clamp(-10px,calc(4px - var(--step,5px)),0px) 0 clamp(-10px,calc(4px - var(--step,5px)),0px) auto;min-height:0;border:none;background:transparent!important;color:white!important;
  font:600 11px/1.1 system-ui;text-shadow:0 1px 3px #000;cursor:pointer
 }
-#homeMoon canvas{width:var(--disc,42px);height:var(--disc,42px);filter:drop-shadow(0 1px 3px #00182f66)}
+#homeMoon canvas{flex:none;width:var(--moon-size)!important;height:var(--moon-size)!important;filter:drop-shadow(0 1px 3px #00182f66)}
 #homeMoon span{text-wrap:balance;white-space:normal}
 html body.home #moonSheet{box-sizing:border-box;width:min(94vw,424px);max-height:89dvh;padding:0 14px 16px;border:1px solid #63879e;border-radius:20px;background:#0c2538;color:white;overflow:auto;overscroll-behavior:contain;font:14px/1.4 system-ui}
 #moonSheet::backdrop{background:#00101dbb}
@@ -551,7 +551,7 @@ html body.home>header .modes{container-type:inline-size}
  <div data-upcoming></div>
  <small>Hora del dispositivo. Estimación solunar orientativa, sin garantía de capturas.</small>
 </dialog>
-<script defer src="./astro.js"></script><script defer src="./luna.js?v=1"></script>
+<script defer src="./astro.js"></script><script defer src="./luna.js?v=2"></script>
 <dialog id="flyInstallDialog" aria-labelledby="installTitle">
 <div class="installHeader"><h2 id="installTitle">Instalar FLYSEA</h2><button type="button" id="closeInstall">Cerrar</button></div>
 <p id="installIntro"></p>
