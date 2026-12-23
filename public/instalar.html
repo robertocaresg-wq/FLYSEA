@@ -1,0 +1,32 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./flysea-icon-v8-180.png">
+<meta name="theme-color" content="#102a36">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FLYSEA">
+<title>Instalar FLYSEA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(165deg,#174959,#0a1c29);color:#f4fafb;font:17px/1.45 system-ui;min-height:100vh}main{max-width:490px;margin:auto;padding:clamp(18px,6vw,32px)}header,li,a,button{display:flex;align-items:center;gap:14px}img{border-radius:19px}b{letter-spacing:.16em;color:#8cf1db}h1{font-size:29px;line-height:1.1;margin:4px 0}ol{list-style:none;padding:0;counter-reset:paso}li{counter-increment:paso;border-top:1px solid #ffffff30;padding:15px 0}li:before{content:counter(paso);display:grid;place-items:center;background:#8cf1db;color:#102a36;border-radius:50%;width:32px;height:32px;flex:none;font-weight:700}small,summary{color:#c1e2e8;font-size:15px}summary{cursor:pointer;padding:10px 0}svg{width:21px;vertical-align:middle;color:#8cf1db}a,button{font:inherit;font-weight:700;justify-content:center;color:#8cf1db;border:1px solid #8cf1db80;padding:12px;border-radius:14px;text-decoration:none;width:100%;margin:14px 0}button{background:#8cf1db;color:#102a36;cursor:pointer}[hidden]{display:none}
+</style>
+<script>
+let installOffer;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installOffer=e;document.querySelector('#install')?.removeAttribute('hidden')});
+if(navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches)location.replace('./');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
+</script></head><body><main>
+<header><img src="./flysea-icon-v8-180.png" alt="" width="72" height="72"><div><b>FLYSEA</b><h1>Instalar la app</h1></div></header>
+<p id="intro">Agrega FLYSEA a tu pantalla de inicio para abrirla desde su ícono.</p>
+<button id="install" hidden>Instalar FLYSEA</button>
+<section id="ios"><strong>iPhone o iPad · Safari</strong><ol>
+<li><div>Abre esta página en <strong>Safari</strong> y toca <strong>Compartir</strong> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V2m-5 5 5-5 5 5M7 10H3v12h18V10h-4"/></svg>. Si no aparece, abre el menú de tres puntos.</div></li>
+<li><div>Elige <strong>Agregar a inicio</strong> o <strong>Añadir a pantalla de inicio</strong>. Si falta la opción, busca en <strong>Editar acciones</strong>.</div></li>
+<li><div>Activa <strong>Abrir como app web</strong> si aparece y toca <strong>Agregar</strong> o <strong>Añadir</strong>.</div></li></ol></section>
+<details id="other"><summary>Android y computador</summary><p>En Chrome o Edge abre el menú y elige Instalar aplicación o Agregar a pantalla de inicio. También puedes usar el ícono de instalación de la barra de direcciones.</p></details>
+<p role="status"></p><small>Al abrir la app por primera vez, puede que debas iniciar sesión otra vez. Si administras FLYSEA, elige Entrar con PIN. Necesitas conexión para verificar el acceso.</small>
+<a href="./">Abrir FLYSEA</a></main>
+<script>
+const button=document.querySelector('#install');
+if(installOffer)button.hidden=false;
+if(/Android/.test(navigator.userAgent)){document.querySelector('#other').open=true;document.querySelector('#ios').hidden=true}
+button.onclick=async()=>{if(!installOffer)return;const p=installOffer;installOffer=null;button.hidden=true;try{await p.prompt();await p.userChoice}catch{document.querySelector('#other').open=true}};
+addEventListener('appinstalled',()=>{button.hidden=true;document.querySelector('[role=status]').textContent='FLYSEA instalada. Ya puedes abrirla desde su ícono.'});
+</script></body></html>

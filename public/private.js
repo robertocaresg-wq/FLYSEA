@@ -240,6 +240,11 @@
     lock();
     document.body.innerHTML='<main id="fsLogin"><img width="72" src="./flysea-icon-v8-192.png" alt=""><h1>FLYSEA</h1><h2>Acceso privado</h2><form><label>Nombre<input name="nickname" autocomplete="name" maxlength="60" required pattern=".*\\S.*"></label><label>Correo electrónico<input type="email" name="mail" autocomplete="email" maxlength="254" required></label><button>Solicitar acceso</button></form><p role="status"></p><small>El administrador autoriza cada navegador. No se enviarán correos. Tu sesión quedará guardada aquí. Registramos las solicitudes y la actividad de acceso.</small></main>';
     const form=document.querySelector('#fsLogin form'),status=document.querySelector('#fsLogin p');
+    const appLink=document.createElement('a');
+    appLink.href='./instalar.html';
+    appLink.textContent='Instalar FLYSEA';
+    appLink.style.cssText='display:flex;justify-content:center;align-items:center;min-height:44px;border:1px solid currentColor;border-radius:12px;color:inherit;font-weight:650;text-decoration:none;margin:10px 0';
+    if(!navigator.standalone&&!matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches)form.before(appLink);
     if(panel){
       adminLogin();
       if(message)status.textContent=message;
@@ -296,13 +301,9 @@
     const alternate=document.createElement('a');
     alternate.href='./admin.html?ingreso=pin';
     alternate.style.cssText='display:block;margin:12px 0;color:#8cf1db';
-    alternate.textContent='Acceso de administrador';
-    function showOption(){
-      if(form.mail.value.trim().toLowerCase()===ownerMail)form.after(alternate);
-      else alternate.remove();
-    }
-    form.mail.oninput=showOption;
-    showOption();
+    alternate.textContent='Entrar con PIN · Administración';
+    alternate.style.cssText=appLink.style.cssText;
+    form.before(alternate);
     status.textContent=message;
     const button=form.querySelector('button');
     const pendingKey='flysea-pending-device';
