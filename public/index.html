@@ -426,6 +426,16 @@ html body.home>footer{margin:0 auto;line-height:1.15;font-size:12px}
  html body.home>header .forecastNotice{grid-area:2/4/6/7}
  html body.home>header .modes #fishAccess{width:100%;padding:4px!important;min-height:60px!important}
 }
+/* Enlace oficial de temporadas y vedas al pie de la portada. */
+html body.home>header>a[href*="sernapesca.cl/manuales_y_publicaciones/temporadas-de-pesca-recreativa"]{
+ grid-column:1/-1;grid-row:auto;order:99;justify-self:stretch;
+ width:100%;min-width:0;box-sizing:border-box;margin:0!important;
+ display:flex!important;align-items:center;justify-content:center;
+ min-height:44px;padding:8px 10px;text-align:center;line-height:1.25;
+ font-size:clamp(13px,3.4vw,15px);font-weight:600;color:white!important;
+ background:#103348cc;border:1px solid #ffffff40;border-radius:12px;
+ text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere
+}
 </style>
 </head>
   <body class="home">
