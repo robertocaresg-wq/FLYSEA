@@ -154,7 +154,7 @@
       status.textContent='Abre esta página en el navegador donde ya tienes sesión. Si no tienes sesión, solicita un enlace de verificación.';
     }
     recover.onclick=async()=>{
-      if(access.elements.email.value.trim().toLowerCase()!==ownerMail){status.textContent="Escribe el correo de administrador para solicitar el enlace.";return;}
+      if(access.elements.email.value.trim().toLowerCase()!==ownerMail){status.textContent="Para crear tu PIN, abre Administración en el dispositivo donde ya tienes sesión.";return;}
       recover.disabled=true;
       status.textContent='Solicitando enlace…';
       try{
@@ -176,9 +176,9 @@
       status.textContent='Verificando…';
       try{
         const email=access.elements.email.value.trim().toLowerCase();
-        if(email!==ownerMail){status.textContent='Comprueba el correo de administrador.';return;}
+        if(legacy&&email!==ownerMail){status.textContent='Comprueba el correo de administrador.';return;}
         if(!legacy){
-          const {data,error}=await client.functions.invoke('flysea-admin-pin',{body:{action:'enter',email,pin:access.elements.password.value}});
+          const {data,error}=await client.functions.invoke(email===ownerMail?'flysea-admin-pin':'flysea-personal-pin',{body:{action:'enter',email,pin:access.elements.password.value}});
           if(error){
             const code=error.context?.status;
             status.textContent=code===429?'Límite de intentos. Espera una hora o recupera tu PIN por correo.':code===401?'PIN incorrecto o aún sin crear. Si es tu primera vez, elige Crear o recuperar PIN por correo.':'No se pudo conectar al servicio de PIN. Vuelve a intentarlo.';
@@ -202,11 +202,12 @@
       }
     };
   }
-  function passwordSettings(){
+  function passwordSettings(personal=false){
     const box=document.createElement('details');
     box.open=new URLSearchParams(location.search).get('clave')==='1';
     box.style.cssText='margin:16px 0;padding:16px;background:#163b49;color:white;border-radius:16px';
     box.innerHTML='<summary>Crear o cambiar PIN</summary><form method="post"><p>Elige 4 dígitos. El PIN sustituye la contraseña anterior. Tras cinco fallos se bloquea una hora.</p><label>Nuevo PIN<input type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" name="first" autocomplete="new-password" required></label><label>Repite el PIN<input type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" name="repeat" autocomplete="new-password" required></label><button>Guardar PIN</button><p role="status"></p></form>';
+    if(personal)box.querySelector('p').textContent='Elige cuatro dígitos para entrar a Administración. Tus sesiones seguirán abiertas. Después de cinco intentos fallidos, el ingreso por PIN se pausa una hora.';
     for(const field of box.querySelectorAll('input'))field.style.cssText='display:block;width:100%;box-sizing:border-box;font-size:16px;padding:12px;margin:6px 0 14px;border-radius:10px';
     const form=box.querySelector('form'), status=form.querySelector('[role=status]');
     form.onsubmit=async event=>{
@@ -224,6 +225,12 @@
         const check=await client.rpc('fs_access',{panel:true});
         if(check.error||!check.data?.admin)throw Error();
         Account.guard();
+        if(personal){
+          const result=await client.rpc('fs_my_pin',{new_pin:password});
+          if(result.error||result.data!=='saved')throw Error();
+          status.textContent='PIN guardado. Puedes seguir usando FLYSEA con tu sesión actual.';
+          return;
+        }
         const {error}=await client.functions.invoke('flysea-admin-pin',{body:{action:'setup',email:ownerMail,pin:password}});
         if(error)throw error;
         status.textContent='PIN guardado. Ingresa con tu correo y PIN de cuatro dígitos.';
@@ -433,7 +440,25 @@
       if(!started){
         started=true;
         window.member=result.data;
-        if(panel&&result.data.admin)passwordSettings();
+        if(result.data.admin){
+          const personal=session.user.email?.toLowerCase()!==ownerMail;
+          if(panel&&!personal)passwordSettings();
+          if(personal&&(panel||document.body.classList.contains("home"))){
+            client.rpc('fs_my_pin',{new_pin:null}).then(({data,error})=>{
+              if(error||!['pending','ready'].includes(data))return;
+              Account.guard();
+              if(panel){passwordSettings(true);return}
+              if(data!=='pending')return;
+              const notice=document.createElement('aside');
+              notice.style.cssText='position:relative;z-index:3;margin:8px auto;padding:12px;width:min(94%,500px);box-sizing:border-box;background:#14364a;color:white;border-radius:14px;text-align:center';
+              const link=document.createElement('a');
+              link.href='./admin.html?clave=1';link.style.cssText='color:white;display:block;padding:10px;font-weight:600';
+              link.textContent='Crea tu PIN de 4 dígitos para Administración. Tu sesión seguirá abierta.';
+              const later=document.createElement('button');later.type='button';later.textContent='Más tarde';later.onclick=()=>notice.remove();
+              notice.append(link,later);document.querySelector('header').before(notice);
+            }).catch(()=>{});
+          }
+        }
         const scripts=document.querySelectorAll('script[data-private]');
         const optional=[];
         for(const node of scripts){
