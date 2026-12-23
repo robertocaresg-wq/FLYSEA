@@ -200,6 +200,9 @@ window.addEventListener("storage",e=>{if(e.key===choiceKey)reloadState()});
    let push=await ready.pushManager.getSubscription();
    const info=await settings({device:push?.endpoint||null});
    on=!!info?.subscribed;
+   if(action==="sync"&&!on&&push&&localStorage.getItem(pref)==="yes"&&Notification.permission==="granted"){
+    const s=push.toJSON();on=!!(await rpc("fs_weather_resume",{device:s.endpoint,p256:s.keys.p256dh,secret:s.keys.auth}));
+   }
    if(action!=="on"&&!on){message=localStorage.getItem(pref)==="no"?"No autorizado en este teléfono":"Pendiente de autorización";return}
    if(Notification.permission!=="granted"){
     await settings({device:push?.endpoint||null,onoff:false});on=false;message="Permiso del teléfono desactivado";return
