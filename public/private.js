@@ -294,7 +294,7 @@
     system.onchange=apply;
     apply();
     const alternate=document.createElement('a');
-    alternate.href='./admin.html';
+    alternate.href='./admin.html?ingreso=pin';
     alternate.style.cssText='display:block;margin:12px 0;color:#8cf1db';
     alternate.textContent='Acceso de administrador';
     function showOption(){
@@ -345,7 +345,7 @@
         if(await resume())return;
         if(create&&!pending){
           const mail=form.mail.value.trim().toLowerCase();
-          if(mail===ownerMail)return location.assign('./admin.html');
+          if(mail===ownerMail)return location.assign('./admin.html?ingreso=pin');
           if(!form.nickname.value.trim()){status.textContent='Escribe tu nombre.';return}
           const bytes=crypto.getRandomValues(new Uint8Array(32));
           const proof_key=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
@@ -422,6 +422,9 @@
       if(result.error)throw result.error;
       if(!result.data){
         lock();
+        if(session.user.email?.toLowerCase()===ownerMail){
+          return location.replace('./admin.html?ingreso=pin');
+        }
         if(panel)return location.replace('./perfil.html');
         await client.auth.signOut({scope:'local'});
         return login('Acceso no autorizado.');
@@ -461,6 +464,13 @@
       document.body.innerHTML='<main id="fsLogin"><p>No se pudo verificar la sesión. Necesitas conexión para continuar.</p><button>Reintentar</button></main>';
       document.querySelector('#fsLogin button').onclick=()=>location.reload();
     }finally{checking=false}
+  }
+  // Reauthenticate without trusting or erasing a previous browser session.
+  // Private scripts still require a successful fs_access check after sign-in.
+  if(panel && returnUrl.searchParams.get('ingreso')==='pin' && !callback && !linkError){
+    history.replaceState(history.state,'','./admin.html');
+    login('Ingresa de nuevo con tu correo de administrador y tu PIN de 4 dígitos.');
+    return;
   }
   await verify();
 })();
