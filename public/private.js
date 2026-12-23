@@ -163,8 +163,10 @@
         });
         if(error)throw error;
         status.textContent='Abre el enlace en este navegador y entra en Administración para crear tu PIN de cuatro dígitos.';
-      }catch{
-        status.textContent='No se pudo enviar el enlace. Si tienes una sesión abierta, usa ese navegador. De lo contrario, hay que restablecer el envío de correo.';
+      }catch(error){
+        status.textContent=error?.status===429||error?.code==='over_email_send_rate_limit'
+          ? 'Límite temporal de correos. Si ya abriste el enlace, vuelve a ese navegador y busca Crear o cambiar PIN en Administración. Si no tienes sesión, espera antes de solicitar otro enlace.'
+          : 'No se pudo enviar el enlace. Comprueba la conexión. Si ya entraste, abre Administración en ese navegador y elige Crear o cambiar PIN.';
       }finally{recover.disabled=false}
     };
     access.onsubmit=async event=>{
