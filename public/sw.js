@@ -1,4 +1,4 @@
-const cacheName = "flysea-shell-3.4-145";
+const cacheName = "flysea-shell-3.4-146";
 const shell = ["instalar.html","private.js?v=app-5","chat-notify.js","support.js","revista.js?v=1","private.js","private.css","notices.mjs","geophysical-notice.js",
   "pdfjs/pdf.min.mjs","pdfjs/pdf.worker.min.mjs","revision.css","revision.mjs","licencias.mjs","alertas.mjs","exifr.js","fuentes-oficiales.json","catalogo-especies-borrador.json","flysea-icon-v8-180.png","flysea-icon-v8-192.png","flysea-icon-v8-512.png",
   "./",
@@ -33,7 +33,7 @@ const shell = ["instalar.html","private.js?v=app-5","chat-notify.js","support.js
 // Refresh the cached fishing entry with the compact weather header.
 const initial = ["instalar.html","private.js?v=app-5","flysea-icon-v8-180.png","tiempo.mjs?v=8","revista.js?v=1","./","index.html","mar.html","mosca.html","perfil.html","geophysical-notice.js?v=8",
  "private.js?v=rapido-2","private.css?v=3.4.24","config.js","supabase.js","591.supabase.js","cuenta.js?v=3.4.24",
- "distribucion.js?v=icon8","mobile.css?v=2.9-rc1","mobile.css?v=rc4-36","revision.css?v=3.4.24",
+ "distribucion.js?v=icon9","mobile.css?v=2.9-rc1","mobile.css?v=rc4-36","revision.css?v=3.4.24",
  "revision.mjs?v=3.4.135&lic=2","chat-notify.js?v=4","licencias.mjs","alertas.mjs","notices.mjs?v=2","support.js?v=7","inicio.js?v=34","drive.js?v=41","capture.js?v=ley-43", "app.js?v=entrada-72","manifest.webmanifest","flysea-icon-v8-192.png","flysea-icon-v8-512.png"];
 const paths = new Set(
   shell.map((s) => new URL(s, self.location.href).pathname),

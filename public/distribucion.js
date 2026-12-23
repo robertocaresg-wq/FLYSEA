@@ -23,6 +23,7 @@
     if(!installDialog?.isConnected)return;
     const already=installed();
     byId("installIntro").textContent = already ? "FLYSEA ya está instalada en este dispositivo. Puedes compartir el enlace para instalarla en otro." : "Instala FLYSEA gratis en la pantalla de inicio de tu dispositivo.";
+    byId("nativeInstall").textContent=platform==="android"?"Instalar en Android":"Instalar aplicación";
     byId("nativeInstall").hidden=already||!installEvent||chosenPlatform!==platform||platform==="ios";
     for(const [key,suffix] of Object.entries(platforms)){
       const selected=chosenPlatform===key;
