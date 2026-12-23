@@ -242,9 +242,9 @@
     const form=document.querySelector('#fsLogin form'),status=document.querySelector('#fsLogin p');
     const appLink=document.createElement('a');
     appLink.href='./instalar.html';
-    appLink.textContent='Instalar FLYSEA';
+    appLink.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>';appLink.title='Instalar FLYSEA';appLink.setAttribute('aria-label','Instalar FLYSEA');
     appLink.style.cssText='display:flex;justify-content:center;align-items:center;min-height:44px;border:1px solid currentColor;border-radius:12px;color:inherit;font-weight:650;text-decoration:none;margin:10px 0';
-    if(!navigator.standalone&&!matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches)form.before(appLink);
+    if(!navigator.standalone&&!matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches){appLink.style.width='44px';appLink.style.float='right';document.querySelector('#fsLogin').prepend(appLink);}
     if(panel){
       adminLogin();
       if(message)status.textContent=message;
@@ -302,7 +302,7 @@
     alternate.href='./admin.html?ingreso=pin';
     alternate.style.cssText='display:block;margin:12px 0;color:#8cf1db';
     alternate.textContent='Entrar con PIN · Administración';
-    alternate.style.cssText=appLink.style.cssText;
+    alternate.style.cssText=appLink.style.cssText;alternate.style.width='100%';alternate.style.float='none';
     form.before(alternate);
     status.textContent=message;
     const button=form.querySelector('button');

@@ -17,19 +17,26 @@
   const installed = () => justInstalled || !!navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
   const platform = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints>1) ? "ios" : /Android/i.test(navigator.userAgent) ? "android" : "desktop";
   const byId = id => document.getElementById(id);
+  let chosenPlatform=platform;
+  const platforms={ios:'IOS',android:'Android',desktop:'Desktop'};
   function renderInstaller(){
     if(!installDialog?.isConnected)return;
     const already=installed();
     byId("installIntro").textContent = already ? "FLYSEA ya está instalada en este dispositivo. Puedes compartir el enlace para instalarla en otro." : "Instala FLYSEA gratis en la pantalla de inicio de tu dispositivo.";
-    byId("nativeInstall").hidden=already||!installEvent;
-    byId("installIOS").hidden=already||platform!=="ios";
-    byId("installAndroid").hidden=already||platform!=="android"||!!installEvent;
-    byId("installDesktop").hidden=already||platform!=="desktop"||!!installEvent;
+    byId("nativeInstall").hidden=already||!installEvent||chosenPlatform!==platform||platform==="ios";
+    for(const [key,suffix] of Object.entries(platforms)){
+      const selected=chosenPlatform===key;
+      byId("install"+suffix).hidden=!selected;
+      byId("choose"+suffix).setAttribute("aria-pressed",String(selected));
+    }
     byId("shareInstall").hidden=!navigator.share;
   }
   if(download&&installDialog){
     const status=byId("installStatus"),field=byId("installLink");
-    download.onclick=()=>{status.textContent="";field.hidden=true;renderInstaller();if(!installDialog.open)installDialog.showModal();};
+    for(const [key,suffix] of Object.entries(platforms)){
+      byId("choose"+suffix).onclick=()=>{chosenPlatform=key;status.textContent="";field.hidden=true;renderInstaller()};
+    }
+    download.onclick=()=>{chosenPlatform=platform;status.textContent="";field.hidden=true;renderInstaller();if(!installDialog.open)installDialog.showModal();};
     byId("closeInstall").onclick=()=>installDialog.close();
     byId("nativeInstall").onclick=async()=>{
       if(!installEvent)return;const pending=installEvent;installEvent=null;
