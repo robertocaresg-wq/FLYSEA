@@ -132,7 +132,15 @@
       referrerpolicy="no-referrer"
     />
     <h1>Mi perfil</h1><a href="./comunidad.html" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid currentColor;border-radius:10px;font-size:15px;letter-spacing:0;text-decoration:none">Comunidad · Mensajes</a>
-    <details id="fsAlertSettings"><summary>Configurar avisos</summary>
+    <details id="fsBirthday" hidden style="margin:12px 0;padding:12px;border:1px solid #8095a866;border-radius:14px;text-align:left">
+<summary style="cursor:pointer;font-weight:600">Cumpleaños <span style="font-weight:400">· Opcional</span></summary>
+<p style="font-size:14px">Guarda solo el día y el mes para recibir un saludo de FLYSEA por correo. Tu fecha tiene prioridad sobre Google Contactos.</p>
+<form style="display:grid;grid-template-columns:1fr 1.5fr;gap:8px">
+<label>Día<select required name="day" autocomplete="bday-day" style="width:100%;min-height:44px"><option value="">Día</option></select></label>
+<label>Mes<select required name="month" autocomplete="bday-month" style="width:100%;min-height:44px"><option value="">Mes</option></select></label>
+<button type="submit">Guardar</button><button type="button" data-remove>Quitar saludo</button>
+</form><div role="status" style="font-size:14px;margin-top:6px" aria-live="polite"></div></details>
+<details id="fsAlertSettings"><summary>Configurar avisos</summary>
     <section id="revistaSettings" style="padding:12px;margin:12px 0;border:1px solid #ffffff55;border-radius:13px;background:#142b40;color:white">
       <h2 style="font-size:16px">Revista FLYSEA</h2>
       <p>Recibe avisos de nuevas ediciones en este dispositivo, incluso con FLYSEA cerrada. Puedes cambiar esta elección sin afectar otros avisos.</p>
@@ -189,7 +197,37 @@
   <script src="./config.js"></script>
   <script src="./supabase.js"></script>
   <script src="./cuenta.js?v=3.4.24"></script>
-  <script data-private="./leaflet/leaflet.js"></script>
+  <script>(()=>{
+const root=document.getElementById('fsBirthday');
+if(!Account.uid||!Account.client)return;
+const f=root.querySelector('form'), day=f.elements.day,month=f.elements.month,msg=root.querySelector('[role=status]');
+const pad=n=>String(n).padStart(2,'0');
+'Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre'.split(' ').forEach((label,i)=>month.add(new Option(label,pad(i+1))));
+function days(){
+ const prev=day.value;day.length=1;
+ for(let i=1;i<=(month.value?new Date(2000,Number(month.value),0).getDate():31);i++)day.add(new Option(String(i),pad(i)));
+ day.value=prev;if(day.selectedIndex<0)day.selectedIndex=0;
+}
+month.onchange=days;days();
+let busy=false,loaded=false;
+async function call(action){
+ if(busy)return;busy=true;
+ for(const el of f.elements)el.disabled=true;
+ msg.textContent=action==='read'?'Consultando…':'Guardando…';
+ try{
+ Account.guard();
+ const {data,error}=await Account.client.rpc('flysea_my_birthday',{action,md:action==='save'?month.value+'-'+day.value:null});
+ Account.guard();if(error||!data)throw Error();
+ month.value=data.md?.slice(0,2)||'';days();day.value=data.md?.slice(-2)||'';
+ loaded=true;msg.textContent=action==='remove'?'Saludo de cumpleaños desactivado.':data.md?'Cumpleaños guardado.':'';
+ }catch{msg.textContent='No se pudo completar. Cierra y vuelve a abrir esta sección.';}
+ finally{busy=false;for(const el of f.elements)el.disabled=!loaded;}
+}
+f.onsubmit=e=>{e.preventDefault();if(loaded)call('save')};
+f.querySelector('[data-remove]').onclick=()=>{if(loaded&&confirm('¿Quitar tu fecha y desactivar el saludo de cumpleaños?'))call('remove')};
+root.ontoggle=()=>{if(root.open&&!loaded)call('read')};root.hidden=false;
+})();</script>
+<script data-private="./leaflet/leaflet.js"></script>
   <script data-private="./capture.js"></script>
   <script data-private="./drive.js?v=41"></script>
   <script data-private="./distribucion.js?v=share1"></script>
