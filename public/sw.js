@@ -181,8 +181,15 @@ self.addEventListener("push",event=>{
  }
  const chat=data.kind==="chat",test=chat&&data.test===true;
  const id=typeof data.id==="string"&&/^[a-f0-9-]{36}$/i.test(data.id)?data.id:"";
- const tag=chat?(test?"flysea-chat-test":id?"flysea-chat:"+id:"flysea-chat"):"flysea-access";
- const options=chat?{body:test?"Prueba de notificación de mensajes.":"Tienes un mensaje nuevo. Abre FLYSEA para leerlo.",icon:"./flysea-icon-v8-192.png",tag,renotify:true,data:{url:"./comunidad.html"}}:{body:"Nueva solicitud de acceso. Toca para revisar.",icon:"./flysea-icon-v8-192.png",tag:"flysea-access",renotify:true,data:{url:"./admin.html?pendientes=1"}};
+ const tag=chat?(test?"flysea-chat-test":id?"flysea-chat:"+id:"flysea-chat"):"flysea-access:"+crypto.randomUUID();
+ const options=chat?{body:test?"Prueba de notificación de mensajes.":"Tienes un mensaje nuevo. Abre FLYSEA para leerlo.",icon:"./flysea-icon-v8-192.png",tag,renotify:true,data:{url:"./comunidad.html"}}:{body:"Nueva solicitud de acceso. Toca para revisar.",icon:"./flysea-icon-v8-192.png",tag,data:{url:"./admin.html?pendientes=1"}};
+ if(!chat){
+  event.waitUntil((async()=>{
+   try{await self.registration.showNotification("FLYSEA",options)}
+   catch{await self.registration.showNotification("FLYSEA",{body:options.body,tag})}
+  })());
+  return;
+ }
  event.waitUntil(Promise.all([
  self.registration.showNotification("FLYSEA",options).then(()=>chat&&Number.isFinite(data.count)?applyChatBadge(data.count):undefined),
  self.clients.matchAll({type:"window",includeUncontrolled:true}).then(clients=>{if(chat)clients.forEach(c=>c.postMessage({kind:"chat"}))})
@@ -209,7 +216,7 @@ self.addEventListener("notificationclick",event=>{
   event.waitUntil((async()=>{const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});const existing=clients.find(c=>c.url===url||c.url===new URL("./",self.location.href).href);if(existing)return existing.focus();return self.clients.openWindow(url)})());return;
  }
  const chat=tag==="flysea-chat"||tag==="flysea-chat-test"||tag.startsWith("flysea-chat:");
- if(tag!=="flysea-access"&&!chat)return;
+ if(tag!=="flysea-access"&&!tag.startsWith("flysea-access:")&&!chat)return;
  event.notification.close();
  const url=new URL(chat?"./comunidad.html":"./admin.html?pendientes=1",self.location.href).href;
  event.waitUntil((async()=>{const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});const existing=clients.find(c=>c.url===url);if(existing)return existing.focus();return self.clients.openWindow(url)})());
