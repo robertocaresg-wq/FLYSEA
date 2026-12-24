@@ -11,7 +11,7 @@ with sync_playwright() as pw:
  assert not c.pages
  sw.evaluate("self.dispatchEvent(new PushEvent('push'))")
  sw.evaluate("""async()=>{for(let attempt=0;attempt<50;attempt++){
-   if((await self.registration.getNotifications()).some(n=>n.tag==='flysea-access'))return;
+   if((await self.registration.getNotifications()).some(n=>n.tag.startsWith('flysea-access:')))return;
    await new Promise(resolve=>setTimeout(resolve,100));
  }throw Error('Missing notification when closed')}""")
  print(sw.evaluate("async()=> (await self.registration.getNotifications()).map(n=>n.body)"))
