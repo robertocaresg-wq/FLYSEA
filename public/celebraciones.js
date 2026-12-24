@@ -59,22 +59,60 @@ function eventsFor({year:y,month:m,day:d}){
  return ids.map(id=>({id,title:themes[id][0],theme:themes[id][1]}));
 }
 function eventAt(now=new Date()){return eventsFor(chileDate(now))}
-if(typeof module!=="undefined"&&module.exports)module.exports={chileDate,eventsFor,eventAt,easter};
+// Calcular sólo el espacio libre; la escena nunca añade altura ni cubre texto o controles.
+function fitDecoration(welcomeRect,textRect,headerRect,obstacles,viewport){
+ const gap=4;
+ const right= Math.min(welcomeRect.right-gap,headerRect.right-gap,viewport.width-gap);
+ const available=Math.min(right-Math.max(welcomeRect.left+welcomeRect.width*.46,textRect.right+8,headerRect.left+gap),225,viewport.width*.42);
+ if(available<33||welcomeRect.height<=0)return null;
+ const left=right-available;
+ let top=headerRect.top+gap,bottom=headerRect.bottom-gap;
+ for(const r of obstacles){
+  if(r.right<=left||r.left>=right||r.width<=0||r.height<=0)continue;
+  if(r.bottom<=welcomeRect.top+1)top=Math.max(top,r.bottom+gap);
+  else if(r.top>=welcomeRect.bottom-1)bottom=Math.min(bottom,r.top-gap);
+  else return null;
+ }
+ // The art may use empty space on either side of the greeting, but never a control.
+ const height=Math.min(bottom-top,available/3,viewport.height*.10,75);
+ if(height<11)return null;
+ const y=Math.max(top,Math.min(welcomeRect.top+(welcomeRect.height-height)/2,bottom-height));
+ return {left:right-height*3,top:y,width:height*3,height,scale:height/100};
+}
+if(typeof module!=="undefined"&&module.exports)module.exports={chileDate,eventsFor,eventAt,easter,fitDecoration};
 if(typeof document==="undefined")return;
 const banner=document.getElementById("fsCelebration"),tagline=document.getElementById("fsHomeTagline");
 const title=document.getElementById("fsCelebrationTitle"),header=banner?.closest("header");
 if(!banner||!tagline||!title||!header)return;
-let last="",timer,sceneArea=null,scene=null;
+let last="",timer,sceneArea=null,scene=null,frame=0;
 const welcome=document.getElementById("welcome");
 function artNode(cls,parent=scene){
  const n=document.createElement("span");n.className=cls;parent.append(n);return n;
+}
+function layoutScene(){
+ frame=0;
+ if(!sceneArea||!welcome)return;
+ const range=document.createRange();range.selectNodeContents(welcome);
+ const rect=welcome.getBoundingClientRect(),text=range.getBoundingClientRect(),head=header.getBoundingClientRect();
+ const obstacles=Array.from(header.children).filter(node=>node!==welcome&&node!==sceneArea&&node.tagName!=="STYLE"&&node.tagName!=="SCRIPT"&&node.className!=="skyMotion"&&!node.hidden&&getComputedStyle(node).display!=="none").map(node=>node.getBoundingClientRect());
+ const fitted=fitDecoration(rect,text,head,obstacles,{width:document.documentElement.clientWidth,height:window.visualViewport?.height||window.innerHeight});
+ sceneArea.hidden=!fitted;
+ if(!fitted)return;
+ sceneArea.style.left=(fitted.left-head.left-header.clientLeft+header.scrollLeft)+"px";
+ sceneArea.style.top=(fitted.top-head.top-header.clientTop+header.scrollTop)+"px";
+ sceneArea.style.width=fitted.width+"px";
+ sceneArea.style.height=fitted.height+"px";
+ sceneArea.style.setProperty("--season-scale",String(fitted.scale));
+}
+function scheduleLayout(){
+ if(sceneArea&&!frame)frame=window.requestAnimationFrame(layoutScene);
 }
 function showScene(event){
  if(!welcome)return;
  if(!sceneArea){
   sceneArea=document.createElement("div");sceneArea.id="fsSeasonArea";
   scene=document.createElement("div");scene.id="fsSeasonScene";scene.setAttribute("aria-hidden","true");
-  welcome.before(sceneArea);sceneArea.append(scene,welcome);
+  sceneArea.hidden=true;sceneArea.setAttribute("aria-hidden","true");sceneArea.append(scene);header.append(sceneArea);
  }
  // A scene exists only while a celebration is active; no controls or weather data are covered.
  const kind=event.id==="fathers"?"heart":event.theme;
@@ -114,7 +152,8 @@ function showScene(event){
 }
 function removeScene(){
  if(!sceneArea)return;
- sceneArea.before(welcome);sceneArea.remove();sceneArea=scene=null;
+ if(frame)window.cancelAnimationFrame(frame);frame=0;
+ sceneArea.remove();sceneArea=scene=null;
 }
 function paint(){
  let selected=[];
@@ -128,9 +167,9 @@ function paint(){
   return;
  }
  // Si dos conmemoraciones coinciden, ambas quedan visibles.
- title.textContent=selected.map(e=>e.title).join(" · ");
+ title.textContent=selected.map(e=>e.title).join(" · ");banner.title=title.textContent;
  header.dataset.fsSeason=selected[0].theme;
- tagline.hidden=true;banner.hidden=false;showScene(selected[0]);
+ tagline.hidden=true;banner.hidden=false;showScene(selected[0]);scheduleLayout();
 }
 function tick(){
  clearTimeout(timer);
@@ -140,6 +179,16 @@ function tick(){
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});
 window.addEventListener("pageshow",tick);
-window.addEventListener("focus",tick);
+window.addEventListener("focus",()=>{tick();scheduleLayout()});
+window.addEventListener("resize",scheduleLayout,{passive:true});
+window.visualViewport?.addEventListener("resize",scheduleLayout,{passive:true});
+if(typeof ResizeObserver!=="undefined"){
+ const observer=new ResizeObserver(scheduleLayout);
+ observer.observe(header);
+ Array.from(header.children).forEach(node=>{if(node.tagName!=="STYLE"&&node.tagName!=="SCRIPT")observer.observe(node)});
+}
+if(typeof MutationObserver!=="undefined"&&welcome)new MutationObserver(scheduleLayout).observe(welcome,{childList:true,subtree:true,characterData:true});
+document.fonts?.ready.then(scheduleLayout);
 tick();
 })();
+
