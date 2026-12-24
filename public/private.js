@@ -70,6 +70,62 @@
 
 (async () => {
   const {client,uid}=Account;
+  async function birthRequest(params={}){
+    Account.guard();
+    const {data,error}=await client.rpc('flysea_birth_date',params).abortSignal(AbortSignal.timeout(12000));
+    Account.guard();
+    if(error||!data?.today)throw Error();
+    return data;
+  }
+  function birthForm(host,state,done){
+    const f=document.createElement('form');
+    f.innerHTML=`<p>Ingresa tu fecha de nacimiento completa. El año es privado. Para el saludo usamos solo el día y el mes.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px">
+    <label>Día<input name="dd" placeholder="DD" autocomplete="bday-day" maxlength="2"></label>
+    <label>Mes<input name="mm" placeholder="MM" autocomplete="bday-month" maxlength="2"></label>
+    <label>Año<input name="yyyy" placeholder="AAAA" autocomplete="bday-year" maxlength="4"></label></div>
+    <label style="display:flex;align-items:center;gap:10px;margin:14px 0"><input type="checkbox" name="greeting" style="width:20px;height:20px;margin:0;flex:none">Recibir saludo de cumpleaños por correo</label>
+    <div role="status" aria-live="polite"></div><button type="submit">${done?'Guardar y continuar':'Guardar cambios'}</button>`;
+    const {dd,mm,yyyy,greeting}=f.elements;
+    for(const field of [dd,mm,yyyy]){
+      field.required=true;field.inputMode='numeric';field.pattern=field===yyyy?'[0-9]{4}':'[0-9]{1,2}';
+      field.style.cssText='width:100%;min-width:0;box-sizing:border-box;padding:10px 3px;font-size:16px;text-align:center;border-radius:9px;background:white;color:#102a36';
+    }
+    const [y,m,d]=(state.dob||'-'+(state.md||'-')).split('-');
+    yyyy.value=y;mm.value=m;dd.value=d;greeting.checked=state.send;
+    const msg=f.querySelector('[role=status]'),btn=f.querySelector('button');
+    f.onsubmit=async e=>{
+      e.preventDefault();if(btn.disabled)return;
+      const dob=[yyyy.value,mm.value.padStart(2,'0'),dd.value.padStart(2,'0')].join('-');
+      const date=new Date(dob+'T00:00:00Z');
+      if(!Number(yyyy.value)||!Number.isFinite(+date)||date.toISOString().slice(0,10)!==dob||dob>state.today){
+        msg.textContent='Revisa el día, el mes y el año. La fecha debe existir y no puede ser futura.';return;
+      }
+      btn.disabled=true;msg.textContent='Guardando…';
+      try{
+        const saved=await birthRequest({dob,send_greeting:greeting.checked});
+        if(saved.dob!==dob)throw Error();
+        msg.textContent='Fecha guardada.';
+        if(done)done(saved);
+      }catch{msg.textContent='No se pudo guardar. Revisa tu conexión y vuelve a intentarlo.'}
+      finally{btn.disabled=false}
+    };
+    host.append(f);
+  }
+  async function completeBirthday(){
+    let state=await birthRequest();
+    if(!state.dob){
+      loading.innerHTML='<h1>FLYSEA</h1><h2>Fecha de nacimiento</h2><small>Dato obligatorio para completar tu perfil</small>';
+      state=await new Promise(resolve=>birthForm(loading,state,resolve));
+      loading.textContent='Abriendo FLYSEA…';
+    }
+    const section=document.getElementById('fsBirthday');
+    if(section){
+      section.innerHTML='<summary>Fecha de nacimiento · Obligatoria</summary>';
+      birthForm(section,state);section.hidden=false;
+    }
+  }
+
   const returnUrl=new URL(location.href);
   const callback=returnUrl.searchParams.get('code');
   const linkError=returnUrl.searchParams.has('error')||location.hash.includes('error=');
@@ -438,6 +494,7 @@
         return login('Acceso no autorizado.');
       }
       if(!started){
+        await completeBirthday();
         started=true;
         window.member=result.data;
         if(result.data.admin){
