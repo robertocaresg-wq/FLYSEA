@@ -455,11 +455,11 @@ const worker=navigator.serviceWorker;
 const buildVersion=new URL(import.meta.url).searchParams.get("v");
 const refreshVersion=el("refreshVersion");
 if(Account.uid&&(el("homeLicense")||el("user"))){
- const releaseKey=Account.prefix+"release-3.4.153";
+ const releaseKey=Account.prefix+"release-3.4.154";
  try{if(localStorage.getItem(releaseKey)!=="seen"){
   const notice=document.createElement("aside");notice.id="profileReleaseNotice";
   notice.style.cssText="margin:8px 0;padding:10px 12px;border-radius:12px;background:#14243c;color:white;font:14px system-ui";
-  const text=document.createElement("p");text.textContent="Actualización · 24/12/2026: celebraciones temporales en el inicio de FLYSEA. Se muestran en sus fechas y desaparecen automáticamente.";
+  const text=document.createElement("p");text.textContent="Actualización · 24/12/2026: escenas ilustradas de las celebraciones en el inicio. Se muestran en sus fechas y desaparecen automáticamente.";
   const close=document.createElement("button");close.type="button";close.textContent="Entendido";
   close.onclick=()=>{try{localStorage.setItem(releaseKey,"seen")}catch{}notice.remove()};
   notice.append(text,close);document.querySelector("header")?.after(notice);

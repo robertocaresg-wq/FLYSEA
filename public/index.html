@@ -499,6 +499,68 @@ header[data-fs-season=halloween] .season-mark::after{content:"";position:absolut
 @media(max-width:359px){#fsCelebration{margin:3px auto 0}}
 @media(min-width:560px) and (orientation:landscape){#fsCelebration{margin-top:3px}}
 </style>
+<style id="fs-celebration-scene-style">
+/* Dedicated temporary scene within the greeting's grid cell; normal DOM restored afterwards. */
+html body.home>header>#fsSeasonArea{grid-area:auto/1/auto/7;width:100%;min-width:0;margin:0;display:flex;flex-direction:column;gap:6px;justify-content:center}
+html body.home>header>#fsSeasonArea #welcome{width:100%;min-width:0;margin:0;box-sizing:border-box}
+@media(min-width:700px),(min-width:560px) and (orientation:landscape){html body.home>header>#fsSeasonArea{grid-area:3/1/4/4}}
+#fsSeasonScene{position:relative;width:100%;height:clamp(92px,15dvh,142px);min-width:0;box-sizing:border-box;overflow:hidden;isolation:isolate;pointer-events:none;border-radius:15px;border:1px solid var(--season-edge,#9bbcc6);background:var(--season-bg,#233b4a);box-shadow:0 4px 18px #0003}
+#fsSeasonScene::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.65;background:radial-gradient(circle at 10% 22%,#fff9 0 1px,transparent 2px),radial-gradient(circle at 26% 67%,#fff8 0 1px,transparent 2px),radial-gradient(circle at 80% 15%,#fff8 0 1px,transparent 2px),radial-gradient(circle at 63% 75%,#ffdd9977 0 1px,transparent 2px),radial-gradient(circle at 92% 65%,#fff8 0 1px,transparent 2px),radial-gradient(ellipse at 50% 90%,#fff2,transparent 70%)}
+#fsSeasonScene>span{position:absolute;display:block}
+#fsSeasonScene[data-kind=christmas]{background:radial-gradient(ellipse at 47% 80%,#294c65 0,#163049 51%,#102136 100%);border-color:#d9b16b}
+#fsSeasonScene[data-kind=christmas]::after{content:"";position:absolute;inset:auto 0 0;height:15%;z-index:-1;background:linear-gradient(0deg,#07172b66,transparent)}
+#fsSeasonScene .fs-santa-sleigh{position:absolute;left:50%;top:50%;width:min(91%,420px);height:auto;max-height:94%;object-fit:contain;transform:translate(-50%,-50%);filter:drop-shadow(0 4px 8px #0008);animation:fsSantaGlide 4.8s ease-out both}
+#fsSeasonScene .scene-glow{width:85%;height:72%;left:8%;top:15%;border-radius:50%;background:radial-gradient(ellipse,#e8c68020,transparent 72%)}
+#fsSeasonScene .scene-light{width:4px;height:4px;border-radius:50%;background:#fff0b3;box-shadow:0 0 8px 2px #ffe38bb0;animation:fsTwinkle 4.5s ease-in-out both}
+#fsSeasonScene .light-0{left:7%;top:25%}#fsSeasonScene .light-1{left:19%;top:74%;animation-delay:.2s}#fsSeasonScene .light-2{left:48%;top:9%}#fsSeasonScene .light-3{left:83%;top:79%;animation-delay:.3s}#fsSeasonScene .light-4{left:94%;top:20%}
+#fsSeasonScene.asset-missing::after{height:70%;inset:16% 38%;background:#72c998;clip-path:polygon(50% 0,76% 32%,63% 32%,88% 62%,70% 62%,100% 89%,57% 89%,57% 100%,43% 100%,43% 89%,0 89%,30% 62%,12% 62%,37% 32%,24% 32%)}
+@keyframes fsSantaGlide{0%{transform:translate(-61%,-44%) rotate(-2deg)}35%{transform:translate(-48%,-57%) rotate(1.5deg)}68%{transform:translate(-42%,-56%) rotate(-1deg)}100%{transform:translate(-50%,-50%) rotate(0)}}
+@keyframes fsTwinkle{0%,100%{opacity:.72;transform:scale(1)}40%{opacity:1;transform:scale(1.55)}70%{opacity:.4;transform:scale(.7)}}
+#fsSeasonScene[data-kind=newyear]{background:radial-gradient(ellipse at 55% 100%,#40396b,#10182f 80%)}
+#fsSeasonScene .season-burst{width:clamp(50px,19vw,114px);aspect-ratio:1;border-radius:50%;background:repeating-conic-gradient(from 8deg,var(--burst-color,#ffd574) 0deg 2deg,transparent 3deg 22deg);mask-image:radial-gradient(circle,transparent 12%,#000 27% 55%,transparent 72%);-webkit-mask-image:radial-gradient(circle,transparent 12%,#000 27% 55%,transparent 72%);filter:drop-shadow(0 0 4px var(--burst-color,#ffd574));animation:fsBurst 4.6s ease-out both}
+#fsSeasonScene .burst-0{left:8%;top:11%;--burst-color:#ffd574}#fsSeasonScene .burst-1{left:37%;top:-5%;--burst-color:#e9aafa;animation-delay:.15s}#fsSeasonScene .burst-2{right:7%;top:18%;--burst-color:#78d6f9;animation-delay:.3s}#fsSeasonScene .burst-3{left:57%;top:40%;width:55px;--burst-color:#ffd6ab}
+@keyframes fsBurst{0%{transform:scale(.22);opacity:.2}35%{transform:scale(1.08);opacity:1}60%{transform:scale(.72);opacity:.65}100%{transform:scale(1);opacity:.9}}
+#fsSeasonScene[data-kind=patria]{background:linear-gradient(180deg,#234d77,#5b8ca7 70%,#2b5165)}
+#fsSeasonScene .scene-chile-flag{left:36%;top:17%;width:28%;height:68%;max-width:140px;max-height:85px;aspect-ratio:3/2;box-sizing:border-box;border:1px solid #ffffff91;border-radius:3px;background:linear-gradient(#164b9a,#164b9a) 0 0/33.333% 50% no-repeat,linear-gradient(#fff 0 50%,#d52c3b 50% 100%);transform:rotate(-4deg);box-shadow:0 5px 10px #0005;animation:fsFlag 4.6s ease-in-out both}
+#fsSeasonScene .scene-chile-flag::after{content:"";position:absolute;left:7%;top:9%;width:19%;height:30%;background:white;clip-path:polygon(50% 0,63% 35%,100% 38%,73% 64%,82% 100%,50% 80%,18% 100%,27% 64%,0 38%,37% 35%)}
+#fsSeasonScene .scene-kite{width:clamp(25px,9vw,46px);aspect-ratio:1;background:conic-gradient(#1e569e 0 90deg,#fff 90deg 180deg,#d6293d 180deg 270deg,#fff 270deg);transform:rotate(45deg);box-shadow:2px 2px 6px #0003}
+#fsSeasonScene .scene-kite::after{content:"";position:absolute;top:97%;left:90%;width:2px;height:26px;background:#ffedd5;transform-origin:top;transform:rotate(-42deg)}
+#fsSeasonScene .kite-left{left:13%;top:19%}#fsSeasonScene .kite-right{right:14%;top:29%;background:conic-gradient(#d6293d 0 90deg,#fff 90deg 180deg,#164b9a 180deg 270deg,#fff 270deg)}
+@keyframes fsFlag{0%,100%{transform:rotate(-4deg)}35%{transform:rotate(4deg) skewY(-5deg)}70%{transform:rotate(-6deg) skewY(3deg)}}
+#fsSeasonScene .scene-heart{width:clamp(35px,14vw,74px);aspect-ratio:1;clip-path:polygon(50% 94%,8% 50%,3% 27%,17% 8%,37% 8%,50% 22%,63% 8%,83% 8%,97% 27%,92% 50%);background:linear-gradient(135deg,#ffe0df,#ee95b0);filter:drop-shadow(0 4px 8px #0004);animation:fsFloat 4.6s ease-out both}
+#fsSeasonScene .heart-0{left:16%;top:38%;transform:rotate(-15deg)}#fsSeasonScene .heart-1{left:42%;top:7%;width:clamp(55px,18vw,96px);background:linear-gradient(135deg,#fff0e9,#fa758e)}#fsSeasonScene .heart-2{right:13%;top:27%;transform:rotate(13deg)}
+@keyframes fsFloat{0%{opacity:.4;translate:0 12px}55%{opacity:1;translate:0 -4px}100%{opacity:1;translate:0 0}}
+#fsSeasonScene .scene-balloon{width:clamp(28px,10vw,49px);height:clamp(36px,12vw,58px);border-radius:50% 50% 45% 45%;box-shadow:inset -5px -5px 9px #0002;background:var(--balloon-color,#ffdd85);animation:fsFloat 4.4s ease-out both}
+#fsSeasonScene .scene-balloon::after{content:"";position:absolute;top:100%;left:50%;width:1px;height:24px;background:#e3edf4;transform:rotate(10deg);transform-origin:top}
+#fsSeasonScene .balloon-0{left:17%;top:22%;--balloon-color:#f4c56b}#fsSeasonScene .balloon-1{left:36%;top:8%;--balloon-color:#e49ebd}#fsSeasonScene .balloon-2{left:55%;top:24%;--balloon-color:#9ee9d0}#fsSeasonScene .balloon-3{right:15%;top:8%;--balloon-color:#a6bff9}
+#fsSeasonScene[data-kind=navy],#fsSeasonScene[data-kind=fishing]{background:linear-gradient(180deg,#315b83,#5da7b1 63%,#16485e)}
+#fsSeasonScene .scene-horizon{left:0;right:0;bottom:25%;height:2px;background:#d1eaf0aa}
+#fsSeasonScene .scene-wave{width:120%;height:36%;bottom:0;left:-10%;border-radius:48% 52% 0 0;background:linear-gradient(180deg,#28738a,#174c68)}
+#fsSeasonScene .wave-front{bottom:-13%;background:linear-gradient(180deg,#4696aa,#216079);transform:rotate(-3deg)}
+#fsSeasonScene .scene-boat{left:36%;top:27%;height:49%;width:29%;max-width:130px;animation:fsBoat 4.8s ease-in-out both;transform-origin:50% 95%}
+#fsSeasonScene .boat-body{position:absolute;left:0;right:0;bottom:0;height:43%;background:#deedea;clip-path:polygon(0 0,100% 0,87% 88%,21% 100%);border-top:5px solid #a74136}
+#fsSeasonScene .boat-cabin{position:absolute;left:41%;top:12%;height:51%;width:42%;border-radius:3px 3px 0 0;background:#e9f1e9;border-top:4px solid #d5a36b}
+#fsSeasonScene .boat-cabin::before{content:"";position:absolute;left:18%;top:27%;width:65%;height:35%;background:#285b73}
+#fsSeasonScene .boat-mast{position:absolute;left:50%;top:-23%;width:2px;height:48%;background:#e7e3d5}
+#fsSeasonScene .boat-mast::after{content:"";position:absolute;left:0;top:0;width:12px;height:7px;background:#d3b785}
+@keyframes fsBoat{0%,100%{transform:rotate(-2deg) translateY(0)}50%{transform:rotate(3deg) translateY(-4px)}}
+#fsSeasonScene .scene-sun{width:clamp(48px,19vw,84px);aspect-ratio:1;left:44%;top:9%;border-radius:50%;background:radial-gradient(circle,#fff1b2,#e6b366);box-shadow:0 0 25px #ffc26c44;animation:fsFloat 4.5s ease-out both}
+#fsSeasonScene .scene-hill{bottom:-17%;height:90%;width:65%;background:linear-gradient(135deg,#375f53,#1b443c);clip-path:polygon(0 100%,18% 50%,40% 30%,62% 66%,78% 43%,100% 100%)}
+#fsSeasonScene .hill-left{left:-3%}#fsSeasonScene .hill-right{right:-3%;transform:scaleX(-1);background:linear-gradient(#547765,#254f45)}
+#fsSeasonScene .scene-flower{width:clamp(38px,13vw,68px);aspect-ratio:1;background:radial-gradient(circle at 50% 50%,#f5d998 0 15%,transparent 17%),radial-gradient(ellipse at 50% 21%,#d5bbf6 0 26%,transparent 27%),radial-gradient(ellipse at 24% 48%,#cba7ef 0 27%,transparent 28%),radial-gradient(ellipse at 76% 48%,#cba7ef 0 27%,transparent 28%),radial-gradient(ellipse at 34% 76%,#bf9ce9 0 25%,transparent 26%),radial-gradient(ellipse at 66% 76%,#d5bbf6 0 25%,transparent 26%);animation:fsFloat 4.5s ease-out both}
+#fsSeasonScene .flower-0{left:20%;top:27%}#fsSeasonScene .flower-1{left:43%;top:7%;width:clamp(45px,20vw,86px)}#fsSeasonScene .flower-2{right:15%;top:24%}
+#fsSeasonScene .scene-moon{right:8%;top:7%;width:29px;aspect-ratio:1;border-radius:50%;background:#ffdca2;box-shadow:0 0 20px #ffdaa344}
+#fsSeasonScene .scene-pumpkin{width:clamp(42px,15vw,84px);height:clamp(34px,12vw,65px);border-radius:46%;background:radial-gradient(ellipse at 50% 50%,#ffa74b 0 31%,transparent 32%),linear-gradient(90deg,#cb6a24,#f8a13e 24%,#dc772b 27%,#ffb656 50%,#d8752c 73%,#f8a13e 77%,#bc5c20);box-shadow:inset 0 -8px 12px #8f3b2255;animation:fsFloat 4.6s ease-out both}
+#fsSeasonScene .scene-pumpkin::before{content:"";position:absolute;width:9%;height:18%;bottom:95%;left:45%;border-radius:3px;background:#9cbd76;transform:rotate(10deg)}
+#fsSeasonScene .scene-pumpkin::after{content:"";position:absolute;left:27%;right:27%;top:44%;height:25%;border-radius:0 0 50% 50%;background:#58352a}
+#fsSeasonScene .pumpkin-0{left:17%;bottom:12%}#fsSeasonScene .pumpkin-1{left:40%;bottom:14%;width:clamp(55px,20vw,98px);height:clamp(46px,15vw,75px)}#fsSeasonScene .pumpkin-2{right:14%;bottom:9%}
+#fsSeasonScene .scene-candle{width:clamp(15px,5vw,24px);height:48%;bottom:7%;border-radius:4px 4px 2px 2px;background:linear-gradient(90deg,#d7c7a5,#fff3cf,#e2d7bd);box-shadow:0 0 24px #ffc76d20}
+#fsSeasonScene .scene-candle::before{content:"";position:absolute;bottom:98%;left:33%;width:35%;height:27%;border-radius:75% 30% 65% 40%;background:linear-gradient(#fff9d0,#f6c36f);box-shadow:0 0 16px 4px #ffcc6a6b;animation:fsTwinkle 4.5s ease-out both}
+#fsSeasonScene .candle-left{left:37%}#fsSeasonScene .candle-right{left:57%;height:58%}
+@media(max-height:770px) and (max-width:699px){#fsSeasonScene{height:clamp(78px,13dvh,110px)}}
+@media(orientation:landscape) and (max-height:490px){#fsSeasonScene{height:72px}}
+@media(prefers-reduced-motion:reduce){#fsSeasonScene *,#fsSeasonScene *::before,#fsSeasonScene *::after{animation:none!important;transition:none!important}}
+</style>
 </head>
   <body class="home">
 <div id="initialSky" aria-hidden="true" style="position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(165deg,#788b9f,#c8d4df)"></div>
@@ -583,7 +645,7 @@ header[data-fs-season=halloween] .season-mark::after{content:"";position:absolut
 
   <script data-private="./capture.js?v=ley-43"></script>
   <script data-private="./drive.js?v=41"></script>
-    <script defer src="./config.js"></script><script defer src="./supabase.js"></script><script defer src="./cuenta.js?v=3.4.24"></script><script data-private="./inicio.js?v=34"></script><script data-private="./celebraciones.js?v=1"></script><script data-private="./chat-notify.js?v=6"></script><script data-private="./revista.js?v=1"></script>
+    <script defer src="./config.js"></script><script defer src="./supabase.js"></script><script defer src="./cuenta.js?v=3.4.24"></script><script data-private="./inicio.js?v=34"></script><script data-private="./celebraciones.js?v=2"></script><script data-private="./chat-notify.js?v=6"></script><script data-private="./revista.js?v=1"></script>
     <footer>Roberto Cares</footer>
   <style>html body>header .modes button{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:14px!important;background-image:none!important;text-shadow:none!important;color:#fff!important;border:1px solid #ffffff25!important}html body>header .modes button:first-child{background:#163e58!important}html body>header .modes button:last-child{background:#43553e!important}html body>header .modes button svg{width:64px;height:64px;flex:none;display:block}html body>header .modes button span{display:block;text-align:center}</style>
 <script>(()=>{const t=document.getElementById("localTemp"),p=document.getElementById("localPlace"),s=document.getElementById("localCondition"),r=document.getElementById("localRange");if(!navigator.geolocation){s.textContent="GPS no disponible";return}navigator.geolocation.getCurrentPosition(async pos=>{const {latitude:a,longitude:b}=pos.coords;try{const res=await fetch("https://api.open-meteo.com/v1/forecast?latitude="+a+"&longitude="+b+"&current=temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&hourly=uv_index&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto");if(!res.ok)throw Error();const d=await res.json(),w=d.current.weather_code;const uvBadge=document.getElementById("localUV");
@@ -604,5 +666,5 @@ showUV(d);
 const wi=document.getElementById("homeWind"),speed=d.current.wind_speed_10m,dir=d.current.wind_direction_10m;if(Number.isFinite(speed)&&Number.isFinite(dir)){const directions=["norte","noreste","este","sureste","sur","suroeste","oeste","noroeste"];const direction=directions[Math.round(((dir%360)+360)%360/45)%8];wi.querySelector("strong").textContent=Math.round(speed)+" km/h";wi.querySelector("small").textContent=speed<1?"Calma":"Del "+direction;wi.setAttribute("aria-label","Viento "+Math.round(speed)+" kilómetros por hora, "+(speed<1?"calma":"del "+direction));wi.hidden=false;}
 (()=>{const root=document.documentElement,sky=document.getElementById("initialSky");if(!sky)return;const palettes={clear:["#1675c6","#8ed3f7"],cloud:["#62788f","#c1ccd8"],rain:["#34495e","#8195a8"],storm:["#242c45","#64718b"],snow:["#8297b1","#e0e9f2"],fog:["#84929e","#cbd4db"],night:["#08152e","#304568"]};function paint(w){const code=w.weather_code,night=w.is_day===0,k=code===0||code===1?"clear":code<=3?"cloud":code<=48?"fog":code>=95?"storm":code>=71&&code<=77||code===85||code===86?"snow":"rain";const colors=night?palettes.night:palettes[k];root.dataset.sky=k;root.dataset.skyNight=night?"yes":"no";sky.style.setProperty("display","block","important");sky.style.background="linear-gradient(165deg,"+colors.join(",")+")";const motion=document.querySelector(".skyMotion");if(motion){motion.style.setProperty("display","block","important");motion.style.position="fixed";motion.style.inset="0";motion.style.pointerEvents="none";motion.style.zIndex="-1";}}paint(d.current)})();
 t.textContent=Math.round(d.current.temperature_2m)+"°";s.textContent=w===0?"Despejado":w<=2?"Parcialmente nublado":w===3?"Nublado":w<=48?"Niebla":w>=95?"Tormenta":w>=71&&w<=77||w===85||w===86?"Nieve":"Lluvia";r.textContent="Máx. "+Math.round(d.daily.temperature_2m_max[0])+"° · Mín. "+Math.round(d.daily.temperature_2m_min[0])+"°"}catch{s.textContent="Clima no disponible"}try{const res=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+a+"&lon="+b+"&zoom=12&accept-language=es");const d=await res.json(),x=d.address||{};p.textContent=x.town||x.city||x.village||x.municipality||x.county||"Ubicación GPS"}catch{}},()=>{s.textContent="Ubicación no autorizada"},{maximumAge:300000,timeout:10000})})();</script></body>
-  <link rel="stylesheet" href="./revision.css?v=3.4.24"><script data-private="./revision.mjs?v=3.4.153"></script><script data-private="./geophysical-notice.js?v=9"></script>
+  <link rel="stylesheet" href="./revision.css?v=3.4.24"><script data-private="./revision.mjs?v=3.4.154"></script><script data-private="./geophysical-notice.js?v=9"></script>
 <script data-private="./sanidad.js?v=1"></script><script data-private="./visitas.js?v=34"></script><script defer src="./private.js?v=entrada151"></script></html>

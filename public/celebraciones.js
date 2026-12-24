@@ -64,7 +64,58 @@ if(typeof document==="undefined")return;
 const banner=document.getElementById("fsCelebration"),tagline=document.getElementById("fsHomeTagline");
 const title=document.getElementById("fsCelebrationTitle"),header=banner?.closest("header");
 if(!banner||!tagline||!title||!header)return;
-let last="",timer;
+let last="",timer,sceneArea=null,scene=null;
+const welcome=document.getElementById("welcome");
+function artNode(cls,parent=scene){
+ const n=document.createElement("span");n.className=cls;parent.append(n);return n;
+}
+function showScene(event){
+ if(!welcome)return;
+ if(!sceneArea){
+  sceneArea=document.createElement("div");sceneArea.id="fsSeasonArea";
+  scene=document.createElement("div");scene.id="fsSeasonScene";scene.setAttribute("aria-hidden","true");
+  welcome.before(sceneArea);sceneArea.append(scene,welcome);
+ }
+ // A scene exists only while a celebration is active; no controls or weather data are covered.
+ const kind=event.id==="fathers"?"heart":event.theme;
+ scene.dataset.kind=kind;scene.replaceChildren();
+ switch(kind){
+  case "christmas":{
+   artNode("scene-glow");
+   for(let i=0;i<5;i++)artNode("scene-light light-"+i);
+   const img=document.createElement("img");img.className="fs-santa-sleigh";img.alt="";
+   img.decoding="async";img.width=900;img.height=300;img.src="./navidad-trineo.webp?v=1";
+   const targetScene=scene;
+   img.onerror=()=>{if(scene===targetScene&&img.isConnected){img.hidden=true;targetScene.classList.add("asset-missing")}};
+   scene.classList.remove("asset-missing");scene.append(img);break;
+  }
+  case "newyear":
+   for(let i=0;i<4;i++)artNode("season-burst burst-"+i);
+   break;
+  case "patria":
+   artNode("scene-chile-flag");artNode("scene-kite kite-left");artNode("scene-kite kite-right");break;
+  case "heart":
+   for(let i=0;i<3;i++)artNode("scene-heart heart-"+i);break;
+  case "children":
+   for(let i=0;i<4;i++)artNode("scene-balloon balloon-"+i);break;
+  case "navy":case "fishing":{
+   artNode("scene-horizon");artNode("scene-wave wave-back");artNode("scene-wave wave-front");
+   const boat=artNode("scene-boat");artNode("boat-body",boat);artNode("boat-cabin",boat);artNode("boat-mast",boat);break;
+  }
+  case "earth":case "civic":
+   artNode("scene-sun");artNode("scene-hill hill-left");artNode("scene-hill hill-right");break;
+  case "violet":
+   for(let i=0;i<3;i++)artNode("scene-flower flower-"+i);break;
+  case "halloween":
+   artNode("scene-moon");for(let i=0;i<3;i++)artNode("scene-pumpkin pumpkin-"+i);break;
+  default:
+   artNode("scene-candle candle-left");artNode("scene-candle candle-right");break;
+ }
+}
+function removeScene(){
+ if(!sceneArea)return;
+ sceneArea.before(welcome);sceneArea.remove();sceneArea=scene=null;
+}
 function paint(){
  let selected=[];
  try{selected=eventAt()}catch{}
@@ -72,14 +123,14 @@ function paint(){
  if(next===last&&banner.hidden===!selected.length)return;
  last=next;
  if(!selected.length){
-  banner.hidden=true;tagline.hidden=false;title.textContent="";
+  banner.hidden=true;tagline.hidden=false;title.textContent="";removeScene();
   header.removeAttribute("data-fs-season");
   return;
  }
  // Si dos conmemoraciones coinciden, ambas quedan visibles.
  title.textContent=selected.map(e=>e.title).join(" · ");
  header.dataset.fsSeason=selected[0].theme;
- tagline.hidden=true;banner.hidden=false;
+ tagline.hidden=true;banner.hidden=false;showScene(selected[0]);
 }
 function tick(){
  clearTimeout(timer);
