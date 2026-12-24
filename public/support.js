@@ -397,6 +397,7 @@ function setupChecklist(){
  const options=[...settings,['drive','Respaldo en Drive']];
  const source=k=>id(k==='drive'?'fsDriveStatus':k);
  const stateOf=k=>source(k)?.dataset.choice||'unknown';
+  const repaired=k=>k==='chatPushSettings'||k==='notificaciones';
  const pref=k=>Account.prefix+'notice-default:'+k;
  function selected(k){
   if(stateOf(k)==='yes')return true;
@@ -427,7 +428,7 @@ function setupChecklist(){
  setTimeout(()=>{initializing=false;refreshSwitches()},10000);
  function available(k){
   const state=stateOf(k),btn=control(k,state!=='yes');
-  return ['yes','no','pending'].includes(state)&&btn&&!btn.disabled&&typeof btn.onclick==='function';
+  return (['yes','no','pending'].includes(state)||repaired(k)&&state==='unknown'&&btn?.dataset.retry==='yes')&&btn&&!btn.disabled&&typeof btn.onclick==='function';
  }
  const buttonFor=k=>refs.get(k).parentElement;
  function switchFor(k,title,fn){
@@ -443,13 +444,13 @@ function setupChecklist(){
   for(const [key] of options){
    const b=buttonFor(key),on=stateOf(key)==='yes',ready=available(key);
    const planned=key!=='drive'&&ready&&!on&&selected(key);
-   b.setAttribute('aria-checked',String(on||planned));
-   b.disabled=changing||!ready;
+   b.setAttribute('aria-checked',String(on||(!repaired(key)&&planned)));
+   b.disabled=changing||(!ready&&(!repaired(key)||stateOf(key)==='wait'));
    if(key==='drive')continue;
    if(on)count++;
    if(planned)pending++;
    if(initializing&&(stateOf(key)==='wait'||!source(key)?.dataset.choice))loading=true;
-   const status=on?'Activo':planned?'Por autorizar':ready?'Inactivo':stateOf(key)==='wait'?'…':'No disponible';
+   const status=on?'Activo':planned?'Por autorizar':repaired(key)&&stateOf(key)==='unknown'?(ready?'Reintentar':'Sin confirmar'):ready?'Inactivo':stateOf(key)==='wait'?'…':'No disponible';
    set(key,status,on?'done':planned?'pending':'off');
    b.setAttribute('aria-description',status);
    b.classList.toggle('planned',planned)
@@ -499,7 +500,17 @@ function setupChecklist(){
  });
  for(const item of options){
   const [key,title]=item;
-  switchFor(key,title,()=>apply([item],key==='drive'?stateOf(key)!=='yes':!selected(key)));
+  switchFor(key,title,()=>{
+    if(!repaired(key))return apply([item],key==='drive'?stateOf(key)!=='yes':!selected(key));
+    if(!available(key)){
+     feedback.textContent=source(key)?.querySelector('[data-event-status],[role="status"]')?.textContent||'No se pudo comprobar '+title+'. Vuelve a abrir FLYSEA.';
+     return;
+    }
+    if(control(key,true)?.dataset.retry==='yes'){
+     return Promise.resolve(control(key,true).onclick()).finally(()=>{paint();feedback.textContent=source(key)?.querySelector('[data-event-status],[role="status"]')?.textContent||'Revisa el estado e intenta activar el aviso.'});
+    }
+    return apply([item],stateOf(key)!=='yes');
+   });
  }
  if(refs.has('accessBanner'))switchFor('accessBanner','Solicitudes en la app',()=>{banner()?.click();refreshSwitches()});
  permissions.holder.id='avisos';
@@ -532,7 +543,7 @@ function setupChecklist(){
    const target=id(field)?.closest('label');
    const available=d[key]==='loaded';
    const choice=id(key)?.files?.length||(!id(key)?.closest('details')?.hidden&&id('singlePDF')?.files?.length);
-   flag(key,target,choice?'Nuevo PDF sin guardar':available?'PDF local cargado':d[key]==='empty'?'Sin PDF local':'PDF local sin confirmar',choice?'pending':available?'done':'off');
+   flag(key,target,choice?'Nuevo PDF sin guardar':available?'PDF local cargado':d.remote==='loaded'?'PDF central disponible':d[key]==='empty'?'Sin PDF local':'PDF local sin confirmar',choice?'pending':available||d.remote==='loaded'?'done':'off');
   }
   let declared=false;try{declared=localStorage.getItem(Account.prefix+'resident')==='yes'&&!!localStorage.getItem(Account.prefix+'birth')}catch{}
   flag('identity',id('identityPanel')?.querySelector('summary'),declared?'Declaración guardada':'Sin declaración guardada',declared?'done':'off');

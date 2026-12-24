@@ -48,7 +48,7 @@ function supportStatus(card,u,events,licenses,id,copy,failed){
     if(id!==request)return;
     const entry=records?.[u.owner];
     if(!records){license.textContent="Licencia · Consulta no disponible";return}
-    if(!entry?.loaded){license.textContent="Licencia · Sin confirmar";return}
+    if(!entry?.loaded){license.textContent="Licencia · Sin documento central vinculado";return}
     license.className="fsState done";
     license.textContent="Licencia · Cargada · Vencimiento "+entry.expiry.split("-").reverse().join("/");
   });

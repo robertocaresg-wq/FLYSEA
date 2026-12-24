@@ -37,15 +37,24 @@ let recovered=null;
 function reportLicense(key,value){
  const box=el("licenses");if(box?.dataset)box.dataset[key]=value;
 }
+let recovering=false;
 async function recoverLicense(){
- if(!Account.uid||!Account.client||!(el("homeLicense")||el("user")||el("modeLicense")))return;
+ if(recovering||recovered||!Account.uid||!Account.client||!(el("homeLicense")||el("user")||el("modeLicense")))return;
+ recovering=true;
  try{
-  const {data,error}=await Account.client.functions.invoke("license-recovery",{body:{}});
   Account.guard();
-  if(!error&&data&&!data.owner)reportLicense('remote','empty');
-  if(error||!data||data.owner!==Account.uid||data.coverage!=="both"||!/^[\w-]{15,100}$/.test(data.file||""))return;
-  const {status,days}=licenseStatus({...data,today:localDay()});
-  if(!Number.isFinite(days))return;
+  // Recuperar el documento del usuario autenticado, sin depender de Drive.
+  const stored=await Account.client.rpc("fs_license_document",{read_pdf:false});
+  Account.guard();
+  let data=stored.error?null:stored.data;
+  if(!data?.owner){
+   const legacy=await Account.client.functions.invoke("license-recovery",{body:{}});
+   Account.guard();if(legacy.error)throw legacy.error;data=legacy.data;
+  }
+  if(!data?.owner){reportLicense('remote','empty');return}
+  if(data.owner!==Account.uid||data.coverage!=="both"||(!data.privateStore&&!/^[\w-]{15,100}$/.test(data.file||"")))throw Error();
+  const {status}=licenseStatus({...data,today:localDay()});
+  if(!["vigente","próxima a vencer","vencida","aún no vigente"].includes(status))throw Error();
   recovered=data;reportLicense('remote','loaded');
   const box=el("licenses");
   if(box){
@@ -54,34 +63,46 @@ async function recoverLicense(){
    card.style.cssText="padding:12px;margin:10px 0;border:1px solid currentColor;border-radius:12px;display:grid;gap:6px";
    const title=document.createElement("strong"),dates=document.createElement("span"),link=document.createElement("a");
    title.textContent="Licencia cargada · "+status+" · Aguas continentales y mar";
-   dates.textContent=[data.start,data.expiry].map(d=>d.split("-").reverse().join("/")).join(" – ");
-   link.textContent="Abrir licencia original en Drive";
-   link.href="https://drive.google.com/file/d/"+data.file+"/view";
+   dates.textContent=[data.start,data.expiry].filter(Boolean).map(d=>d.split("-").reverse().join("/")).join(" – ");
    link.target="_blank";link.rel="noopener noreferrer";
-   if(data.privatePdf){
-    title.textContent+=" · N.º "+data.number;
-    link.removeAttribute("href");
+   if(data.privatePdf||data.privateStore){
+    if(data.number)title.textContent+=" · N.º "+data.number;
     const retry=document.createElement("button");
     retry.type="button";retry.textContent="Reintentar abrir PDF";retry.hidden=true;
     const prepare=async()=>{
-     retry.hidden=true;link.textContent="Cargando licencia original…";
+     retry.hidden=true;link.removeAttribute("href");link.textContent="Cargando licencia original…";
      try{
-      const result=await Account.client.functions.invoke("license-recovery?document=1",{body:{}});
+      let pdf;
+      if(data.privateStore){
+       const result=await Account.client.rpc("fs_license_document",{read_pdf:true});
+       Account.guard();
+       if(result.error||result.data?.owner!==Account.uid||result.data?.number!==data.number||typeof result.data?.pdf!=="string")throw Error();
+       pdf=new Blob([Uint8Array.from(atob(result.data.pdf),c=>c.charCodeAt(0))],{type:"application/pdf"});
+      }else{
+       const result=await Account.client.functions.invoke("license-recovery?document=1",{body:{}});
+       Account.guard();if(result.error||!(result.data instanceof Blob))throw Error();
+       pdf=result.data.slice(0,result.data.size,"application/pdf");
+      }
+      if(await pdf.slice(0,5).text()!=="%PDF-")throw Error();
       Account.guard();
-      if(result.error||!(result.data instanceof Blob)||await result.data.slice(0,5).text()!=="%PDF-")throw Error();
-      Account.guard();
-      const url=URL.createObjectURL(result.data.slice(0,result.data.size,"application/pdf"));
+      const url=URL.createObjectURL(pdf);
       link.href=url;link.textContent="Abrir licencia original (PDF)";
       addEventListener("pagehide",e=>{if(!e.persisted)URL.revokeObjectURL(url)},{once:true});
-     }catch{link.textContent="No se pudo abrir el PDF.";retry.hidden=false}
+     }catch{link.textContent="PDF guardado; no se pudo abrir.";retry.hidden=false}
     };
     retry.onclick=prepare;card.append(title,dates,link,retry);prepare();
-   }else card.append(title,dates,link);
+   }else{
+    link.textContent="Abrir licencia original en Drive";
+    link.href="https://drive.google.com/file/d/"+data.file+"/view";card.append(title,dates,link);
+   }
    el("documentMode").closest("label").before(card);
   }
   window.dispatchEvent(new Event("license-recovered"));
- }catch{}
+ }catch{reportLicense('remote','unknown')}
+ finally{recovering=false}
 }
+addEventListener("online",recoverLicense);
+addEventListener("pageshow",e=>{if(e.persisted)recoverLicense()});
 const sharedKey=Account.prefix+"sharedLicense";
 const sharedWater=()=>["sea","inland"].find(w=>w===localStorage.getItem(sharedKey));
 const legacyKey=Account.prefix+"licenseWater";
@@ -433,6 +454,17 @@ window.showRisk=(host,rows)=>{
 const worker=navigator.serviceWorker;
 const buildVersion=new URL(import.meta.url).searchParams.get("v");
 const refreshVersion=el("refreshVersion");
+if(Account.uid&&(el("homeLicense")||el("user"))){
+ const releaseKey=Account.prefix+"release-3.4.152";
+ try{if(localStorage.getItem(releaseKey)!=="seen"){
+  const notice=document.createElement("aside");notice.id="profileReleaseNotice";
+  notice.style.cssText="margin:8px 0;padding:10px 12px;border-radius:12px;background:#14243c;color:white;font:14px system-ui";
+  const text=document.createElement("p");text.textContent="Actualización · 24/12/2026: recuperación de licencias guardadas y corrección de avisos de mensajes y solicitudes. Los permisos del teléfono se mantienen.";
+  const close=document.createElement("button");close.type="button";close.textContent="Entendido";
+  close.onclick=()=>{try{localStorage.setItem(releaseKey,"seen")}catch{}notice.remove()};
+  notice.append(text,close);document.querySelector("header")?.after(notice);
+ }}catch{}
+}
 let dismissedVersion="";
 function offerRefresh(version){
   if(dismissedVersion===version)return;
@@ -524,8 +556,9 @@ if(el('homeLicense')){
      const {status,days}=licenseStatus({today,start:localStorage.getItem(prefix+"start"),expiry});
      return {w,expiry,status,active:days>=0};
    }).filter(r=>r.expiry);
-   const fallback=recovered&&!records.some(r=>r.active)&&licenseStatus({...recovered,today}).days>=0;
-   if(fallback)records.splice(0,records.length,{w:"inland",expiry:recovered.expiry,status:licenseStatus({...recovered,today}).status,active:true});
+   const recoveredStatus=recovered?licenseStatus({...recovered,today}):null;
+   const fallback=recoveredStatus&&(!records.length||(!records.some(r=>r.active)&&recoveredStatus.days>=0));
+   if(fallback)records.splice(0,records.length,{w:"inland",expiry:recovered.expiry,status:recoveredStatus.status,active:recoveredStatus.days>=0});
    const active=records.filter(r=>r.active);
    const shown=active.length?active:records;
    const pending=!localStorage.getItem(legacyKey)&&localStorage.getItem(Account.prefix+"expiry");
@@ -580,7 +613,7 @@ async function readDocument(input,msg){
  return result;
 }
 
-if(window.member?.admin)import('./notices.mjs?v=2').catch(()=>console.warn('Avisos no disponibles'));
+if(window.member?.admin)import('./notices.mjs?v=3').catch(()=>console.warn('Avisos no disponibles'));
 
 /* Captura adicional de dos caras: conserva el flujo de PDF existente. */
 if(el("user")){
