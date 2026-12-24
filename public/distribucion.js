@@ -1,5 +1,5 @@
 (() => {
-  const url = "https://flysea.onrender.com/";
+  const url = "https://flysea.robertocares.com/";
   const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
   const ios = apple && navigator.maxTouchPoints > 0;
 
@@ -91,6 +91,14 @@
     return;
   }
 
+  if(location.origin==="https://flysea.onrender.com" && !localStorage.getItem("flysea-dismiss-domain")){
+    const info=document.createElement("details");
+    info.style.cssText="margin:12px 0;padding:12px;border:1px solid #8095a866;border-radius:14px;text-align:left";
+    info.innerHTML='<summary>Nueva dirección de FLYSEA</summary><p>Puedes seguir aquí. Al abrir la nueva dirección tendrás que iniciar sesión si aún no lo has hecho. Para recibir avisos allí, revisa los permisos de notificaciones.</p><a target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Abrir flysea.robertocares.com</a><button type="button" style="display:block;margin-top:12px">No volver a mostrar</button>';
+    info.querySelector('a').href=url;
+    info.querySelector('button').onclick=()=>{info.remove();localStorage.setItem("flysea-dismiss-domain","1")};
+    (document.getElementById("fsBirthday")||actions).before(info);
+  }
   const open = document.createElement("button");
   open.type = "button";
   open.textContent = "Compartir FLYSEA";
@@ -120,8 +128,8 @@
     <small role="status"></small>
     <input aria-label="Enlace permanente" readonly hidden>
     <details><summary>Mostrar código QR</summary>
-      <img src="./FLYSEA-QR.png" width="256" height="256" alt="Código QR de FLYSEA">
-      <a href="./FLYSEA-QR.png" download="FLYSEA-QR.png">Guardar código QR</a>
+      <img src="./FLYSEA-QR.png?v=dom151" width="256" height="256" alt="Código QR de FLYSEA">
+      <a href="./FLYSEA-QR.png?v=dom151" download="FLYSEA-QR.png">Guardar código QR</a>
     </details>`;
   dialog.id = "flyShare";
   document.body.append(dialog);

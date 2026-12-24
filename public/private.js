@@ -137,6 +137,14 @@
   const waitKey='flysea-link-wait-v2';
   const verifierKey='flysea-auth-code-verifier';
   // Keep the last successful request intact if a resend fails or a stale link opens.
+  function moveToNewHome(session){
+    if(session || uid || location.origin!=='https://flysea.onrender.com' ||
+       !['/','/index.html'].includes(location.pathname) || location.search || location.hash ||
+       navigator.onLine===false || callback || linkError) return false;
+    try {
+      return ![waitKey,verifierKey,'flysea-pending-device','flysea-auth'].some(k=>localStorage.getItem(k));
+    }catch{return false}
+  }
   async function finishLogin(){
     const previous=localStorage.getItem(verifierKey);
     if(!previous)return false;
@@ -467,6 +475,7 @@
     try{
       const {data:{session},error}=await client.auth.getSession();
       if(error)throw error;
+      if(!started&&moveToNewHome(session))return location.replace('https://flysea.robertocares.com/');
       if(!session&&started)return location.replace('./');
       if(!session){
         if(callback&&!started&&await finishLogin())return;
