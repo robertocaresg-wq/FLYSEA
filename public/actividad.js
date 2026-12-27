@@ -289,6 +289,91 @@ function actividad(el, sites, sea) {
    return "Pronóstico meteorológico modelado por Open-Meteo, en hora local del lugar. Las direcciones del viento indican de dónde viene.";
   }
   function ensureForecastDetails(name){const key=name==="Probabilidad"?"probability":name==="Aire"?"air":null;if(key&&detailStatus[key]==="idle"&&detailLoaders[key])detailLoaders[key]();}
+  // Derived presentation of modeled wave heights; do not imply observations or upper bounds.
+  const douglasStates=[
+   ["Mar en calma","0 m"],["Mar rizada",">0–0,1 m"],["Marejadilla","0,1–0,5 m"],["Marejada","0,5–1,25 m"],["Fuerte marejada","1,25–2,5 m"],["Gruesa","2,5–4 m"],["Muy gruesa","4–6 m"],["Arbolada","6–9 m"],["Montañosa","9–14 m"],["Enorme","≥14 m"]
+  ];
+  const douglasColors=["#819dac","#41bddc","#36b0e2","#419ee4","#5487dc","#b778e5","#df8151","#ee714f","#de4b59","#bd3454"];
+  function douglasLevel(v){if(!Number.isFinite(v)||v<0)return null;if(v===0)return 0;return v<.1?1:v<.5?2:v<1.25?3:v<2.5?4:v<4?5:v<6?6:v<9?7:v<14?8:9;}
+  function waveNumber(v,d=1){return Number.isFinite(v)&&v>=0?v.toLocaleString("es-CL",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";}
+  const waveCardinal=v=>Number.isFinite(v)?["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"][Math.round(((v%360)+360)%360/22.5)%16]:"—";
+  const waveNS="http://www.w3.org/2000/svg";
+  function waveElement(tag,css,txt){const e=document.createElement(tag);if(css)e.style.cssText=css;if(txt!==undefined)e.textContent=txt;return e;}
+  function waveSvg(box,label){const e=document.createElementNS(waveNS,"svg");e.setAttribute("viewBox",box);e.setAttribute("role","img");e.setAttribute("aria-label",label);e.style.cssText="display:block;width:100%;height:auto";return e;}
+  function waveNode(parent,tag,attrs,txt){const e=document.createElementNS(waveNS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(txt!==undefined)e.textContent=txt;parent.append(e);return e;}
+  function waveTitle(text){return waveElement("h3","font-size:clamp(18px,5vw,23px);margin:14px 0 10px;font-weight:700",text);}
+  function waveDirectionSvg(dir){
+   const svg=waveSvg("0 0 126 126",Number.isFinite(dir)?"Origen "+waveCardinal(dir)+"; flecha hacia "+waveCardinal(dir+180):"Dirección sin datos");
+   waveNode(svg,"circle",{cx:63,cy:63,r:54,stroke:"currentColor","stroke-opacity":.25,fill:"none","stroke-width":1.5});
+   for(const [x,y,label] of [[63,21,"N"],[107,68,"E"],[63,111,"S"],[19,68,"O"]])waveNode(svg,"text",{x,y,"text-anchor":"middle","font-size":11,fill:"currentColor",opacity:.8},label);
+   if(Number.isFinite(dir)){
+    const g=waveNode(svg,"g",{transform:"rotate("+((dir+180)%360)+" 63 63)"});
+    waveNode(g,"path",{d:"M63 30 L51 61 L60 57 L60 93 L66 93 L66 57 L75 61 Z",fill:"#38cfe6"});
+   }else waveNode(svg,"text",{x:63,y:68,"text-anchor":"middle",fill:"currentColor","font-size":20},"—");
+   waveNode(svg,"circle",{cx:63,cy:63,r:3,fill:"currentColor",opacity:.5});return svg;
+  }
+  function wavePeriodSvg(period){
+   const svg=waveSvg("0 0 126 126",Number.isFinite(period)?"Período medio "+waveNumber(period)+" segundos":"Período sin datos");
+   const xy=(n,r)=>{const a=(-135+270*n/20)*Math.PI/180;return [63+r*Math.sin(a),63-r*Math.cos(a)];};
+   const arc=(from,to,r)=>{const a=xy(from,r),b=xy(to,r);return "M"+a.join(" ")+" A"+r+" "+r+" 0 "+((to-from)>13.333?1:0)+" 1 "+b.join(" ");};
+   waveNode(svg,"path",{d:arc(0,20,46),fill:"none",stroke:"currentColor","stroke-opacity":.16,"stroke-width":10,"stroke-linecap":"round"});
+   for(const n of [0,5,10,15,20]){const a=xy(n,35),b=xy(n,39);waveNode(svg,"line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:"currentColor",opacity:.65});const t=xy(n,28);waveNode(svg,"text",{x:t[0],y:t[1]+3,"font-size":9,"text-anchor":"middle",fill:"currentColor"},n===20?"20+":n);}
+   if(Number.isFinite(period)&&period>=0){if(period>0)waveNode(svg,"path",{d:arc(0,Math.min(20,period),46),fill:"none",stroke:"#38cfe6","stroke-width":10,"stroke-linecap":"round"});const n=xy(Math.min(20,period),32);waveNode(svg,"line",{x1:63,y1:63,x2:n[0],y2:n[1],stroke:"#38cfe6","stroke-width":3.5,"stroke-linecap":"round"});}
+   waveNode(svg,"circle",{cx:63,cy:63,r:4,fill:"#38cfe6"});return svg;
+  }
+  function makeWavePanel(onChooseHour){
+   const overview=waveElement("div","margin:8px 0 14px;border:1px solid #8885;border-radius:16px;overflow:hidden");
+   overview.dataset.waveOverview="";
+   const hours=waveElement("section","margin:18px 0");hours.dataset.waveHourly="";
+   const help=waveElement("section","margin:22px 0 4px;font-size:14px;line-height:1.48");help.dataset.waveHelp="";
+   const head=waveElement("div","padding:14px 12px 6px");const caption=waveElement("div","font-size:12px;letter-spacing:.04em;opacity:.75");
+   const stateTitle=waveTitle("Estado del oleaje");stateTitle.style.margin="7px 0 0";head.append(caption,stateTitle);
+   const body=waveElement("div","padding:4px 10px 12px");overview.append(head,body);
+   const gridStyle="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;gap:4px";
+   const mkValue=(v,lab)=>{const e=waveElement("div","padding:7px 2px 8px;min-width:0");e.append(waveElement("strong","display:block;font-size:clamp(18px,5.5vw,28px);line-height:1.1;font-variant-numeric:tabular-nums",v),waveElement("span","display:block;margin-top:5px;font-size:11px;line-height:1.25;opacity:.8",lab));return e;};
+   const tbody=waveElement("div","border:1px solid #8885;border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums");const rowStyle="display:grid;grid-template-columns:.65fr 1.15fr 1.15fr .65fr .85fr;align-items:center;gap:3px;width:100%;box-sizing:border-box;text-align:center;padding:10px 4px";
+   hours.append(waveTitle("Previsión de oleaje"),waveElement("p","font-size:12px;opacity:.78;margin:4px 0 10px","Selecciona una hora para consultar su estado. Hs = altura significativa; P = período medio."),tbody);
+   const heading=waveElement("div",rowStyle+";font-size:11px;font-weight:700;background:#8882");for(const t of ["Hora","Origen","Hs (m)","Estado","P (s)"])heading.append(waveElement("span","min-width:0",t));tbody.append(heading);
+   const rows=[];
+   const allHs=Array.from({length:24},(_,i)=>forecastValue("wave_height",i)).filter(v=>Number.isFinite(v)&&v>=0);const max=Math.max(0.1,...allHs);
+   for(let h=0;h<24;h++){
+    const hs=forecastValue("wave_height",h),dir=forecastValue("wave_direction",h),p=forecastValue("wave_period",h),level=douglasLevel(hs);
+    const row=waveElement("button",rowStyle+";border:0;border-top:1px solid #8883;border-radius:0;background:transparent;color:inherit;min-height:43px;font:inherit;font-size:clamp(12px,3.6vw,15px)");row.type="button";row.dataset.waveHour=String(h);row.setAttribute("aria-label",String(h).padStart(2,"0")+":00, "+(level===null?"sin datos":douglasStates[level][0]));
+    row.append(waveElement("span","white-space:nowrap",h+" h"));
+    const origin=waveElement("span","display:flex;align-items:center;justify-content:center;gap:2px;min-width:0");origin.append(waveElement("span","white-space:nowrap",waveCardinal(dir)));
+    if(Number.isFinite(dir))origin.append(waveElement("span","display:inline-block;color:#38cfe6;transform:rotate("+((dir+180)%360)+"deg);font-size:15px;line-height:1","▲"));row.append(origin);
+    const height=waveElement("span","display:flex;justify-content:center;align-items:center;gap:4px;min-width:0");height.append(waveElement("span","white-space:nowrap",waveNumber(hs)));if(level!==null)height.append(waveElement("span","display:inline-block;width:clamp(5px,2.8vw,13px);height:"+Math.max(3,Math.round(25*hs/max))+"px;background:"+douglasColors[level]+";border-radius:2px;flex-shrink:0"));row.append(height,waveElement("strong","color:"+(level===null?"inherit":douglasColors[level]),level===null?"—":String(level)),waveElement("span","white-space:nowrap",waveNumber(p)));row.onclick=()=>onChooseHour(h);tbody.append(row);rows.push(row);
+   }
+   const label=waveTitle("Ayuda");help.append(label);
+   for(const [t,desc] of [["Origen de las olas","El texto indica de dónde vienen las olas (grados desde el norte); la flecha indica hacia dónde avanzan."],["Período de oleaje","Tiempo medio entre crestas sucesivas, en segundos. Un período largo puede aumentar el impacto en la costa; el indicador muestra segundos, no una calificación de seguridad."],["Alturas de las olas","Hs es el promedio del tercio de olas más altas. La altura frecuente se aproxima a la mitad de Hs; las olas individuales grandes pueden alcanzar aproximadamente el doble de Hs, e incluso superarlo. Son estimaciones estadísticas, no una altura máxima garantizada."]])help.append(waveElement("h4","font-size:15px;margin:15px 0 4px",t),waveElement("p","margin:4px 0 10px;opacity:.85",desc));
+   help.append(waveElement("h4","font-size:16px;margin:18px 0 8px","Escala Douglas · estado del mar"));
+   const dt=waveElement("div","border:1px solid #8885;border-radius:10px;overflow:hidden");
+   douglasStates.forEach(([name,range],i)=>{const r=waveElement("div","display:grid;grid-template-columns:24px minmax(0,1.25fr) minmax(0,1fr);gap:6px;align-items:center;padding:9px 8px;border-bottom:1px solid #8883;font-size:13px");r.append(waveElement("strong","color:"+douglasColors[i],String(i)),waveElement("span","",name),waveElement("span","text-align:right",range));dt.append(r);});help.append(dt);
+   const caution=waveElement("p","padding:12px;border-left:3px solid #efa04e;background:#efa04e18;border-radius:6px;margin:14px 0","⚠ La previsión corresponde a aguas abiertas. En la costa la profundidad, el fondo, corrientes y orientación de la playa pueden alterar mucho el oleaje. No determina si es seguro pescar o navegar; consulta avisos marítimos oficiales.");
+   help.append(caution,waveElement("p","font-size:12px;opacity:.75","Referencias: Organización Meteorológica Mundial (estado del mar), NOAA/NWS (alturas significativas y olas individuales). Datos de Open-Meteo."));
+   function update(hour){
+    caption.textContent=calendar.value+" · "+String(hour).padStart(2,"0")+":00 · modelo";
+    const hs=forecastValue("wave_height",hour),dir=forecastValue("wave_direction",hour),period=forecastValue("wave_period",hour),level=douglasLevel(hs),valid=level!==null;
+    body.replaceChildren();
+    if(valid){
+     const svg=waveSvg("0 0 330 94","Ilustración: altura frecuente, significativa y ola grande estimada");
+     const scale=Math.max(.16,2*hs);
+     for(const [i,f] of [.5,1,2].entries()){
+      const x=i*110,amp=hs===0?0:Math.min(75,Math.max(2,75*hs*f/scale)),y=91-amp;
+      waveNode(svg,"path",{d:"M"+x+" 91 C"+(x+20)+" 91 "+(x+34)+" "+y+" "+(x+63)+" "+y+" C"+(x+83)+" "+y+" "+(x+100)+" "+(y+amp*.18)+" "+(x+104)+" "+(y+amp*.35)+" C"+(x+78)+" "+(y+amp*.19)+" "+(x+73)+" 91 "+(x+110)+" 91 L"+(x+110)+" 94 L"+x+" 94 Z",fill:["#7be6f4","#38cfe6","#199ed1"][i]});
+     }
+     body.append(svg);
+    }
+    const heights=waveElement("div",gridStyle+";background:#36c9e51e;border-radius:9px;padding:6px 0;border:1px solid #36c9e544");
+    heights.append(mkValue(valid?"≈ "+waveNumber(hs*.5)+" m":"—","FRECUENTE EST."),mkValue(valid?waveNumber(hs)+" m":"—","ALTURA SIG."),mkValue(valid?"≈ "+waveNumber(hs*2)+" m":"—","OLA GRANDE EST."));body.append(heights,waveElement("p","margin:5px 0 10px;font-size:11px;opacity:.8;text-align:center","Esquema de proporciones; una ola individual puede superar 2 × Hs."));
+    const meters=waveElement("div","display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;text-align:center");
+    for(const [svg,val,lab] of [[waveDirectionSvg(dir),Number.isFinite(dir)?waveCardinal(dir)+" "+Math.round(dir)+"°":"—","ORIGEN · flecha de avance"],[wavePeriodSvg(period),Number.isFinite(period)?waveNumber(period)+" s":"—","PERÍODO MEDIO"]]){const cell=waveElement("div","min-width:0;border:1px solid #8884;border-radius:12px;padding:7px 4px");const dial=waveElement("div","max-width:122px;margin:0 auto");dial.append(svg);cell.append(dial,mkValue(val,lab));meters.append(cell);}body.append(meters);
+    const sea=waveElement("div","margin-top:14px;border-top:1px solid #8884;padding:10px 0 0");sea.append(waveElement("div","font-size:12px;font-weight:700;opacity:.83;margin-bottom:7px","ESTADO DEL MAR · DOUGLAS"));
+    const scale=waveElement("div","display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;text-align:center");douglasStates.forEach(([name,range],i)=>{const cell=waveElement("div","min-width:0");cell.append(waveElement("div","height:8px;border-radius:2px;background:"+(level!==null&&i<=level?douglasColors[i]:"#8883")),waveElement("span","display:inline-flex;align-items:center;justify-content:center;border:1px solid "+(i===level?douglasColors[i]:"transparent")+";color:"+(i===level?douglasColors[i]:"inherit")+";border-radius:50%;width:23px;height:23px;font-size:12px;margin-top:5px",String(i)));cell.title=name+" · "+range;scale.append(cell);});sea.append(scale,waveElement("div","text-align:center;font-size:clamp(16px,4.8vw,23px);font-weight:650;padding:10px 0 2px",level===null?"Sin datos":level+" · "+douglasStates[level][0]));body.append(sea);
+    rows.forEach((r,i)=>{r.style.background=i===hour?"#9461ef22":"transparent";r.setAttribute("aria-pressed",String(i===hour));});
+   }
+   return {overview,hours,help,update};
+  }
   function renderAdditionalForecast(name){
    ensureForecastDetails(name);
    const specs=forecastSpecs[name],panel=document.createElement("section");panel.className="extra-forecast";panel.style.cssText="box-sizing:border-box;width:100%;max-width:720px;margin:0 auto;padding:8px 6px 24px";
@@ -296,10 +381,14 @@ function actividad(el, sites, sea) {
    const source=document.createElement("p");source.style.cssText="font-size:13px;opacity:.85;margin:0 0 8px;line-height:1.35";source.textContent=name==="Probabilidad"?"Ensambles GFS · proporción de modelos, no certeza":name==="Aire"?"CAMS Global · AQI de EE. UU. (no ICAP chileno)":name==="Mar"||name==="Oleaje"?"Open-Meteo · referencia marina: "+marineReferenceLabel:name==="Agua dulce"||name==="Caudal"?"GloFAS · caudal diario modelado":"Open-Meteo · pronóstico horario";panel.append(source);
    const status=document.createElement("p");status.setAttribute("role","status");status.style.cssText="margin:6px 0;font-size:14px;opacity:.85";const state=name==="Aire"?detailStatus.air:name==="Probabilidad"?detailStatus.probability:null;status.textContent=state==="loading"?"Consultando pronóstico…":state==="error"?"Fuente temporalmente no disponible; se muestran solo los datos confirmados.":"";if(status.textContent)panel.append(status);
    const time=document.createElement("div");time.style.cssText="display:flex;align-items:center;gap:8px;margin:12px 0";const timeLabel=document.createElement("strong");timeLabel.style.cssText="white-space:nowrap;font-variant-numeric:tabular-nums";const slider=document.createElement("input");slider.type="range";slider.min="0";slider.max="23";slider.step="1";slider.value=String(summaryHour);slider.setAttribute("aria-label","Hora de previsión");slider.style.cssText="min-width:0;flex:1;accent-color:#9461ef;margin:0";time.append(timeLabel,slider);panel.append(time);
+   const wave=name==="Oleaje"?makeWavePanel(h=>{slider.value=String(h);update();drawChart();}):null;if(wave){
+    const jump=waveElement("nav","display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:4px 0 10px");jump.setAttribute("aria-label","Secciones de oleaje");
+    for(const [label,target] of [["Estado",wave.overview],["Previsión",wave.hours],["Ayuda",wave.help]]){const btn=waveElement("button","min-width:0;padding:8px 3px;border-radius:8px;background:#8882;color:inherit;border:1px solid #8884;font:inherit;font-size:12px",label);btn.type="button";btn.onclick=()=>target.scrollIntoView({block:"start",behavior:"smooth"});jump.append(btn);}panel.append(jump,wave.overview);
+   }
    const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:rgba(128,128,128,.24);border:1px solid #8884;border-radius:12px;overflow:hidden";
    const cards=specs.map(([key,label,unit])=>{const card=document.createElement("div");card.style.cssText="background:Canvas;color:CanvasText;min-width:0;min-height:84px;padding:12px 8px;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:5px";const value=document.createElement("strong");value.style.cssText="font-size:clamp(16px,5.8vw,24px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere";const title=document.createElement("span");title.textContent=label;title.style.cssText="font-size:13px;opacity:.85;overflow-wrap:anywhere";card.append(value,title);let meter=null;if(unit==="%"&&name==="Probabilidad"){meter=document.createElement("progress");meter.max=100;meter.style.cssText="width:100%;accent-color:#9461ef;height:8px;margin-top:5px";meter.hidden=true;card.append(meter);}grid.append(card);return{key,unit,value,meter};});if(specs.length%2)grid.lastElementChild.style.gridColumn="1 / -1";
    const label=document.createElement("label");label.textContent="Detalle de previsión";label.style.cssText="display:block;margin:22px 0 8px;font-weight:600";const select=document.createElement("select");select.style.cssText="display:block;width:100%;margin:8px 0";select.setAttribute("aria-label","Seleccionar variable del gráfico");for(const [key,labelText] of specs)select.add(new Option(labelText,key));if(specs.some(x=>x[0]===forecastVariable[name]))select.value=forecastVariable[name];else{const available=specs.find(([key])=>(menuReadings[key]||[]).some(Number.isFinite));if(available)select.value=available[0];}label.append(select);panel.append(label);
-   const chart=document.createElement("div");chart.dataset.forecastChart="";chart.style.cssText="width:100%;min-width:0;margin-bottom:14px";panel.append(chart,grid);const tableHost=document.createElement("div");tableHost.style.cssText="margin-top:14px";tableHost.dataset.forecastTable="";panel.append(tableHost);
+   const chart=document.createElement("div");chart.dataset.forecastChart="";chart.style.cssText="width:100%;min-width:0;margin-bottom:14px";panel.append(chart);if(wave)panel.append(wave.hours);panel.append(grid);const tableHost=document.createElement("div");tableHost.style.cssText="margin-top:14px";tableHost.dataset.forecastTable="";panel.append(tableHost);
    function drawChart(){
     chart.replaceChildren();tableHost.replaceChildren();
     const [key,title,unit]=specs.find(x=>x[0]===select.value)||specs[0],series=key==="river_discharge"&&riverSeries?riverSeries:{values:menuReadings[key]||[],times:menuFieldTimes[key]||[]},values=series.values,times=series.times,valid=values.filter(Number.isFinite),daily=times.length>0&&times.every(t=>!String(t).includes("T"));
@@ -346,9 +435,9 @@ function actividad(el, sites, sea) {
     const table=document.createElement("div");table.style.cssText="max-height:340px;overflow:auto;border:1px solid #8885;border-radius:8px";table.setAttribute("aria-label",title+(daily?" · valores diarios":" · valores por hora"));
     values.forEach((v,i)=>{const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid #8883;font-variant-numeric:tabular-nums";const t=document.createElement("span");t.textContent=timeText(i);const vLabel=document.createElement("strong");vLabel.textContent=displayForecast(key,v,unit);row.append(t,vLabel);table.append(row);});tableHost.append(table);
    }
-   function update(){summaryHour=Number(slider.value);timeLabel.textContent="Hora "+String(summaryHour).padStart(2,"0")+":00";for(const c of cards){const v=forecastValue(c.key,summaryHour);c.value.textContent=displayForecast(c.key,v,c.unit)+(c.key==="us_aqi"&&Number.isFinite(v)?" · "+aqLabel(v):"");if(c.meter){c.meter.hidden=!Number.isFinite(v);if(Number.isFinite(v))c.meter.value=Math.max(0,Math.min(100,v));}}}
+   function update(){summaryHour=Number(slider.value);timeLabel.textContent="Hora "+String(summaryHour).padStart(2,"0")+":00";if(wave)wave.update(summaryHour);for(const c of cards){const v=forecastValue(c.key,summaryHour);c.value.textContent=displayForecast(c.key,v,c.unit)+(c.key==="us_aqi"&&Number.isFinite(v)?" · "+aqLabel(v):"");if(c.meter){c.meter.hidden=!Number.isFinite(v);if(Number.isFinite(v))c.meter.value=Math.max(0,Math.min(100,v));}}}
    slider.oninput=update;slider.onchange=drawChart;select.onchange=()=>{forecastVariable[name]=select.value;drawChart();};update();drawChart();
-   const note=document.createElement("p");note.style.cssText="font-size:13px;line-height:1.5;opacity:.85;margin:16px 0";note.textContent=forecastNotes(name);panel.append(note);tabDialog.append(panel);
+   const note=document.createElement("p");note.style.cssText="font-size:13px;line-height:1.5;opacity:.85;margin:16px 0";note.textContent=forecastNotes(name);panel.append(note);if(wave)panel.append(wave.help);tabDialog.append(panel);
   }
   const tabDialog=document.createElement("div");
   tabDialog.setAttribute("role","region");tabDialog.setAttribute("aria-label","Información de pesca");
