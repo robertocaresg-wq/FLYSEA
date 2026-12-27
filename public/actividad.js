@@ -574,6 +574,73 @@ function actividad(el, sites, sea) {
    }
    return {overview,hours,help,update};
   }
+  // U.S. AQI subindices supplied by CAMS/Open-Meteo, not inferred from a single concentration.
+  const airPollutants=[
+   ["ozone","O₃","Ozono troposférico","Gas secundario producido mediante reacciones fotoquímicas; puede irritar las vías respiratorias.","60 · temporada pico; 100 · 8 h"],
+   ["carbon_monoxide","CO","Monóxido de carbono","Gas de combustión incompleta; reduce el transporte de oxígeno en el organismo.","4.000 · 24 h"],
+   ["nitrogen_dioxide","NO₂","Dióxido de nitrógeno","Gas asociado principalmente a combustión y tráfico; puede irritar el aparato respiratorio.","10 · anual; 25 · 24 h"],
+   ["sulphur_dioxide","SO₂","Dióxido de azufre","Gas que puede emitirse al quemar combustibles con azufre; afecta las vías respiratorias.","40 · 24 h"],
+   ["pm2_5","PM2,5","Partículas finas ≤2,5 µm","Partículas pequeñas capaces de penetrar profundamente en los pulmones.","5 · anual; 15 · 24 h"],
+   ["pm10","PM10","Partículas ≤10 µm","Material particulado inhalable, incluido polvo y partículas generadas por combustión.","15 · anual; 45 · 24 h"]
+  ];
+  const aqiBands=[
+   [0,50,"Buena","#49c95e","Riesgo generalmente bajo."],
+   [51,100,"Moderada","#edc949","Puede afectar a personas especialmente sensibles."],
+   [101,150,"Poco saludable para grupos sensibles","#f1973a","Las personas sensibles pueden presentar efectos; el resto suele estar menos afectado."],
+   [151,200,"Poco saludable","#e84253","Aumenta la posibilidad de efectos para la población general."],
+   [201,300,"Muy poco saludable","#9861d9","El riesgo de efectos aumenta para todos."],
+   [301,500,"Peligrosa","#ad555e","Riesgo elevado para toda la población."]
+  ];
+  function airBand(v){if(!Number.isFinite(v)||v<0)return -1;const n=Math.round(v);return n>300?5:n>200?4:n>150?3:n>100?2:n>50?1:0;}
+  function airFace(v,size=30){
+   const b=airBand(v),svg=waveSvg("0 0 40 40",b<0?"Sin datos":aqiBands[b][2]);svg.style.cssText="display:inline-block;width:"+size+"px;height:"+size+"px;flex-shrink:0;vertical-align:middle";
+   waveNode(svg,"circle",{cx:20,cy:20,r:19,fill:b<0?"#8886":aqiBands[b][3]});
+   if(b<0)waveNode(svg,"text",{x:20,y:26,"text-anchor":"middle","font-size":18,fill:"currentColor"},"—");else{
+    for(const x of [14,26])waveNode(svg,"circle",{cx:x,cy:14,r:2.3,fill:"#1b2330"});
+    waveNode(svg,"path",{d:b<=1?"M12 23 Q20 32 28 23":b===2?"M13 24 H27":"M12 28 Q20 18 28 28",fill:"none",stroke:"#1b2330","stroke-width":2.6,"stroke-linecap":"round"});
+   }return svg;
+  }
+  function airGauge(aqi,abbr){
+   const b=airBand(aqi),svg=waveSvg("0 0 120 120",abbr+" · "+(b<0?"subíndice no disponible":"subíndice AQI "+Math.round(aqi)+" · "+aqiBands[b][2]));
+   const point=(t,r)=>{const a=(-135+t*270)*Math.PI/180;return[60+r*Math.sin(a),60-r*Math.cos(a)];};
+   const arc=(f,t)=>{const a=point(f,44),z=point(t,44);return "M"+a.join(" ")+" A44 44 0 0 1 "+z.join(" ");};
+   for(let i=0;i<6;i++){const a=i/6+.006,z=(i+1)/6-.006;waveNode(svg,"path",{d:arc(a,z),fill:"none",stroke:"currentColor","stroke-opacity":.17,"stroke-width":10,"stroke-linecap":"butt"});if(i===b)waveNode(svg,"path",{d:arc(a,z),fill:"none",stroke:aqiBands[i][3],"stroke-width":10});}
+   waveNode(svg,"circle",{cx:60,cy:60,r:54,stroke:"currentColor","stroke-opacity":.15,fill:"none"});
+   waveNode(svg,"text",{x:60,y:58,fill:"currentColor","font-weight":650,"font-size":20,"text-anchor":"middle"},abbr);
+   waveNode(svg,"text",{x:60,y:75,fill:"currentColor","font-size":11,"text-anchor":"middle"},b<0?"AQI —":"AQI "+Math.round(aqi));return svg;
+  }
+  function makeAirPanel(onChooseHour){
+   const overview=waveElement("section","border:1px solid #8885;border-radius:15px;overflow:hidden;margin:6px 0 14px");overview.dataset.airOverview="";
+   const summary=waveElement("div","padding:12px 12px 10px");
+   const sensors=waveElement("div","display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#8884;border-top:1px solid #8884");overview.append(summary,sensors);
+   const hourly=waveElement("section","margin:18px 0");hourly.dataset.airHourly="";
+   hourly.append(waveTitle("Previsión hora a hora"),waveElement("p","font-size:12px;opacity:.8;margin:0 0 8px","Concentraciones en µg/m³ · última columna: AQI de EE. UU. Toca una hora para actualizar los indicadores."));
+   const table=waveElement("div","border:1px solid #8885;border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums");
+   const rowCSS="display:grid;grid-template-columns:.75fr .85fr 1.1fr .85fr .85fr .95fr .85fr 1fr;align-items:stretch;width:100%;box-sizing:border-box;gap:1px;text-align:center;padding:0";
+   const head=waveElement("div",rowCSS+";background:#8882;font-size:clamp(10px,3vw,12px);font-weight:700");
+   for(const t of ["HORA",...airPollutants.map(k=>k[1]),"AQI"])head.append(waveElement("span","display:flex;align-items:center;justify-content:center;padding:9px 1px;min-width:0",t));table.append(head);
+   const rows=Array.from({length:24},(_,h)=>{const r=waveElement("button",rowCSS+";border:0;border-top:1px solid #8883;border-radius:0;background:transparent;color:inherit;min-height:42px;font:inherit;font-size:clamp(10px,3.2vw,14px)");r.type="button";r.dataset.airHour=String(h);r.onclick=()=>onChooseHour(h);table.append(r);return r;});hourly.append(table);
+   const help=waveElement("section","margin:24px 0;font-size:14px;line-height:1.45");help.dataset.airHelp="";
+   help.append(waveTitle("Ayuda"),waveElement("p","font-size:13px;opacity:.85;margin:0 0 12px","AQI de EE. UU.: escala de seis categorías de la EPA, calculada por el proveedor a partir del pronóstico CAMS Global (~45 km). No equivale al ICAP chileno ni a una medición de estación. No representa una garantía de aire seguro."));
+   for(const [lo,hi,name,color,desc] of aqiBands){const row=waveElement("div","border-bottom:1px solid #8883;padding:9px 0");const t=waveElement("div","display:flex;align-items:center;gap:8px");t.append(airFace(lo,27),waveElement("strong","font-size:14px",name+" · "+(lo===301?"≥301":lo+"–"+hi)));row.append(t,waveElement("p","font-size:13px;opacity:.85;margin:6px 0 4px",desc));help.append(row);}
+   help.append(waveElement("h4","font-size:16px;margin:18px 0 8px","Directrices OMS 2021 · concentraciones recomendadas"),waveElement("p","font-size:12px;opacity:.85","Los valores tienen diferentes períodos de promedio. No deben usarse para etiquetar como «buena» o «mala» una concentración de una sola hora. Todos se expresan en µg/m³ (CO: 4 mg/m³ = 4.000 µg/m³)."));
+   const who=waveElement("div","border:1px solid #8885;border-radius:10px;overflow:hidden");for(const [,abbr,, ,limits] of airPollutants){const row=waveElement("div","display:grid;grid-template-columns:58px minmax(0,1fr);gap:6px;padding:9px 8px;border-bottom:1px solid #8883;font-size:13px");row.append(waveElement("strong","",abbr),waveElement("span","",limits));who.append(row);}help.append(who);
+   help.append(waveElement("p","font-size:12px;opacity:.8","Para O₃, temporada pico corresponde a la media de máximos diarios de 8 horas durante los seis meses consecutivos de mayor concentración. Las guías son recomendaciones sanitarias, no límites de alerta de Chile."));
+   help.append(waveTitle("Contaminantes del aire"));for(const [,abbr,name,desc] of airPollutants){help.append(waveElement("h4","font-size:14px;margin:12px 0 4px",abbr+" · "+name),waveElement("p","font-size:13px;opacity:.85;margin:4px 0",desc));}
+   const sources=waveElement("p","font-size:12px;opacity:.8;line-height:1.55","Fuentes: ");for(const [name,url] of [["CAMS / Open-Meteo","https://open-meteo.com/en/docs/air-quality-api"],["EPA / AirNow (AQI)","https://espanol.airnow.gov/aqi/aqi-basics/"],["OMS (directrices)","https://www.who.int/es/news-room/questions-and-answers/item/who-global-air-quality-guidelines"],["SINCA Chile (datos oficiales)","https://sinca.mma.gob.cl/"]]){const link=waveElement("a","color:inherit;text-decoration:underline;margin-right:8px",name);link.href=url;link.target="_blank";link.rel="noopener noreferrer";sources.append(link);}help.append(sources);
+   const fmt=v=>Number.isFinite(v)&&v>=0?v.toLocaleString("es-CL",{maximumFractionDigits:v>=100?0:1}):"—";
+   function update(h){
+    const q=forecastValue("us_aqi",h),b=airBand(q);summary.replaceChildren(waveElement("small","font-size:12px;opacity:.75",calendar.value+" · "+String(h).padStart(2,"0")+":00 · estimación"),waveTitle("Estado previsto"));
+    const row=waveElement("div","display:flex;align-items:center;gap:12px;padding:6px 0 10px");row.append(airFace(q,42));const label=waveElement("div","min-width:0");label.append(waveElement("strong","display:block;font-size:clamp(18px,5vw,24px);line-height:1.2",b<0?"Sin datos de calidad":aqiBands[b][2]),waveElement("span","font-size:12px;opacity:.82",b<0?"AQI · no disponible":"AQI "+Math.round(q)+" · EE. UU."));row.append(label);summary.append(row);
+    const band=waveElement("div","display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;margin:6px 0");aqiBands.forEach((a,i)=>{const seg=waveElement("span","display:block;height:10px;background:"+a[3]+";border-radius:3px;opacity:"+(b===i?1:.30));seg.title=a[2];band.append(seg);});summary.append(band,waveElement("p","font-size:11px;opacity:.75;margin:8px 0 4px","CAMS Global · AQI modelado, no ICAP chileno."));
+    sensors.replaceChildren();
+    for(const [key,abbr,name] of airPollutants){const value=forecastValue(key,h),idx=forecastValue("us_aqi_"+key,h);const c=waveElement("div","background:Canvas;text-align:center;min-width:0;padding:10px 6px;color:CanvasText");c.dataset.airPollutant=key;const dial=waveElement("div","max-width:118px;margin:auto");dial.append(airGauge(idx,abbr));c.append(dial,waveElement("strong","display:block;font-size:clamp(19px,5.4vw,24px);margin:6px 0 3px;font-variant-numeric:tabular-nums",fmt(value)),waveElement("span","display:block;font-size:11px;opacity:.8","µg/m³"),waveElement("span","display:block;font-size:12px;opacity:.9;line-height:1.25;margin-top:5px",name));sensors.append(c);}
+    rows.forEach((r,i)=>{const q=forecastValue("us_aqi",i);r.replaceChildren(waveElement("span","display:flex;align-items:center;justify-content:center;white-space:nowrap;padding:7px 0",i+" h"));r.style.background=i===h?"#9461ef22":"transparent";r.setAttribute("aria-pressed",String(i===h));const desc=[];
+     for(const [j,[key,abbr]] of airPollutants.entries()){const v=forecastValue(key,i);r.append(waveElement("span","display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;min-width:0;padding:6px 1px;background:"+(i!==h&&j%2===0?"#8881":"transparent"),fmt(v)));desc.push(abbr+" "+fmt(v)+" µg/m³");}
+     const cat=waveElement("span","display:flex;gap:2px;justify-content:center;align-items:center;font-size:10px;min-width:0");cat.append(airFace(q,14),waveElement("span","",Number.isFinite(q)&&q>=0?String(Math.round(q)):"—"));r.append(cat);r.setAttribute("aria-label",i+" horas · "+desc.join(", ")+" · AQI "+(airBand(q)<0?"sin datos":Math.round(q)+" "+aqiBands[airBand(q)][2]));});
+   }
+   return {overview,hourly,help,update};
+  }
   function renderAdditionalForecast(name){
    ensureForecastDetails(name);
    const graphFirst=["Tiempo","Mar","Agua dulce","Probabilidad","Aire"].includes(name);
@@ -586,11 +653,12 @@ function actividad(el, sites, sea) {
    const wind=name==="Viento"?makeWindPanel(h=>{slider.value=String(h);update();drawChart();}):null;
    const weather=name==="Tiempo"?makeWeatherPanel(h=>{slider.value=String(h);update();drawChart();}):null;
    const probability=name==="Probabilidad"?makeProbabilityPanel(h=>{slider.value=String(h);update();drawChart();}):null;
-   if(wave){panel.append(wave.overview,time,source);}else if(wind){panel.append(wind.overview,time,source);}else if(weather)panel.append(weather.overview);else if(probability)panel.append(probability.overview,probability.hours,waveTitle("Evolución por condición"));else if(!graphFirst)panel.append(time);
+   const air=name==="Aire"?makeAirPanel(h=>{slider.value=String(h);update();drawChart();}):null;
+   if(wave){panel.append(wave.overview,time,source);}else if(wind){panel.append(wind.overview,time,source);}else if(weather)panel.append(weather.overview);else if(probability)panel.append(probability.overview,probability.hours,waveTitle("Evolución por condición"));else if(air)panel.append(air.overview,air.hourly,waveTitle("Evolución por contaminante"));else if(!graphFirst)panel.append(time);
    const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:rgba(128,128,128,.24);border:1px solid #8884;border-radius:12px;overflow:hidden";
    const cards=specs.map(([key,label,unit])=>{const card=document.createElement("div");card.style.cssText="background:Canvas;color:CanvasText;min-width:0;min-height:84px;padding:12px 8px;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:5px";const value=document.createElement("strong");value.style.cssText="font-size:clamp(16px,5.8vw,24px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere";const title=document.createElement("span");title.textContent=label;title.style.cssText="font-size:13px;opacity:.85;overflow-wrap:anywhere";card.append(value,title);let meter=null;if(unit==="%"&&name==="Probabilidad"){meter=document.createElement("progress");meter.max=100;meter.style.cssText="width:100%;accent-color:#9461ef;height:8px;margin-top:5px";meter.hidden=true;card.append(meter);}grid.append(card);return{key,unit,value,meter};});if(specs.length%2)grid.lastElementChild.style.gridColumn="1 / -1";
    const label=document.createElement("label");label.textContent="Detalle de previsión";label.style.cssText="display:block;margin:22px 0 8px;font-weight:600";const select=document.createElement("select");select.style.cssText="display:block;width:100%;margin:8px 0";select.setAttribute("aria-label","Seleccionar variable del gráfico");for(const [key,labelText] of specs)select.add(new Option(labelText,key));if(specs.some(x=>x[0]===forecastVariable[name]))select.value=forecastVariable[name];else{const available=specs.find(([key])=>(menuReadings[key]||[]).some(Number.isFinite));if(available)select.value=available[0];}label.append(select);if(!graphFirst)panel.append(label);
-   const chart=document.createElement("div");chart.dataset.forecastChart="";chart.style.cssText="width:100%;min-width:0;margin-bottom:14px";panel.append(chart);if(graphFirst){panel.append(label,time,source);if(status.textContent)panel.append(status);}if(wave)panel.append(wave.hours);if(wind)panel.append(wind.hourly);if(weather)panel.append(weather.hourly);if(!probability)panel.append(grid);const tableHost=document.createElement("div");tableHost.style.cssText="margin-top:14px";tableHost.dataset.forecastTable="";panel.append(tableHost);
+   const chart=document.createElement("div");chart.dataset.forecastChart="";chart.style.cssText="width:100%;min-width:0;margin-bottom:14px";panel.append(chart);if(graphFirst){panel.append(label,time,source);if(status.textContent)panel.append(status);}if(wave)panel.append(wave.hours);if(wind)panel.append(wind.hourly);if(weather)panel.append(weather.hourly);if(!probability&&!air)panel.append(grid);const tableHost=document.createElement("div");tableHost.style.cssText="margin-top:14px";tableHost.dataset.forecastTable="";panel.append(tableHost);
    function drawChart(){
     chart.replaceChildren();tableHost.replaceChildren();
     const [key,title,unit]=specs.find(x=>x[0]===select.value)||specs[0],series=key==="river_discharge"&&riverSeries?riverSeries:{values:menuReadings[key]||[],times:menuFieldTimes[key]||[]},values=series.values,times=series.times,valid=values.filter(Number.isFinite),daily=times.length>0&&times.every(t=>!String(t).includes("T"));
@@ -637,9 +705,9 @@ function actividad(el, sites, sea) {
     const table=document.createElement("div");table.style.cssText="max-height:340px;overflow:auto;border:1px solid #8885;border-radius:8px";table.setAttribute("aria-label",title+(daily?" · valores diarios":" · valores por hora"));
     values.forEach((v,i)=>{const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid #8883;font-variant-numeric:tabular-nums";const t=document.createElement("span");t.textContent=timeText(i);const vLabel=document.createElement("strong");vLabel.textContent=displayForecast(key,v,unit);row.append(t,vLabel);table.append(row);});tableHost.append(table);
    }
-   function update(){summaryHour=Number(slider.value);timeLabel.textContent="Hora "+String(summaryHour).padStart(2,"0")+":00";if(wave)wave.update(summaryHour);if(wind)wind.update(summaryHour);if(weather)weather.update(summaryHour);if(probability)probability.update(summaryHour);for(const c of cards){const v=forecastValue(c.key,summaryHour);c.value.textContent=displayForecast(c.key,v,c.unit)+(c.key==="us_aqi"&&Number.isFinite(v)?" · "+aqLabel(v):"");if(c.meter){c.meter.hidden=!Number.isFinite(v);if(Number.isFinite(v))c.meter.value=Math.max(0,Math.min(100,v));}}}
+   function update(){summaryHour=Number(slider.value);timeLabel.textContent="Hora "+String(summaryHour).padStart(2,"0")+":00";if(wave)wave.update(summaryHour);if(wind)wind.update(summaryHour);if(weather)weather.update(summaryHour);if(probability)probability.update(summaryHour);if(air)air.update(summaryHour);for(const c of cards){const v=forecastValue(c.key,summaryHour);c.value.textContent=displayForecast(c.key,v,c.unit)+(c.key==="us_aqi"&&Number.isFinite(v)?" · "+aqLabel(v):"");if(c.meter){c.meter.hidden=!Number.isFinite(v);if(Number.isFinite(v))c.meter.value=Math.max(0,Math.min(100,v));}}}
    slider.oninput=update;slider.onchange=drawChart;select.onchange=()=>{forecastVariable[name]=select.value;drawChart();};update();drawChart();
-   const note=document.createElement("p");note.style.cssText="font-size:13px;line-height:1.5;opacity:.85;margin:16px 0";note.textContent=forecastNotes(name);panel.append(note);if(wave)panel.append(wave.help);if(wind)panel.append(wind.help);if(weather)panel.append(weather.help);if(probability)panel.append(probability.help);tabDialog.append(panel);
+   const note=document.createElement("p");note.style.cssText="font-size:13px;line-height:1.5;opacity:.85;margin:16px 0";note.textContent=forecastNotes(name);panel.append(note);if(wave)panel.append(wave.help);if(wind)panel.append(wind.help);if(weather)panel.append(weather.help);if(probability)panel.append(probability.help);if(air)panel.append(air.help);tabDialog.append(panel);
   }
   const tabDialog=document.createElement("div");
   tabDialog.setAttribute("role","region");tabDialog.setAttribute("aria-label","Información de pesca");
@@ -1239,7 +1307,7 @@ function openTab(name){closeSideMenu(false);if(name==="Opciones")return;if(!goin
      }catch{if(serial===id)detailStatus.windSea="error";}
      if(serial===id&&tabDialog.open&&activeTab==="Viento")tabContent();
     };
-    detailLoaders.air=()=>void loadExtra("air","air-quality-api","air-quality","us_aqi,ozone,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,pm10,pm2_5",{domains:"cams_global"});
+    detailLoaders.air=()=>void loadExtra("air","air-quality-api","air-quality","us_aqi,ozone,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,pm10,pm2_5,us_aqi_ozone,us_aqi_carbon_monoxide,us_aqi_nitrogen_dioxide,us_aqi_sulphur_dioxide,us_aqi_pm2_5,us_aqi_pm10",{domains:"cams_global"});
     detailLoaders.probability=()=>void loadExtra("probability","ensemble-api","ensemble","weather_code,cloud_cover,rain,snowfall,wind_speed_10m,temperature_2m,visibility",{models:"gfs025"});
     if(tabDialog.open)ensureForecastDetails(activeTab);
   }
