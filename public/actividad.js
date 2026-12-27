@@ -427,8 +427,8 @@ panel.append(table);const source=document.createElement("a");source.href="https:
     }
   }
   const historyTabs=[];let goingBack=false;
-  let sideMenu=null,sideTrigger=null,stripOffset=0;
-  const primaryTabs=[["Resumen","Resumen"],[sea?"Mareas":"Nivel del agua",sea?"Mareas":"Agua"],["Sol","Sol"],["Luna","Luna"],["Actividad","Actividad"],["Barómetro","Barómetro"]];
+  let sideMenu=null,sideTrigger=null;
+  const forecastEntries=[["Resumen","list"],[sea?"Mareas":"Nivel del agua","water"],["Sol","sun"],["Luna","moon"],["Actividad","fish"],["Barómetro","gauge"],[sea?"Oleaje":"Caudal","wave"],["Viento","wind"],["Tiempo","cloud"],[sea?"Mar":"Agua dulce","water"],["Probabilidad","bars"],["Aire","air"]];
   function syncMenuButtons(){
     for(const host of [el,tabDialog])for(const b of host.querySelectorAll("[data-forecast-options]"))b.setAttribute("aria-expanded",String(!!sideMenu));
   }
@@ -449,12 +449,35 @@ panel.append(table);const source=document.createElement("a");source.href="https:
       return b;
     };
     if(withBack){const b=button("‹","Volver","back");b.onclick=backAction;bar.append(b);}
-    const strip=document.createElement("div");strip.dataset.forecastStrip="";strip.style.cssText="display:flex;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x";
-    strip.addEventListener("scroll",()=>{stripOffset=strip.scrollLeft;},{passive:true});
-    for(const [name,label] of primaryTabs){const b=button(label,name);b.dataset.forecastTab=name;b.style.setProperty("flex","1 0 auto","important");b.onclick=()=>{if(name==="Actividad"&&!withBack){closeSideMenu(false);el.scrollTop=0;el.onscroll();}else openTab(name);};strip.append(b);}
+    const strip=document.createElement("div");
+    strip.dataset.forecastStrip="";
+    strip.style.cssText="display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));flex:1 1 0%;min-width:0;overflow:hidden;touch-action:pan-y";
+    const index=forecastEntries.findIndex(([name])=>name===selected);
+    const first=Math.max(0,Math.min(index-1,forecastEntries.length-3));
+    for(const [name] of forecastEntries.slice(first,first+3)){
+      const b=button(name==="Nivel del agua"?"Agua":name,name);
+      b.dataset.forecastTab=name;
+      b.style.cssText+=";display:block!important;padding:0 3px!important;overflow:hidden!important;text-overflow:ellipsis!important;text-align:center!important;-webkit-text-size-adjust:none!important";
+      b.onclick=()=>{
+        if(name==="Actividad"&&!withBack){closeSideMenu(false);el.scrollTop=0;el.onscroll();}
+        else openTab(name);
+      };
+      strip.append(b);
+    }
+    let start;
+    strip.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null;};
+    strip.ontouchcancel=()=>{start=null;};
+    strip.ontouchend=e=>{
+      if(!start)return;
+      const end=e.changedTouches[0],dx=end.clientX-start.clientX,dy=end.clientY-start.clientY;
+      start=null;
+      if(Math.abs(dx)<35||Math.abs(dx)<=Math.abs(dy))return;
+      if(e.cancelable)e.preventDefault();
+      const next=forecastEntries[index+(dx<0?1:-1)];
+      if(next)openTab(next[0]);
+    };
     bar.append(strip);
     const more=button("•••","Opciones","options");more.dataset.forecastOptions="";more.setAttribute("aria-haspopup","dialog");more.setAttribute("aria-expanded",String(!!sideMenu));more.onclick=()=>openSideMenu(more);bar.append(more);
-    requestAnimationFrame(()=>{if(!bar.isConnected)return;strip.scrollLeft=stripOffset;const b=strip.querySelector("[aria-current=page]");if(b){const r=b.getBoundingClientRect(),p=strip.getBoundingClientRect();if(r.left<p.left)strip.scrollLeft-=p.left-r.left;else if(r.right>p.right)strip.scrollLeft+=r.right-p.right;}});
     return bar;
   }
   function openSideMenu(trigger){
@@ -464,7 +487,7 @@ panel.append(table);const source=document.createElement("a");source.href="https:
     const drawer=document.createElement("div");drawer.setAttribute("role","dialog");drawer.setAttribute("aria-label","Menú de previsión");drawer.style.cssText="width:min(82vw,480px);height:100%;overflow:auto;background:Canvas;box-shadow:-8px 0 20px #0004";
     overlay.onclick=e=>{if(e.target===overlay)closeSideMenu();};overlay.append(drawer);
     const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#7775";
-      const entries=[["Resumen","list"],[sea?"Mareas":"Nivel del agua","water"],["Sol","sun"],["Luna","moon"],["Actividad","fish"],["Barómetro","gauge"],[sea?"Oleaje":"Caudal","wave"],["Viento","wind"],["Tiempo","cloud"],[sea?"Mar":"Agua dulce","water"],["Probabilidad","bars"],["Aire","air"]];
+      const entries=forecastEntries;
       const paths={list:"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",water:"M2 8q5-5 10 0t10 0 M2 15q5-5 10 0t10 0",sun:"M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2 M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12",moon:"M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12",fish:"M2 12q8-12 16-3l4-4v14l-4-4Q10 24 2 12z",gauge:"M3 18a10 10 0 1 1 18 0 M12 15l5-7",wave:"M2 20Q4 2 18 5Q8 8 14 15Q18 20 22 16",wind:"M2 8h14q6 0 3-5 M2 12h18 M2 16h12q6 0 3 5",cloud:"M5 18a5 5 0 0 1 0-10q5-8 11 0a5 5 0 1 1 2 10z",bars:"M4 20V9h3v11z M10 20V3h3v17z M16 20V13h3v7z",air:"M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20 M7 9h1 M15 7h1 M13 16h1"};
       for(const [name,key] of entries){const b=document.createElement("button");b.type="button";b.style.cssText="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:92px;margin:0;border-radius:0;background:Canvas;color:CanvasText;width:100%;font-size:clamp(14px,4vw,20px)";b.innerHTML='<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>';b.append(document.createTextNode(name));b.onclick=()=>{closeSideMenu(false);openTab(name);};grid.append(b);}drawer.append(grid);
     grid.style.cssText+=";min-height:100%;grid-template-rows:repeat(6,minmax(92px,1fr))";document.body.append(overlay);syncMenuButtons();}
