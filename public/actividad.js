@@ -428,7 +428,22 @@ panel.append(table);const source=document.createElement("a");source.href="https:
   }
   const historyTabs=[];let goingBack=false;
   let sideMenu=null,sideTrigger=null;
-  const forecastEntries=[["Resumen","list"],[sea?"Mareas":"Nivel del agua","water"],["Sol","sun"],["Luna","moon"],["Actividad","fish"],["Barómetro","gauge"],[sea?"Oleaje":"Caudal","wave"],["Viento","wind"],["Tiempo","cloud"],[sea?"Mar":"Agua dulce","water"],["Probabilidad","bars"],["Aire","air"]];
+  const forecastTabs=[["Resumen","Resumen","list"],[sea?"Mareas":"Nivel del agua",sea?"Mareas":"Agua","water"],["Sol","Sol","sun"],["Luna","Luna","moon"],["Actividad","Actividad","fish"],["Barómetro","Barómetro","gauge"],[sea?"Oleaje":"Caudal",sea?"Oleaje":"Caudal","wave"],["Viento","Viento","wind"],["Tiempo","Tiempo","cloud"],[sea?"Mar":"Agua dulce",sea?"Mar":"Agua dulce","water"],["Probabilidad","Probabilidad","bars"],["Aire","Aire","air"]];
+  function forecastStep(delta){
+    if(sideMenu)return false;
+    const index=forecastTabs.findIndex(([name])=>name===(tabDialog.open?activeTab:"Actividad"));
+    if(index<0||!forecastTabs[index+delta])return false;
+    openTab(forecastTabs[index+delta][0]);return true;
+  }
+  // Horizontal gestures move exactly one section; never interfere with forms, the
+  // hour slider, vertical scrolling, zoomed graphs or the options button.
+  function bindForecastSwipe(host){
+    let start=null;
+    function skip(target){const bar=target.closest(".forecast-bar");if(bar)return !target.closest("[data-forecast-strip]");return !!target.closest("input,select,textarea,button,a,[contenteditable], [role=slider],.expanded,[data-side-menu]");}
+    function begin(e){if(sideMenu||e.touches.length!==1||skip(e.target)){start=null;return;}start={x:e.touches[0].clientX,y:e.touches[0].clientY};}
+    function finish(e){if(!start)return;const p=e.changedTouches[0],dx=p.clientX-start.x,dy=p.clientY-start.y;start=null;if(Math.abs(dx)<52||Math.abs(dx)<1.45*Math.abs(dy))return;if(forecastStep(dx<0?1:-1)){if(e.cancelable)e.preventDefault();}}
+    host.addEventListener("touchstart",begin,{passive:true});host.addEventListener("touchend",finish,{passive:false});host.addEventListener("touchcancel",()=>{start=null;},{passive:true});
+  }
   function syncMenuButtons(){
     for(const host of [el,tabDialog])for(const b of host.querySelectorAll("[data-forecast-options]"))b.setAttribute("aria-expanded",String(!!sideMenu));
   }
@@ -437,47 +452,30 @@ panel.append(table);const source=document.createElement("a");source.href="https:
     const trigger=sideTrigger;sideMenu.remove();sideMenu=null;sideTrigger=null;syncMenuButtons();
     if(restoreFocus){const b=trigger?.isConnected?trigger:(tabDialog.open?tabDialog:el).querySelector("[data-forecast-options]");b?.focus({preventScroll:true});}
   }
-  // Same bar in every panel: fixed font, horizontal swipe, fixed three-dot button.
+  // Three adjacent sections, selected in the middle except at the two ends.
   function makeForecastBar(selected,withBack){
     const bar=document.createElement("div");bar.className="forecast-bar";bar.setAttribute("role","navigation");bar.setAttribute("aria-label","Pestañas de previsión");
     bar.style.cssText="display:flex!important;align-items:stretch!important;gap:0!important;width:100%!important;max-width:720px!important;min-width:0!important;height:48px!important;min-height:48px!important;box-sizing:border-box;margin:0 auto!important;position:sticky;top:0;z-index:30;background:var(--chrome,Canvas);border-bottom:1px solid var(--line,#8885);overflow:hidden;\u002dwebkit-text-size-adjust:100%";
     const button=(label,name,kind)=>{
       const b=document.createElement("button");b.type="button";b.textContent=label;b.setAttribute("aria-label",name);
-      b.style.cssText="display:flex!important;align-items:center!important;justify-content:center!important;flex-shrink:0!important;width:auto!important;min-width:0!important;max-width:none!important;height:48px!important;min-height:48px!important;margin:0!important;padding:0 9px!important;box-sizing:border-box!important;font:600 15px/1.15 system-ui!important;white-space:nowrap!important;background:transparent!important;color:var(--blue,#168cff)!important;border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;box-shadow:none!important;letter-spacing:normal!important";
+      b.style.cssText="display:flex!important;align-items:center!important;justify-content:center!important;flex-shrink:0!important;width:auto!important;min-width:0!important;max-width:none!important;height:48px!important;min-height:48px!important;margin:0!important;padding:0 9px!important;box-sizing:border-box!important;font:600 16px/1.15 system-ui!important;white-space:nowrap!important;background:transparent!important;color:var(--blue,#168cff)!important;border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;box-shadow:none!important;letter-spacing:normal!important";
       if(kind){b.style.setProperty("flex","0 0 44px","important");b.style.setProperty("width","44px","important");b.style.setProperty("padding","0","important");b.style.setProperty("font-size",kind==="options"?"23px":"25px","important");}
       if(name===selected){b.setAttribute("aria-current","page");b.style.setProperty("color","var(--ink,CanvasText)","important");b.style.setProperty("border-bottom-color","var(--violet,#a579ff)","important");}
       return b;
     };
-    if(withBack){const b=button("‹","Volver","back");b.onclick=backAction;bar.append(b);}
-    const strip=document.createElement("div");
-    strip.dataset.forecastStrip="";
-    strip.style.cssText="display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));flex:1 1 0%;min-width:0;overflow:hidden;touch-action:pan-y";
-    const index=forecastEntries.findIndex(([name])=>name===selected);
-    const first=Math.max(0,Math.min(index-1,forecastEntries.length-3));
-    for(const [name] of forecastEntries.slice(first,first+3)){
-      const b=button(name==="Nivel del agua"?"Agua":name,name);
-      b.dataset.forecastTab=name;
-      b.style.cssText+=";display:block!important;padding:0 3px!important;overflow:hidden!important;text-overflow:ellipsis!important;text-align:center!important;-webkit-text-size-adjust:none!important";
-      b.onclick=()=>{
-        if(name==="Actividad"&&!withBack){closeSideMenu(false);el.scrollTop=0;el.onscroll();}
-        else openTab(name);
-      };
-      strip.append(b);
+    const back=button("‹","Volver","back");back.onclick=backAction;bar.append(back);
+    const strip=document.createElement("div");strip.dataset.forecastStrip="";strip.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:1 1 auto;min-width:0;overflow:hidden;touch-action:pan-y";
+    const idx=Math.max(0,forecastTabs.findIndex(([name])=>name===selected)),start=Math.min(forecastTabs.length-3,Math.max(0,idx-1));
+    for(const [name,label] of forecastTabs.slice(start,start+3)){
+      const b=button(label,name);b.dataset.forecastTab=name;b.style.setProperty("width","100%","important");b.style.setProperty("padding","0 3px","important");
+      const text=document.createElement("span");text.textContent=label;text.style.cssText="display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";b.replaceChildren(text);
+      b.onclick=()=>{if(name==="Actividad"&&!withBack){closeSideMenu(false);el.scrollTop=0;el.onscroll();}else if(name!==selected)openTab(name);};strip.append(b);
     }
-    let start;
-    strip.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null;};
-    strip.ontouchcancel=()=>{start=null;};
-    strip.ontouchend=e=>{
-      if(!start)return;
-      const end=e.changedTouches[0],dx=end.clientX-start.clientX,dy=end.clientY-start.clientY;
-      start=null;
-      if(Math.abs(dx)<35||Math.abs(dx)<=Math.abs(dy))return;
-      if(e.cancelable)e.preventDefault();
-      const next=forecastEntries[index+(dx<0?1:-1)];
-      if(next)openTab(next[0]);
-    };
     bar.append(strip);
-    const more=button("•••","Opciones","options");more.dataset.forecastOptions="";more.setAttribute("aria-haspopup","dialog");more.setAttribute("aria-expanded",String(!!sideMenu));more.onclick=()=>openSideMenu(more);bar.append(more);
+    const more=button("•••","Opciones","options");more.dataset.forecastOptions="";more.setAttribute("aria-haspopup","dialog");more.setAttribute("aria-expanded",String(!!sideMenu));more.style.setProperty("align-self","center","important");more.style.setProperty("height","30px","important");more.style.setProperty("min-height","30px","important");more.style.setProperty("background","#7774","important");more.style.setProperty("border-radius","22px","important");more.style.setProperty("border-bottom","0","important");more.onclick=()=>openSideMenu(more);bar.append(more);
+    let lastWheel=0;
+    strip.addEventListener("wheel",e=>{if(Math.abs(e.deltaX)<Math.max(18,Math.abs(e.deltaY)))return;e.preventDefault();const now=Date.now();if(now-lastWheel<350)return;lastWheel=now;forecastStep(e.deltaX>0?1:-1);},{passive:false});
+    bar.addEventListener("keydown",e=>{if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;if(forecastStep(e.key==="ArrowLeft"?-1:1)){e.preventDefault();requestAnimationFrame(()=>{(tabDialog.open?tabDialog:el).querySelector(".forecast-bar [aria-current=page]")?.focus({preventScroll:true});});}});
     return bar;
   }
   function openSideMenu(trigger){
@@ -487,7 +485,7 @@ panel.append(table);const source=document.createElement("a");source.href="https:
     const drawer=document.createElement("div");drawer.setAttribute("role","dialog");drawer.setAttribute("aria-label","Menú de previsión");drawer.style.cssText="width:min(82vw,480px);height:100%;overflow:auto;background:Canvas;box-shadow:-8px 0 20px #0004";
     overlay.onclick=e=>{if(e.target===overlay)closeSideMenu();};overlay.append(drawer);
     const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#7775";
-      const entries=forecastEntries;
+      const entries=forecastTabs.map(([name,,key])=>[name,key]);
       const paths={list:"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",water:"M2 8q5-5 10 0t10 0 M2 15q5-5 10 0t10 0",sun:"M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2 M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12",moon:"M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12",fish:"M2 12q8-12 16-3l4-4v14l-4-4Q10 24 2 12z",gauge:"M3 18a10 10 0 1 1 18 0 M12 15l5-7",wave:"M2 20Q4 2 18 5Q8 8 14 15Q18 20 22 16",wind:"M2 8h14q6 0 3-5 M2 12h18 M2 16h12q6 0 3 5",cloud:"M5 18a5 5 0 0 1 0-10q5-8 11 0a5 5 0 1 1 2 10z",bars:"M4 20V9h3v11z M10 20V3h3v17z M16 20V13h3v7z",air:"M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20 M7 9h1 M15 7h1 M13 16h1"};
       for(const [name,key] of entries){const b=document.createElement("button");b.type="button";b.style.cssText="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:92px;margin:0;border-radius:0;background:Canvas;color:CanvasText;width:100%;font-size:clamp(14px,4vw,20px)";b.innerHTML='<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>';b.append(document.createTextNode(name));b.onclick=()=>{closeSideMenu(false);openTab(name);};grid.append(b);}drawer.append(grid);
     grid.style.cssText+=";min-height:100%;grid-template-rows:repeat(6,minmax(92px,1fr))";document.body.append(overlay);syncMenuButtons();}
@@ -498,6 +496,7 @@ function openTab(name){closeSideMenu(false);if(name==="Opciones")return;if(!goin
   function backAction(){if(sideMenu){closeSideMenu();return;}if(tabDialog.open){if(historyTabs.length){goingBack=true;openTab(historyTabs.pop());goingBack=false;}else tabDialog.close();}else el.querySelector("[data-menu]")?.click();}
   el.querySelector(".solHead").style.zIndex="30";
   el.querySelector("[data-forecast-bar]").replaceChildren(makeForecastBar("Actividad",false));
+  bindForecastSwipe(el);bindForecastSwipe(tabDialog);
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sideMenu){e.preventDefault();closeSideMenu();}});
 
   el.querySelector("[data-env]").onclick=()=>jump(".solContext");
