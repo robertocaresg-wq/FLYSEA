@@ -254,7 +254,7 @@ function actividad(el, sites, sea) {
   };
   el.querySelector("[data-list]").onclick=()=>jump(".periodList");
   let pressureRows=[], menuReadings={}, menuTimes=[], menuFieldTimes={}, solarDay=null, summaryHour=new Date().getHours();
-  let riverSeries=null,marineReference=null,marineReferenceLabel="",detailLoaders={},forecastVariable={},detailStatus={probability:"idle",air:"idle"};
+  let riverSeries=null,marineReference=null,marineReferenceLabel="",detailLoaders={},forecastVariable={},detailStatus={probability:"idle",air:"idle",windSea:"idle"};
   const extraForecastTabs=new Set(["Oleaje","Caudal","Viento","Tiempo","Mar","Agua dulce","Probabilidad","Aire"]);
   const forecastSpecs={
    "Oleaje":[["wave_height","Altura significativa","m"],["wave_period","Período medio","s"],["wave_direction","Oleaje desde","°"],["swell_wave_height","Mar de fondo","m"],["swell_wave_period","Período de fondo","s"],["swell_wave_direction","Mar de fondo desde","°"],["wind_wave_height","Ola de viento","m"],["wind_wave_period","Período de viento","s"],["wind_wave_direction","Ola de viento desde","°"],["secondary_swell_wave_height","Mar de fondo secundario","m"],["secondary_swell_wave_period","Período secundario","s"],["secondary_swell_wave_direction","Origen secundario","°"]],
@@ -288,7 +288,7 @@ function actividad(el, sites, sea) {
    if(name==="Aire")return "Estimación de CAMS Global (~45 km) / Open-Meteo. AQI de EE. UU.; no es el ICAP chileno ni una medición de estación.";
    return "Pronóstico meteorológico modelado por Open-Meteo, en hora local del lugar. Las direcciones del viento indican de dónde viene.";
   }
-  function ensureForecastDetails(name){const key=name==="Probabilidad"?"probability":name==="Aire"?"air":null;if(key&&detailStatus[key]==="idle"&&detailLoaders[key])detailLoaders[key]();}
+  function ensureForecastDetails(name){const key=name==="Probabilidad"?"probability":name==="Aire"?"air":name==="Viento"&&sea?"windSea":null;if(key&&detailStatus[key]==="idle"&&detailLoaders[key])detailLoaders[key]();}
   // Derived presentation of modeled wave heights; do not imply observations or upper bounds.
   const douglasStates=[
    ["Mar en calma","0 m"],["Mar rizada",">0–0,1 m"],["Marejadilla","0,1–0,5 m"],["Marejada","0,5–1,25 m"],["Fuerte marejada","1,25–2,5 m"],["Gruesa","2,5–4 m"],["Muy gruesa","4–6 m"],["Arbolada","6–9 m"],["Montañosa","9–14 m"],["Enorme","≥14 m"]
@@ -374,19 +374,92 @@ function actividad(el, sites, sea) {
    }
    return {overview,hours,help,update};
   }
+  // Beaufort is a sustained-wind classification. Gust conversions are equivalent speeds only.
+  const beaufortLimits=[0,1,6,12,20,29,39,50,62,75,89,103,118];
+  const beaufortNames=["Calma","Ventolina","Flojito","Flojo","Bonancible","Fresquito","Fresco","Frescachón","Temporal","Temporal fuerte","Temporal duro","Temporal muy duro","Huracanado"];
+  const windLandEffects=["El humo asciende casi verticalmente.","El humo indica la dirección del aire.","Se mueven las hojas y se siente el viento en la cara.","Hojas y ramillas en movimiento.","Se levantan polvo y papeles; se mueven ramas pequeñas.","Oscilan árboles pequeños.","Se mueven ramas grandes.","Se balancean árboles enteros; caminar contra el viento cuesta.","Pueden romperse ramillas.","Posibles daños ligeros en estructuras.","Posibles daños en árboles y edificios.","Posibles daños generalizados.","Viento excepcionalmente intenso y destructivo."];
+  const windSeaEffects=["Superficie casi lisa.","Ondulaciones pequeñas.","Olas pequeñas con crestas sin espuma.","Empiezan a aparecer crestas blancas.","Olas con numerosas crestas blancas.","Olas moderadas con espuma.","Olas mayores y espuma más extensa.","Mar agitada, espuma arrastrada por el viento.","Olas altas y bandas de espuma.","Olas muy altas y espuma densa.","Mar muy gruesa; espuma en suspensión.","Visibilidad reducida por espuma.","Mar extrema; visibilidad muy reducida."];
+  function beaufort(v){if(!Number.isFinite(v)||v<0)return null;const rounded=Math.round(v);return beaufortLimits.reduce((n,b,i)=>rounded>=b?i:n,0);}
+  function windColor(b){return b===null?"#888":b===0?"#9aafb9":b<=3?"#51c76e":b<=6?"#f49b35":b<=9?"#ef486b":"#a472f0";}
+  function windConvert(v,unit){if(!Number.isFinite(v)||v<0)return "—";return unit==="Beaufort"?String(beaufort(v)):waveNumber(unit==="m/s"?v/3.6:unit==="nudos"?v/1.852:v,unit==="km/h"?0:1);}
+  let windUnit="km/h",windSeaGrid=null,windLandGrid=null;
+  function windDial(b){
+   const svg=waveSvg("0 0 126 126",b===null?"Fuerza sin datos":"Fuerza Beaufort "+b);
+   const pt=(x,r)=>{const a=(-135+270*x/12)*Math.PI/180;return [63+r*Math.sin(a),63-r*Math.cos(a)];};
+   for(let i=0;i<13;i++){const a=pt(Math.max(0,i-.47),46),z=pt(Math.min(12,i+.47),46);waveNode(svg,"path",{d:"M"+a.join(" ")+" A46 46 0 0 1 "+z.join(" "),fill:"none",stroke:windColor(i),"stroke-width":9,"stroke-opacity":b===null?.25:.9});}
+   for(const v of [0,3,6,9,12]){const p=pt(v,32);waveNode(svg,"text",{x:p[0],y:p[1]+3,fill:"currentColor","font-size":9,"text-anchor":"middle"},v);}
+   if(b!==null){const p=pt(b,37);waveNode(svg,"line",{x1:63,y1:63,x2:p[0],y2:p[1],stroke:"currentColor","stroke-width":3.2,"stroke-linecap":"round"});}
+   waveNode(svg,"circle",{cx:63,cy:63,r:4,fill:"currentColor"});return svg;
+  }
+  function makeWindPanel(onChooseHour){
+   const overview=waveElement("div","margin:6px 0 12px");overview.dataset.windOverview="";
+   const hourly=waveElement("section","margin:18px 0");hourly.dataset.windHourly="";
+   const help=waveElement("section","margin:24px 0;font-size:14px;line-height:1.45");help.dataset.windHelp="";
+   const modes=sea?["land","sea"]:["land"], keys=["wind_speed_10m","wind_gusts_10m","wind_direction_10m"];
+   const get=(mode,i,h)=>forecastValue((mode==="sea"?"sea_":"")+keys[i],h);
+   const units=["km/h","m/s","nudos","Beaufort"],buttons=[];
+   const toolbar=waveElement("div","display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 0 12px");toolbar.setAttribute("aria-label","Unidades de viento");
+   function textValue(v,l){const e=waveElement("div","min-width:0;padding:8px 2px;text-align:center");e.append(waveElement("strong","display:block;font-size:clamp(18px,5.4vw,25px);font-variant-numeric:tabular-nums",v),waveElement("small","display:block;font-size:11px;opacity:.8;margin-top:4px",l));return e;}
+   function bar(b){const e=waveElement("div","display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px;margin:8px auto 0;max-width:150px");for(let j=1;j<=12;j++)e.append(waveElement("i","height:7px;background:"+(b!==null&&j<=b?windColor(b):"#8883")+";border-radius:2px"));return e;}
+   function speeds(v,title,gust=false){const b=beaufort(v),block=waveElement("div","border-top:1px solid #8884;padding:10px 8px");
+    block.append(waveElement("div","text-align:center;font-size:12px;font-weight:700;opacity:.8",title));
+    const g=waveElement("div","display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;gap:3px");g.append(textValue(windConvert(v,"km/h"),"km/h"),textValue(windConvert(v,"m/s"),"m/s"),textValue(windConvert(v,"nudos"),"nudos"));block.append(g,bar(b));
+    if(gust)block.append(waveElement("p","font-size:11px;opacity:.75;text-align:center;margin:5px 0 0","Equiv. velocidad: "+(b===null?"—":b+" Bft")+" · ráfaga, no viento sostenido"));
+    return block;
+   }
+   function card(mode,h){
+    const v=get(mode,0,h),gust=get(mode,1,h),dir=get(mode,2,h),b=beaufort(v);
+    const c=waveElement("section","border:1px solid #8885;border-radius:15px;overflow:hidden;margin-bottom:12px");c.dataset.windMode=mode;
+    const title=waveElement("div","padding:12px 10px 4px");title.append(waveElement("small","display:block;font-size:12px;opacity:.75",calendar.value+" · "+String(h).padStart(2,"0")+":00 · previsto"),waveTitle(mode==="sea"?"Estado en mar abierto":"Estado en tierra"));
+    if(mode==="sea"){const status=detailStatus.windSea,ref=windSeaGrid&&Number.isFinite(windSeaGrid.lat)&&Number.isFinite(windSeaGrid.lon)?" · celda "+windSeaGrid.lat.toFixed(2)+", "+windSeaGrid.lon.toFixed(2):"";title.append(waveElement("p","font-size:12px;opacity:.8;margin:0 0 6px",status==="loading"?"Consultando viento marino…":status==="error"?"Viento marino no disponible para la fecha.":"Referencia marina: "+marineReferenceLabel+ref));if(windSeaGrid&&windLandGrid&&Math.abs(windSeaGrid.lat-windLandGrid.lat)<.001&&Math.abs(windSeaGrid.lon-windLandGrid.lon)<.001)title.append(waveElement("p","font-size:12px;opacity:.8;margin:0","La resolución del modelo coincide con la celda terrestre."));}
+    c.append(title,waveElement("div","border-block:1px solid #8884;padding:10px;font-size:clamp(18px,5vw,24px);font-weight:700;text-align:center;color:"+(b===null?"inherit":windColor(b)),b===null?"Sin datos":b+" · "+beaufortNames[b]));
+    const gauges=waveElement("div","display:grid;grid-template-columns:repeat(2,minmax(0,1fr));text-align:center;gap:6px;padding:8px");
+    for(const [svg,val,lab] of [[waveDirectionSvg(dir),Number.isFinite(dir)?waveCardinal(dir)+" "+Math.round(dir)+"°":"—","ORIGEN · flecha de avance"],[windDial(b),b===null?"—":String(b),"FUERZA BEAUFORT"]]){const cell=waveElement("div","min-width:0");const dial=waveElement("div","max-width:130px;margin:auto");dial.append(svg);cell.append(dial,textValue(val,lab));gauges.append(cell);}c.append(gauges,speeds(v,"VIENTO A 10 M"));
+    if(b!==null)c.append(waveElement("p","padding:5px 12px 12px;font-size:13px;opacity:.84;margin:0","Efecto orientativo: "+(mode==="sea"?windSeaEffects[b]:windLandEffects[b])));
+    c.append(speeds(gust,"RÁFAGAS",true));return c;
+   }
+   hourly.append(waveTitle("Previsión de viento"),waveElement("p","font-size:12px;opacity:.8;margin:0 0 8px","Por hora: dirección, velocidad y ráfaga. Toca una hora para seleccionarla."),toolbar);
+   const table=waveElement("div","border:1px solid #8885;border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums");hourly.append(table);
+   const rowStyle="display:grid;grid-template-columns:"+ (sea?".65fr 1.5fr 1.5fr":".65fr 2fr")+";align-items:center;gap:2px;width:100%;text-align:center;box-sizing:border-box;padding:7px 4px";
+   const header=waveElement("div",rowStyle+";font-size:11px;font-weight:700;background:#8882");header.append(waveElement("span","","HORA"));for(const m of modes)header.append(waveElement("span","",m==="sea"?"VIENTO EN MAR":"VIENTO EN TIERRA"));table.append(header);
+   const rows=[];
+   for(let h=0;h<24;h++){const row=waveElement("button",rowStyle+";border:0;border-top:1px solid #8883;border-radius:0;background:transparent;color:inherit;min-height:49px;font:inherit;font-size:clamp(11px,3.5vw,14px)");row.type="button";row.dataset.windHour=String(h);row.onclick=()=>onChooseHour(h);table.append(row);rows.push(row);}
+   function drawRows(h){
+    buttons.forEach((b,i)=>{const active=units[i]===windUnit;b.style.background=active?"#38cfe6":"#8882";b.style.color=active?"#15252d":"inherit";b.setAttribute("aria-pressed",String(active));});
+    let max=.1;for(const m of modes)for(let i=0;i<24;i++)for(let k=0;k<2;k++){const v=get(m,k,i);if(Number.isFinite(v))max=Math.max(max,v);}
+    for(const [i,row] of rows.entries()){row.replaceChildren(waveElement("span","white-space:nowrap",i+" h"));row.style.background=i===h?"#9461ef22":"transparent";row.setAttribute("aria-pressed",String(i===h));
+     for(const mode of modes){const v=get(mode,0,i),gust=get(mode,1,i),dir=get(mode,2,i);
+      const cell=waveElement("span","display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.25fr);align-items:center;gap:3px;min-width:0");
+      const origin=waveElement("span","display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0");origin.append(waveElement("span","white-space:nowrap",waveCardinal(dir)));if(Number.isFinite(dir))origin.append(waveElement("i","display:inline-block;color:#38cfe6;font-style:normal;transform:rotate("+((dir+180)%360)+"deg)","▲"));cell.append(origin);
+      const nums=waveElement("span","display:grid;gap:3px;min-width:0");for(const [x,isGust] of [[v,false],[gust,true]]){const line=waveElement("span","display:grid;grid-template-columns:30px minmax(0,1fr);gap:3px;align-items:center;min-width:0;text-align:right;opacity:"+(isGust?.76:1));line.append(waveElement("span","white-space:nowrap",windConvert(x,windUnit)));if(Number.isFinite(x))line.append(waveElement("span","display:block;width:"+Math.max(3,Math.min(100,x/max*100))+"%;height:11px;border-radius:2px;background:"+windColor(beaufort(x))));nums.append(line);}cell.append(nums);row.append(cell);
+     }
+    }
+   }
+   for(const u of units){const b=waveElement("button","min-width:0;padding:10px 2px;border:1px solid #8884;border-radius:7px;background:#8882;font:inherit;font-size:clamp(11px,3.4vw,14px);color:inherit",u);b.type="button";b.onclick=()=>{windUnit=u;drawRows(summaryHour);};toolbar.append(b);buttons.push(b);}
+   help.append(waveTitle("Ayuda"));
+   for(const [t,d] of [["Dirección","El nombre cardinal es el origen; la flecha señala hacia dónde sopla."],["Velocidad","Viento previsto a 10 metros. La escala Beaufort clasifica la intensidad sostenida; es orientativa cuando se aplica a un modelo."],["Ráfagas","Picos de velocidad previstos durante el intervalo anterior. El segundo valor de cada fila es la ráfaga; su equivalente Beaufort no representa fuerza sostenida."],["Tierra y mar","Tierra usa el pronóstico del lugar; en pesca marítima el segundo pronóstico pide una celda de mar de la referencia costera. La resolución del modelo puede coincidir o no reflejar exactamente el punto."]])help.append(waveElement("h4","margin:12px 0 4px;font-size:15px",t),waveElement("p","margin:4px 0 10px;opacity:.85",d));
+   help.append(waveElement("h4","margin:16px 0 8px;font-size:16px","Escala Beaufort · 0–12"));
+   const scale=waveElement("div","border:1px solid #8885;border-radius:10px;overflow:hidden");
+   const knots=["<1","1–3","4–6","7–10","11–16","17–21","22–27","28–33","34–40","41–47","48–55","56–63","≥64"];
+   const ms=["<0,3","0,3–1,5","1,6–3,3","3,4–5,4","5,5–7,9","8,0–10,7","10,8–13,8","13,9–17,1","17,2–20,7","20,8–24,4","24,5–28,4","28,5–32,6","≥32,7"];
+   beaufortNames.forEach((n,i)=>{const row=waveElement("div","display:grid;grid-template-columns:24px minmax(0,1.2fr) minmax(0,1fr);gap:5px;align-items:center;padding:8px;border-bottom:1px solid #8883;font-size:13px");const range=i===0?"<1":i===12?"≥118":beaufortLimits[i]+"–"+(beaufortLimits[i+1]-1);row.append(waveElement("strong","color:"+windColor(i),String(i)),waveElement("span","",n),waveElement("span","text-align:right;line-height:1.45",range+" km/h · "+knots[i]+" nudos · "+ms[i]+" m/s"));scale.append(row);});help.append(scale,waveElement("p","margin:10px 0;font-size:12px;opacity:.8","Fuentes: Open-Meteo (pronóstico) y Met Office (escala Beaufort). Colores informativos, no avisos de seguridad. Consulta avisos oficiales antes de salir."));
+   function update(h){overview.replaceChildren(...modes.map(m=>card(m,h)));drawRows(h);}
+   return {overview,hourly,help,update};
+  }
   function renderAdditionalForecast(name){
    ensureForecastDetails(name);
-   const specs=forecastSpecs[name],panel=document.createElement("section");panel.className="extra-forecast";panel.style.cssText="box-sizing:border-box;width:100%;max-width:720px;margin:0 auto;padding:8px 6px 24px";
+   const specs=name==="Viento"&&sea?[...forecastSpecs[name],["sea_wind_speed_10m","Viento en mar · velocidad","km/h"],["sea_wind_gusts_10m","Ráfagas en mar","km/h"],["sea_wind_direction_10m","Viento en mar desde","°"]]:forecastSpecs[name],panel=document.createElement("section");panel.className="extra-forecast";panel.style.cssText="box-sizing:border-box;width:100%;max-width:720px;margin:0 auto;padding:8px 6px 24px";
    const title=document.createElement("h2");title.textContent=name==="Aire"?"Calidad del aire":name==="Probabilidad"?"Probabilidad meteorológica":name==="Agua dulce"?"Agua dulce":name;title.style.cssText="margin:0 0 6px;font-size:22px";panel.append(title);
-   const source=document.createElement("p");source.style.cssText="font-size:13px;opacity:.85;margin:0 0 8px;line-height:1.35";source.textContent=name==="Probabilidad"?"Ensambles GFS · proporción de modelos, no certeza":name==="Aire"?"CAMS Global · AQI de EE. UU. (no ICAP chileno)":name==="Mar"||name==="Oleaje"?"Open-Meteo · referencia marina: "+marineReferenceLabel:name==="Agua dulce"||name==="Caudal"?"GloFAS · caudal diario modelado":"Open-Meteo · pronóstico horario";if(name!=="Oleaje")panel.append(source);
+   const source=document.createElement("p");source.style.cssText="font-size:13px;opacity:.85;margin:0 0 8px;line-height:1.35";source.textContent=name==="Probabilidad"?"Ensambles GFS · proporción de modelos, no certeza":name==="Aire"?"CAMS Global · AQI de EE. UU. (no ICAP chileno)":name==="Mar"||name==="Oleaje"?"Open-Meteo · referencia marina: "+marineReferenceLabel:name==="Agua dulce"||name==="Caudal"?"GloFAS · caudal diario modelado":"Open-Meteo · pronóstico horario";if(name!=="Oleaje"&&name!=="Viento")panel.append(source);
    const status=document.createElement("p");status.setAttribute("role","status");status.style.cssText="margin:6px 0;font-size:14px;opacity:.85";const state=name==="Aire"?detailStatus.air:name==="Probabilidad"?detailStatus.probability:null;status.textContent=state==="loading"?"Consultando pronóstico…":state==="error"?"Fuente temporalmente no disponible; se muestran solo los datos confirmados.":"";if(status.textContent)panel.append(status);
    const time=document.createElement("div");time.style.cssText="display:flex;align-items:center;gap:8px;margin:12px 0";const timeLabel=document.createElement("strong");timeLabel.style.cssText="white-space:nowrap;font-variant-numeric:tabular-nums";const slider=document.createElement("input");slider.type="range";slider.min="0";slider.max="23";slider.step="1";slider.value=String(summaryHour);slider.setAttribute("aria-label","Hora de previsión");slider.style.cssText="min-width:0;flex:1;accent-color:#9461ef;margin:0";time.append(timeLabel,slider);
    const wave=name==="Oleaje"?makeWavePanel(h=>{slider.value=String(h);update();drawChart();}):null;
-   if(wave){panel.append(wave.overview,time,source);}else panel.append(time);
+   const wind=name==="Viento"?makeWindPanel(h=>{slider.value=String(h);update();drawChart();}):null;
+   if(wave){panel.append(wave.overview,time,source);}else if(wind){panel.append(wind.overview,time,source);}else panel.append(time);
    const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:rgba(128,128,128,.24);border:1px solid #8884;border-radius:12px;overflow:hidden";
    const cards=specs.map(([key,label,unit])=>{const card=document.createElement("div");card.style.cssText="background:Canvas;color:CanvasText;min-width:0;min-height:84px;padding:12px 8px;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:5px";const value=document.createElement("strong");value.style.cssText="font-size:clamp(16px,5.8vw,24px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere";const title=document.createElement("span");title.textContent=label;title.style.cssText="font-size:13px;opacity:.85;overflow-wrap:anywhere";card.append(value,title);let meter=null;if(unit==="%"&&name==="Probabilidad"){meter=document.createElement("progress");meter.max=100;meter.style.cssText="width:100%;accent-color:#9461ef;height:8px;margin-top:5px";meter.hidden=true;card.append(meter);}grid.append(card);return{key,unit,value,meter};});if(specs.length%2)grid.lastElementChild.style.gridColumn="1 / -1";
    const label=document.createElement("label");label.textContent="Detalle de previsión";label.style.cssText="display:block;margin:22px 0 8px;font-weight:600";const select=document.createElement("select");select.style.cssText="display:block;width:100%;margin:8px 0";select.setAttribute("aria-label","Seleccionar variable del gráfico");for(const [key,labelText] of specs)select.add(new Option(labelText,key));if(specs.some(x=>x[0]===forecastVariable[name]))select.value=forecastVariable[name];else{const available=specs.find(([key])=>(menuReadings[key]||[]).some(Number.isFinite));if(available)select.value=available[0];}label.append(select);panel.append(label);
-   const chart=document.createElement("div");chart.dataset.forecastChart="";chart.style.cssText="width:100%;min-width:0;margin-bottom:14px";panel.append(chart);if(wave)panel.append(wave.hours);panel.append(grid);const tableHost=document.createElement("div");tableHost.style.cssText="margin-top:14px";tableHost.dataset.forecastTable="";panel.append(tableHost);
+   const chart=document.createElement("div");chart.dataset.forecastChart="";chart.style.cssText="width:100%;min-width:0;margin-bottom:14px";panel.append(chart);if(wave)panel.append(wave.hours);if(wind)panel.append(wind.hourly);panel.append(grid);const tableHost=document.createElement("div");tableHost.style.cssText="margin-top:14px";tableHost.dataset.forecastTable="";panel.append(tableHost);
    function drawChart(){
     chart.replaceChildren();tableHost.replaceChildren();
     const [key,title,unit]=specs.find(x=>x[0]===select.value)||specs[0],series=key==="river_discharge"&&riverSeries?riverSeries:{values:menuReadings[key]||[],times:menuFieldTimes[key]||[]},values=series.values,times=series.times,valid=values.filter(Number.isFinite),daily=times.length>0&&times.every(t=>!String(t).includes("T"));
@@ -433,9 +506,9 @@ function actividad(el, sites, sea) {
     const table=document.createElement("div");table.style.cssText="max-height:340px;overflow:auto;border:1px solid #8885;border-radius:8px";table.setAttribute("aria-label",title+(daily?" · valores diarios":" · valores por hora"));
     values.forEach((v,i)=>{const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid #8883;font-variant-numeric:tabular-nums";const t=document.createElement("span");t.textContent=timeText(i);const vLabel=document.createElement("strong");vLabel.textContent=displayForecast(key,v,unit);row.append(t,vLabel);table.append(row);});tableHost.append(table);
    }
-   function update(){summaryHour=Number(slider.value);timeLabel.textContent="Hora "+String(summaryHour).padStart(2,"0")+":00";if(wave)wave.update(summaryHour);for(const c of cards){const v=forecastValue(c.key,summaryHour);c.value.textContent=displayForecast(c.key,v,c.unit)+(c.key==="us_aqi"&&Number.isFinite(v)?" · "+aqLabel(v):"");if(c.meter){c.meter.hidden=!Number.isFinite(v);if(Number.isFinite(v))c.meter.value=Math.max(0,Math.min(100,v));}}}
+   function update(){summaryHour=Number(slider.value);timeLabel.textContent="Hora "+String(summaryHour).padStart(2,"0")+":00";if(wave)wave.update(summaryHour);if(wind)wind.update(summaryHour);for(const c of cards){const v=forecastValue(c.key,summaryHour);c.value.textContent=displayForecast(c.key,v,c.unit)+(c.key==="us_aqi"&&Number.isFinite(v)?" · "+aqLabel(v):"");if(c.meter){c.meter.hidden=!Number.isFinite(v);if(Number.isFinite(v))c.meter.value=Math.max(0,Math.min(100,v));}}}
    slider.oninput=update;slider.onchange=drawChart;select.onchange=()=>{forecastVariable[name]=select.value;drawChart();};update();drawChart();
-   const note=document.createElement("p");note.style.cssText="font-size:13px;line-height:1.5;opacity:.85;margin:16px 0";note.textContent=forecastNotes(name);panel.append(note);if(wave)panel.append(wave.help);tabDialog.append(panel);
+   const note=document.createElement("p");note.style.cssText="font-size:13px;line-height:1.5;opacity:.85;margin:16px 0";note.textContent=forecastNotes(name);panel.append(note);if(wave)panel.append(wave.help);if(wind)panel.append(wind.help);tabDialog.append(panel);
   }
   const tabDialog=document.createElement("div");
   tabDialog.setAttribute("role","region");tabDialog.setAttribute("aria-label","Información de pesca");
@@ -769,7 +842,7 @@ function openTab(name){closeSideMenu(false);if(name==="Opciones")return;if(!goin
   }
   function render() {
     if (place.selectedIndex < 0) return;
-    pressureRows=[];menuReadings={};menuTimes=[];menuFieldTimes={};riverSeries=null;detailLoaders={};detailStatus={probability:"idle",air:"idle"};
+    pressureRows=[];menuReadings={};menuTimes=[];menuFieldTimes={};riverSeries=null;windSeaGrid=null;windLandGrid=null;detailLoaders={};detailStatus={probability:"idle",air:"idle",windSea:"idle"};
     const id = ++serial,
       [name, lat, lon, region, type] = sites[+place.value],
       zone = ["Aysén", "Magallanes"].includes(region)
@@ -972,6 +1045,7 @@ function openTab(name){closeSideMenu(false);if(name==="Opciones")return;if(!goin
           )
         ).json();
         if(!data[step]||data.error)return;
+        if(serial===id&&host==="api"&&keys.includes("wind_speed_10m"))windLandGrid={lat:data.latitude,lon:data.longitude};
         if(step==="hourly" && serial===id){
           if(Array.isArray(data.hourly?.surface_pressure)){pressureRows=data.hourly.surface_pressure.map((value,i)=>({value,time:String(data.hourly.time[i]||"").slice(11,16)}));if(tabDialog.open&&activeTab==="Barómetro")tabContent();}
           for(const [key,series] of Object.entries(data.hourly))
@@ -1022,6 +1096,18 @@ function openTab(name){closeSideMenu(false);if(name==="Opciones")return;if(!goin
       }catch{if(serial===id)detailStatus[kind]="error";}
       if(serial===id&&tabDialog.open&&activeTab===(kind==="air"?"Aire":"Probabilidad"))tabContent();
     }
+    if(sea)detailLoaders.windSea=async()=>{
+     if(detailStatus.windSea!=="idle"||serial!==id)return;
+     detailStatus.windSea="loading";
+     try{const keys="wind_speed_10m,wind_gusts_10m,wind_direction_10m",q=new URLSearchParams({latitude:marineReference?.[1]??lat,longitude:marineReference?.[2]??lon,timezone:zone,start_date:dates[index],end_date:dates[index],hourly:keys,cell_selection:"sea",elevation:"nan",wind_speed_unit:"kmh"});
+      const response=await fetch("https://api.open-meteo.com/v1/forecast?"+q,{signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(10000):undefined});
+      if(response.ok===false)throw Error("Datos no disponibles");const data=await response.json(),h=data.hourly;
+      if(serial!==id)return;if(data.error||!Array.isArray(h?.time)||data.hourly_units?.wind_speed_10m!=="km/h"||data.hourly_units?.wind_gusts_10m!=="km/h")throw Error("Datos no disponibles");
+      for(const k of keys.split(",")){menuReadings["sea_"+k]=Array.isArray(h[k])?h[k]:[];menuFieldTimes["sea_"+k]=h.time;}
+      windSeaGrid={lat:data.latitude,lon:data.longitude};detailStatus.windSea="ready";
+     }catch{if(serial===id)detailStatus.windSea="error";}
+     if(serial===id&&tabDialog.open&&activeTab==="Viento")tabContent();
+    };
     detailLoaders.air=()=>void loadExtra("air","air-quality-api","air-quality","us_aqi,ozone,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,pm10,pm2_5",{domains:"cams_global"});
     detailLoaders.probability=()=>void loadExtra("probability","ensemble-api","ensemble","weather_code,cloud_cover,rain,snowfall,wind_speed_10m,temperature_2m,visibility",{models:"gfs025"});
     if(tabDialog.open)ensureForecastDetails(activeTab);
