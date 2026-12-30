@@ -129,13 +129,29 @@ function atmosphere(host){
   const x=(rand()*400).toFixed(1),y=(rand()*900).toFixed(1),r=(.23+Math.pow(rand(),2)*1.06).toFixed(2),opacity=(.18+rand()*.76).toFixed(2);
   stars.append(svgEl("circle",{cx:x,cy:y,r,fill:i%9===0?"#cddcff":"#ffffff",opacity}));
  }
- box.append(stars,$("i","tw-cloud-layer"),$("i","tw-precip"));
+ box.append(stars,$("i","tw-daylight"),$("i","tw-cloud-far"),$("i","tw-cloud-layer"),$("i","tw-precip"));
  host.prepend(box);
 }
-function applyWeatherSky(host,row){
- const {sky,night}=weatherSkyState(row);
- host.dataset.twSky=sky;host.dataset.twNight=String(night);
+
+// Decorative daylight phase, calculated from the selected forecast's local sunrise/sunset.
+export function weatherDaylight(row={},sunrise,sunset){
+ const minutes=t=>{
+  const m=typeof t==="string"?t.match(/(?:T|^)([0-9]{2}):([0-9]{2})/):null;
+  return m&&+m[1]<24&&+m[2]<60?+m[1]*60+ +m[2]:null;
+ };
+ if(row.is_day!==1)return {phase:"night",x:76,y:16};
+ const at=minutes(row.time),a=minutes(sunrise),b=minutes(sunset);
+ if(at===null||a===null||b===null||b<=a)return {phase:"day",x:76,y:16};
+ const f=Math.max(0,Math.min(1,(at-a)/(b-a)));
+ const phase=at-a<90?"dawn":b-at<90?"dusk":"day";
+ return {phase,x:Math.round(14+72*f),y:Math.round(31-23*Math.sin(Math.PI*f))};
 }
+function applyWeatherSky(host,row,sunrise,sunset){
+ const {sky,night}=weatherSkyState(row),{phase,x,y}=weatherDaylight(row,sunrise,sunset);
+ host.dataset.twSky=sky;host.dataset.twNight=String(night);host.dataset.twPhase=phase;
+ host.style.setProperty("--tw-sun-x",x+"%");host.style.setProperty("--tw-sun-y",y+"%");
+}
+
 
 function style(host){const e=$("style");e.textContent=`
 .time-dashboard{max-width:760px;width:100%;margin:auto;color:inherit;font:15px/1.4 system-ui;overflow-wrap:normal;padding:0;box-sizing:border-box}
@@ -266,6 +282,24 @@ html.light .time-dashboard[data-tw-sky]{--tile:rgba(22,44,76,.57);--ink:#fff;--s
 .time-dashboard[data-tw-sky] select option{color:#192d44;background:#f3f7fb}
 .time-dashboard[data-tw-sky] .tw-dots button{background:transparent}
 .time-dashboard[data-tw-sky] .tw-card-label svg,.time-dashboard[data-tw-sky] .tw-view .tw-wet{color:#bde9ff}
+
+/* Daylight is richer without fetching any imagery or adding a renderer. */
+.time-dashboard[data-tw-night=false][data-tw-sky=clear]{--tw-bg-top:#2465ab;--tw-bg-mid:#61a4d4;--tw-bg-end:#457ca4}
+.time-dashboard[data-tw-night=false][data-tw-sky=partly]{--tw-bg-top:#397bb6;--tw-bg-mid:#7aafd1;--tw-bg-end:#527d9c}
+.time-dashboard[data-tw-night=false][data-tw-phase=dawn]:is([data-tw-sky=clear],[data-tw-sky=partly]){--tw-bg-top:#6176ae;--tw-bg-mid:#a8b4d0;--tw-bg-end:#a48589;--tw-glow:rgba(255,210,147,.50)}
+.time-dashboard[data-tw-night=false][data-tw-phase=dusk]:is([data-tw-sky=clear],[data-tw-sky=partly]){--tw-bg-top:#41578e;--tw-bg-mid:#9b88aa;--tw-bg-end:#955e63;--tw-glow:rgba(255,184,115,.46)}
+.tw-atmosphere .tw-daylight,.tw-atmosphere .tw-cloud-far{position:absolute;pointer-events:none;opacity:0}
+.tw-atmosphere .tw-daylight{inset:0;background:radial-gradient(circle at var(--tw-sun-x,76%) var(--tw-sun-y,16%),#fffcf0 0px,#fffbed 6px,#ffefb9aa 14px,#ffe8a344 36px,transparent 105px);transition:opacity .8s ease}
+.time-dashboard[data-tw-night=false][data-tw-sky=clear] .tw-daylight{opacity:.92}
+.time-dashboard[data-tw-night=false][data-tw-sky=partly] .tw-daylight{opacity:.5}
+.tw-atmosphere .tw-cloud-far{inset:-10% -35% 40%;background:radial-gradient(ellipse at 13% 32%,rgba(239,248,255,.82) 0%,transparent 21%),radial-gradient(ellipse at 30% 27%,rgba(225,239,252,.62) 0%,transparent 23%),radial-gradient(ellipse at 54% 40%,rgba(240,247,255,.76) 0%,transparent 25%),radial-gradient(ellipse at 73% 31%,rgba(224,239,252,.66) 0%,transparent 19%),radial-gradient(ellipse at 93% 47%,rgba(242,248,255,.74) 0%,transparent 24%);filter:blur(9px);transform:rotate(-8deg);animation:tw-far-drift 48s ease-in-out infinite alternate;mask-image:linear-gradient(transparent,#000 20%,#000 60%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 20%,#000 60%,transparent)}
+.time-dashboard[data-tw-night=false][data-tw-sky=clear] .tw-cloud-far{opacity:.24;inset:-25% -35% 50%;filter:blur(6px)}
+.time-dashboard[data-tw-night=false][data-tw-sky=partly] .tw-cloud-far{opacity:.62}
+.time-dashboard[data-tw-night=false]:is([data-tw-sky=cloud],[data-tw-sky=fog],[data-tw-sky=rain],[data-tw-sky=snow],[data-tw-sky=storm]) .tw-cloud-far{opacity:.38}
+.time-dashboard[data-tw-night=false][data-tw-sky=partly] .tw-cloud-layer{opacity:.47;animation-duration:30s}
+.time-dashboard[data-tw-night=false][data-tw-sky=clear] .tw-cloud-layer{opacity:.18;animation-duration:52s}
+@keyframes tw-far-drift{from{transform:translateX(7%) rotate(-8deg)}to{transform:translateX(-11%) rotate(-8deg)}}
+
 @media(prefers-reduced-motion:reduce){.time-dashboard[data-tw-sky],.tw-atmosphere *{animation:none!important;transition:none!important}}
 
 `;host.append(e)}
@@ -356,7 +390,7 @@ export function weatherPanel(host,sites,sea,searchPanel){
  function render(){if(!weather)return;const zone=weather.timezone||zoneFor(sites[+place.value]||sites[0]),now=localNow(zone),d=weather.daily;let available=d?.time||[...new Set(weather.hourly.time.map(t=>t.slice(0,10)))];if(!available.includes(selectedDay))selectedDay=available[0];days.replaceChildren();
  const rows=rowsFor(weather.hourly,selectedDay),waterRows=rowsFor(marine?.hourly,selectedDay);if(!rows.length){lower.replaceChildren();dashboard.textContent="Sin datos para este día.";plots.replaceChildren();return}
  const current=rows.find(r=>r.time===selectedHour)||rows.find(r=>selectedDay===now.day&&Number(r.time.slice(11,13))===now.hour)||rows[0];selectedHour=current.time;
- applyWeatherSky(host,current);
+ applyWeatherSky(host,current,d?.sunrise?.[available.indexOf(selectedDay)],d?.sunset?.[available.indexOf(selectedDay)]);
  const water=waterRows.find(r=>r.time===current.time)||{},idx=available.indexOf(selectedDay);
 
  const dateLabel=(date,options)=>new Date(date+"T12:00Z").toLocaleDateString("es-CL",{...options,timeZone:"UTC"});
@@ -412,9 +446,9 @@ export function weatherPanel(host,sites,sea,searchPanel){
  if(sea){waterGrid.append(plot("Oleaje y mar de fondo","m",[S("wave_height","Oleaje","#479ed8"),S("swell_wave_height","Mar de fondo","#a98be1")],waterRows),plot("Período de olas","s",[S("wave_period","Oleaje","#42a5bc"),S("swell_wave_period","Mar de fondo","#e8a14b")],waterRows),plot("Temperatura del mar","°C",[S("sea_surface_temperature","Temperatura","#ed9b32")],waterRows),plot("Nivel marino modelado","m",[S("sea_level_height_msl","Nivel","#508ded")],waterRows))}
  const details=$("details","tw-table");details.append($("summary","","Ver las 24 horas en tabla"));const tableWrap=$("div","tw-table-wrap"),table=$("table"),head=$("thead"),tr=$("tr");const columns=[["Hora",""],["Temp. °C","temperature_2m"],["Sens. °C","apparent_temperature"],["Viento km/h","wind_speed_10m"],["Ráfagas km/h","wind_gusts_10m"],["Dirección","wind_direction_10m"],["Lluvia mm","precipitation"],["Prob. %","precipitation_probability"],["Presión hPa","pressure_msl"],["Humedad %","relative_humidity_2m"],["Nubes %","cloud_cover"],["UV","uv_index"]];columns.forEach(([name])=>tr.append($("th","",name)));head.append(tr);table.append(head);const body=$("tbody");rows.forEach(r=>{const row=$("tr");columns.forEach(([,k])=>row.append($("td","",!k?r.time.slice(11,16):k==="wind_direction_10m"?bearing(r[k]):value(r[k]))));body.append(row)});table.append(body);tableWrap.append(table);details.append(tableWrap);const chartSection=(title,grid)=>{const section=$("div","tw-chart-section");section.append($("h4","",title),grid);return section};plots.replaceChildren(sectionTitle("Evolución durante el día","Pronóstico horario · Open-Meteo"),chartSection("Temperatura, viento y lluvia",chartGrid),chartSection("Presión, humedad y visibilidad",environmentGrid),...(sea?[chartSection("Mar y oleaje",waterGrid)]:[]),details);
  }
- async function load(){const s=sites[+place.value]||sites[0],key=cacheKey(s,sea),run=++loadRun;controller?.abort();controller=new AbortController();const signal=controller.signal;const timeout=setTimeout(()=>controller?.signal===signal&&controller.abort(),13000);if(activeKey!==key){delete host.dataset.twSky;delete host.dataset.twNight;weather=marine=null;marineSite=null;selectedDay=selectedHour="";lower.replaceChildren();dashboard.textContent="Consultando tiempo…";plots.replaceChildren();days.replaceChildren()}activeKey=key;displayPlace();updateWindy();status.textContent="Actualizando pronóstico…";const cached=queryCache.get(key);if(cached&&Date.now()-cached.updated<300000){clearTimeout(timeout);weather=cached.weather;marine=cached.marine;marineSite=cached.marineSite||null;updated=cached.updated;updateWindy();render();status.textContent="Pronóstico de "+s[0]+" · datos recientes";return}
+ async function load(){const s=sites[+place.value]||sites[0],key=cacheKey(s,sea),run=++loadRun;controller?.abort();controller=new AbortController();const signal=controller.signal;const timeout=setTimeout(()=>controller?.signal===signal&&controller.abort(),13000);if(activeKey!==key){delete host.dataset.twSky;delete host.dataset.twNight;delete host.dataset.twPhase;weather=marine=null;marineSite=null;selectedDay=selectedHour="";lower.replaceChildren();dashboard.textContent="Consultando tiempo…";plots.replaceChildren();days.replaceChildren()}activeKey=key;displayPlace();updateWindy();status.textContent="Actualizando pronóstico…";const cached=queryCache.get(key);if(cached&&Date.now()-cached.updated<300000){clearTimeout(timeout);weather=cached.weather;marine=cached.marine;marineSite=cached.marineSite||null;updated=cached.updated;updateWindy();render();status.textContent="Pronóstico de "+s[0]+" · datos recientes";return}
  const params={latitude:s[1],longitude:s[2],timezone:"auto",forecast_days:"7"};const marineJob=sea?(async()=>{const request=async site=>{const data=await retrieve("https://marine-api.open-meteo.com/v1/marine",{...params,latitude:site[1],longitude:site[2],cell_selection:"sea",hourly:seaFields.join(",")},signal).catch(()=>null);return data};const distance=(a,b)=>111*Math.hypot(a[1]-b[1],(a[2]-b[2])*Math.cos(a[1]*Math.PI/180));const valid=(data,site)=>data?.hourly?.wave_height?.some(Number.isFinite)&&(!Number.isFinite(data.latitude)||!Number.isFinite(data.longitude)||distance(site,["",data.latitude,data.longitude])<=30);let reference=s,data=await request(s);if(!valid(data,s)&&!signal.aborted){const nearest=coastalSites.reduce((best,site)=>!best||distance(s,site)<distance(s,best)?site:best,null);if(nearest&&distance(s,nearest)>1){const fallback=await request(nearest);if(valid(fallback,nearest)){data=fallback;reference=nearest;}}}return {data:valid(data,reference)?data:null,reference:valid(data,reference)?reference:null};})():Promise.resolve({data:null,reference:null});
- try{const data=await retrieve("https://api.open-meteo.com/v1/forecast",{...params,hourly:weatherFields.join(","),daily:dailyFields.join(","),wind_speed_unit:"kmh"},signal);if(run!==loadRun)return;weather=data;updated=Date.now();render();status.textContent="Pronóstico de "+s[0]+" · actualizado "+new Intl.DateTimeFormat("es-CL",{hour:"2-digit",minute:"2-digit",timeZone:weather.timezone||zoneFor(s)}).format(new Date(updated));const result=await marineJob;if(run!==loadRun)return;marine=result.data;marineSite=result.reference;queryCache.set(key,{weather,marine,marineSite,updated});if(sea){updateWindy();render();}}catch{if(run!==loadRun)return;delete host.dataset.twSky;delete host.dataset.twNight;status.textContent="No se pudo cargar Open-Meteo. Windy sigue disponible.";lower.replaceChildren();days.replaceChildren();dashboard.replaceChildren(button("Reintentar",load));}finally{clearTimeout(timeout)}
+ try{const data=await retrieve("https://api.open-meteo.com/v1/forecast",{...params,hourly:weatherFields.join(","),daily:dailyFields.join(","),wind_speed_unit:"kmh"},signal);if(run!==loadRun)return;weather=data;updated=Date.now();render();status.textContent="Pronóstico de "+s[0]+" · actualizado "+new Intl.DateTimeFormat("es-CL",{hour:"2-digit",minute:"2-digit",timeZone:weather.timezone||zoneFor(s)}).format(new Date(updated));const result=await marineJob;if(run!==loadRun)return;marine=result.data;marineSite=result.reference;queryCache.set(key,{weather,marine,marineSite,updated});if(sea){updateWindy();render();}}catch{if(run!==loadRun)return;delete host.dataset.twSky;delete host.dataset.twNight;delete host.dataset.twPhase;status.textContent="No se pudo cargar Open-Meteo. Windy sigue disponible.";lower.replaceChildren();days.replaceChildren();dashboard.replaceChildren(button("Reintentar",load));}finally{clearTimeout(timeout)}
  }
  place.onchange=()=>{locationRun++;gps.disabled=false;followGPS=Number(place.value)===gpsIndex;if(followGPS)locate();else load()};return ()=>{displayPlace();loadCatalog().catch(()=>{});if(followGPS&&(!lastGPS||Date.now()-lastGPS>60000)){locate();}else if(!weather||Date.now()-updated>300000)load()};
 }
