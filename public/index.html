@@ -585,19 +585,19 @@ html body.home>header>#fsSeasonArea{position:absolute;pointer-events:none;overfl
 html{--home-sky-top:#142239;--home-sky-middle:#344764;--home-sky-bottom:#405671;--home-star-alpha:0;--home-cloud-alpha:.26;--home-cirrus-alpha:.18;--home-sun-alpha:0;--home-rain-alpha:0;--home-cloud-tint:#b4c6e8}
 html[data-sky=clear][data-sky-night=no]{--home-sky-top:#235d95;--home-sky-middle:#397db7;--home-sky-bottom:#6da5cf;--home-cloud-alpha:.06;--home-sun-alpha:.96;--home-cloud-tint:#edf6ff}
 html[data-sky=partly][data-sky-night=no]{--home-sky-top:#3a73a4;--home-sky-middle:#6094bd;--home-sky-bottom:#7198b5;--home-cloud-alpha:.48;--home-sun-alpha:.52;--home-cloud-tint:#eff7ff}
-html[data-sky=cloud][data-sky-night=no]{--home-sky-top:#3d536e;--home-sky-middle:#758ba0;--home-sky-bottom:#536980;--home-cloud-alpha:.66;--home-cloud-tint:#cbd6e4}
-html[data-sky=fog][data-sky-night=no]{--home-sky-top:#64778e;--home-sky-middle:#8798a9;--home-sky-bottom:#53677a;--home-cloud-alpha:.57}
-html[data-sky=rain][data-sky-night=no]{--home-sky-top:#273f59;--home-sky-middle:#526c81;--home-sky-bottom:#455b72;--home-cloud-alpha:.55;--home-rain-alpha:.33}
-html[data-sky=storm][data-sky-night=no]{--home-sky-top:#172335;--home-sky-middle:#39495f;--home-sky-bottom:#334254;--home-cloud-alpha:.56;--home-rain-alpha:.45}
-html[data-sky=snow][data-sky-night=no]{--home-sky-top:#55728c;--home-sky-middle:#8ba6bd;--home-sky-bottom:#657d95;--home-cloud-alpha:.55;--home-rain-alpha:.4}
+html[data-sky=cloud][data-sky-night=no]{--home-sky-top:#536576;--home-sky-middle:#8394a4;--home-sky-bottom:#768a9b;--home-cloud-alpha:.66;--home-cloud-tint:#cbd6e4}
+html[data-sky=fog][data-sky-night=no]{--home-sky-top:#657a8e;--home-sky-middle:#8b9da9;--home-sky-bottom:#7e919e;--home-cloud-alpha:.57}
+html[data-sky=rain][data-sky-night=no]{--home-sky-top:#34495e;--home-sky-middle:#647986;--home-sky-bottom:#677d8c;--home-cloud-alpha:.55;--home-rain-alpha:.33}
+html[data-sky=storm][data-sky-night=no]{--home-sky-top:#202936;--home-sky-middle:#3c4b5b;--home-sky-bottom:#566775;--home-cloud-alpha:.56;--home-rain-alpha:.45}
+html[data-sky=snow][data-sky-night=no]{--home-sky-top:#607d94;--home-sky-middle:#8ba3b6;--home-sky-bottom:#7891a5;--home-cloud-alpha:.55;--home-rain-alpha:.4}
 html[data-sky-night=yes]{--home-sky-top:#090d23;--home-sky-middle:#1a223d;--home-sky-bottom:#344b6d;--home-cloud-alpha:.17;--home-cloud-tint:#a5b5e0}
 html[data-sky=clear][data-sky-night=yes]{--home-star-alpha:1;--home-cloud-alpha:.17}
 html[data-sky=partly][data-sky-night=yes]{--home-star-alpha:.68;--home-cloud-alpha:.3}
-html[data-sky=cloud][data-sky-night=yes]{--home-sky-top:#172138;--home-sky-middle:#31445d;--home-sky-bottom:#425873;--home-star-alpha:.15;--home-cloud-alpha:.48}
-html[data-sky=fog][data-sky-night=yes]{--home-sky-top:#273747;--home-sky-middle:#526477;--home-sky-bottom:#485d73;--home-cloud-alpha:.46}
-html[data-sky=rain][data-sky-night=yes]{--home-sky-top:#0c172b;--home-sky-middle:#25394f;--home-sky-bottom:#354c65;--home-cloud-alpha:.4;--home-rain-alpha:.28}
-html[data-sky=storm][data-sky-night=yes]{--home-sky-top:#080e20;--home-sky-middle:#202b42;--home-sky-bottom:#34435a;--home-cloud-alpha:.44;--home-rain-alpha:.38}
-html[data-sky=snow][data-sky-night=yes]{--home-sky-top:#192b40;--home-sky-middle:#405672;--home-sky-bottom:#415b76;--home-cloud-alpha:.45;--home-rain-alpha:.36}
+html[data-sky=cloud][data-sky-night=yes]{--home-sky-top:#182332;--home-sky-middle:#344355;--home-sky-bottom:#49596b;--home-star-alpha:.03;--home-cloud-alpha:.48}
+html[data-sky=fog][data-sky-night=yes]{--home-sky-top:#263747;--home-sky-middle:#526477;--home-sky-bottom:#627588;--home-cloud-alpha:.46}
+html[data-sky=rain][data-sky-night=yes]{--home-sky-top:#111d2e;--home-sky-middle:#293d4e;--home-sky-bottom:#46596b;--home-cloud-alpha:.4;--home-rain-alpha:.28}
+html[data-sky=storm][data-sky-night=yes]{--home-sky-top:#0d1422;--home-sky-middle:#273446;--home-sky-bottom:#3f4e61;--home-cloud-alpha:.44;--home-rain-alpha:.38}
+html[data-sky=snow][data-sky-night=yes]{--home-sky-top:#203649;--home-sky-middle:#4a6176;--home-sky-bottom:#63798c;--home-cloud-alpha:.45;--home-rain-alpha:.36}
 html[data-home-phase=dawn][data-sky-night=no]:is([data-sky=clear],[data-sky=partly]){--home-sky-top:#526d9e;--home-sky-middle:#a2a7bd;--home-sky-bottom:#a77982}
 html[data-home-phase=dusk][data-sky-night=no]:is([data-sky=clear],[data-sky=partly]){--home-sky-top:#41558a;--home-sky-middle:#867da4;--home-sky-bottom:#925e68}
 html:not(.locked):has(body.home){background-color:var(--home-sky-top)}
@@ -621,15 +621,56 @@ html[data-sky-night=no]:is([data-sky=clear],[data-sky=partly]) body.home #initia
  radial-gradient(ellipse clamp(105px,34vw,180px) clamp(105px,29vw,165px) at var(--home-sun-x,28%) var(--home-sun-y,12%),#f7f9ff42 0%,#e4f0ff20 43%,transparent 100%);
 }
 html[data-sky-night=no]:is([data-sky=clear],[data-sky=partly]) body.home #initialSky .home-sky-sun::after{
- content:"";position:absolute;inset:0;pointer-events:none;opacity:.56;
- background:radial-gradient(circle at calc(50% + (50% - var(--home-sun-x,28%))) 43%,#b8dfff20 0 12px,#a8dbff0e 18px,transparent 24px),
- radial-gradient(circle at calc(100% - var(--home-sun-x,28%)) 67%,#bce8ff12 0 19px,#c5ecff08 25px,transparent 33px);
+ content:"";position:absolute;inset:0;pointer-events:none;opacity:.72;
+ background:radial-gradient(circle at var(--home-flare-x,46%) 28%,#d2edff27 0 10px,#b8e4ff0e 13px,transparent 18px),
+ radial-gradient(circle at calc(var(--home-flare-x,46%) + 1.8%) 42%,#a5d8ff28 0 20px,#a8dbff11 26px,transparent 33px),
+ radial-gradient(circle at calc(var(--home-flare-x,46%) + 2.8%) 59%,#bce8ff20 0 24px,#c5ecff0c 31px,transparent 38px),
+ radial-gradient(ellipse at var(--home-flare-x,46%) 18%,#9c9dff2e 0 2px,#c4bbff14 5px,transparent 13px);
+ animation:homeSkyReflections 42s ease-in-out infinite alternate;will-change:transform
 }
+html[data-sky-night=no]:is([data-sky=clear],[data-sky=partly]) body.home #initialSky .home-sky-sun::before{
+ content:"";position:absolute;inset:0;pointer-events:none;opacity:.19;filter:blur(6px);
+ background:repeating-conic-gradient(from 12deg at var(--home-sun-x,28%) var(--home-sun-y,12%),transparent 0deg 29deg,#fff9 33deg 40deg,transparent 45deg 60deg);
+ mask-image:radial-gradient(circle at var(--home-sun-x,28%) var(--home-sun-y,12%),#000 1%,#0009 44px,transparent 126px);
+ -webkit-mask-image:radial-gradient(circle at var(--home-sun-x,28%) var(--home-sun-y,12%),#000 1%,#0009 44px,transparent 126px)
+}
+@keyframes homeSkyReflections{from{transform:translate3d(-1.6%,-.8%,0)}to{transform:translate3d(2.0%,1.4%,0)}}
+@media(prefers-reduced-motion:reduce){#initialSky .home-sky-sun::after{animation:none!important;will-change:auto}}
 html[data-sky-night=no]:is([data-home-phase=dawn],[data-home-phase=dusk]) body.home #initialSky .home-sky-sun::after{opacity:.22}
 html[data-sky-night=no][data-sky=partly] body.home #initialSky .home-sky-sun::after{opacity:.22}
 #initialSky .home-sky-precip{opacity:var(--home-rain-alpha)}
 html:is([data-sky=rain],[data-sky=storm]) #initialSky .home-sky-precip{inset:-10%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='200' viewBox='0 0 150 200'%3E%3Cg stroke='%23a9d4f8' stroke-linecap='round' stroke-width='1.2'%3E%3Cpath d='M18 4l-6 24M68 43l-5 20M122 15l-7 27M90 109l-6 25M23 150l-5 19M145 159l-7 27'/%3E%3C/g%3E%3C/svg%3E");animation:homeSkyRain 1.7s linear infinite}
 html[data-sky=snow] #initialSky .home-sky-precip{background:radial-gradient(circle,#fff 1px,transparent 2px) 0 0/73px 104px,radial-gradient(circle,#fff 1.5px,transparent 2.4px) 0 0/137px 157px;animation:homeSkySnow 12s linear infinite}
+/* Home only: diffuse high/low clouds, fog and atmospheric depth. No artificial lightning. */
+html:is([data-sky=cloud],[data-sky=rain],[data-sky=storm],[data-sky=snow]) body.home #initialSky .home-sky-clouds{
+ inset:-18% -22% 8%;filter:blur(clamp(10px,4vw,24px));transform:rotate(-7deg);
+ background:radial-gradient(ellipse at 12% 23%,var(--home-cloud-tint) 0 10%,transparent 48%),
+ radial-gradient(ellipse at 66% 18%,var(--home-cloud-tint) 0 11%,transparent 49%),
+ radial-gradient(ellipse at 43% 46%,var(--home-cloud-tint) 0 5%,transparent 53%),
+ radial-gradient(ellipse at 92% 66%,var(--home-cloud-tint) 0 4%,transparent 47%);
+ mask-image:linear-gradient(#000 4%,#000 56%,#0005 82%,transparent 100%);
+ -webkit-mask-image:linear-gradient(#000 4%,#000 56%,#0005 82%,transparent 100%)
+}
+html:is([data-sky=cloud],[data-sky=rain],[data-sky=storm],[data-sky=snow]) body.home #initialSky .home-sky-cirrus{
+ inset:-9% -30% 38%;background-size:cover;transform:rotate(-3deg);filter:blur(2px);animation-duration:95s
+}
+html[data-sky=storm] body.home #initialSky .home-sky-clouds{filter:blur(20px) brightness(.63);animation-duration:27s}
+html[data-sky=rain] body.home #initialSky .home-sky-clouds{filter:blur(17px) brightness(.83);animation-duration:36s}
+html[data-sky=fog] body.home #initialSky .home-sky-clouds{
+ inset:-8% -22% -10%;filter:blur(21px);transform:none;
+ background:radial-gradient(ellipse at 12% 60%,var(--home-cloud-tint) 0 10%,transparent 62%),
+ radial-gradient(ellipse at 85% 78%,var(--home-cloud-tint) 0 7%,transparent 65%),
+ linear-gradient(0deg,#d5e2e847 0%,transparent 76%);
+ mask-image:linear-gradient(transparent 4%,#0009 38%,#000 95%);
+ -webkit-mask-image:linear-gradient(transparent 4%,#0009 38%,#000 95%);animation:homeSkyFog 84s ease-in-out infinite alternate
+}
+@keyframes homeSkyFog{from{transform:translateX(-3%)}to{transform:translateX(4%)}}
+html[data-sky-night=no][data-home-phase=dawn]:is([data-sky=clear],[data-sky=partly]) body.home>#initialSky{
+ background:radial-gradient(ellipse at var(--home-sun-x,15%) 77%,#fbd2a652 0%,transparent 68%),linear-gradient(174deg,var(--home-sky-top),var(--home-sky-middle) 59%,var(--home-sky-bottom))!important
+}
+html[data-sky-night=no][data-home-phase=dusk]:is([data-sky=clear],[data-sky=partly]) body.home>#initialSky{
+ background:radial-gradient(ellipse at var(--home-sun-x,85%) 77%,#f5b49b45 0%,transparent 70%),linear-gradient(175deg,var(--home-sky-top),var(--home-sky-middle) 57%,var(--home-sky-bottom))!important
+}
 @keyframes homeSkyClouds{from{transform:translateX(-5%) rotate(-11deg)}to{transform:translateX(9%) rotate(-11deg)}}
 @keyframes homeSkyCirrus{from{transform:translateX(5%) rotate(-2deg)}to{transform:translateX(-6%) rotate(-2deg)}}
 @keyframes homeSkyRain{to{background-position:-42px 200px}}
@@ -638,7 +679,7 @@ html[data-sky=snow] #initialSky .home-sky-precip{background:radial-gradient(circ
 </style>
     <header style="background:transparent!important;background-color:transparent!important;position:relative;z-index:2">
       <div class="intro"><h1>FLYSEA</h1>
-      <small id="fsHomeTagline">Pesca · GPS · Bitácora | 3.4.177</small><div id="fsCelebration" hidden role="status" aria-live="polite"><span class="season-mark" aria-hidden="true"></span><span id="fsCelebrationTitle"></span></div></div>
+      <small id="fsHomeTagline">Pesca · GPS · Bitácora | 3.4.178</small><div id="fsCelebration" hidden role="status" aria-live="polite"><span class="season-mark" aria-hidden="true"></span><span id="fsCelebrationTitle"></span></div></div>
       <div id="localWeather" style="display:flex;align-items:center;justify-content:center;gap:12px;text-align:left;flex:none;color:white"><svg width="42" height="42" viewBox="0 0 48 48" fill="none" stroke="#ffdfa0" stroke-width="2.5" aria-hidden="true"><circle cx="30" cy="15" r="8"/><path d="M30 2v4m0 18v4M17 15h4m18 0h5M21 6l3 3m12 12 3 3"/><path d="M10 38a8 8 0 1 1 1-16 11 11 0 0 1 21 4 6 6 0 1 1 3 12Z" fill="#c5d9ed" stroke="#fff"/></svg><strong id="localTemp" style="font-size:clamp(25px,7vw,36px)">—°</strong><div style="min-width:0"><div id="localPlace" style="font-size:17px;font-weight:700">Ubicación GPS</div><small id="localCondition" style="display:block">Consultando…</small><small id="localRange" style="display:block"></small><span id="localUV" hidden title="Índice UV estimado para esta hora"></span></div><div id="homeWind" hidden aria-label="Viento"><svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke-linecap="round" stroke-width="3"><path stroke="#6ce6f1" d="M3 14h27c8 0 8-10 1-10-3 0-5 2-5 4"/><path stroke="#fff" d="M3 23h37c6 0 6-8 1-8"/><path stroke="#6ce6f1" d="M5 32h24c7 0 7 10 0 10-3 0-5-2-5-4"/></svg><strong></strong><small></small></div></div><style>@media(orientation:landscape) and (max-height:540px){.home #localWeather{grid-column:1;grid-row:6}}</style><div class="homeTools"><button id="refreshVersion" type="button" aria-label="Comprobar actualización" title="Comprobar actualización"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5M5 9a8 8 0 0 1 13-4l2 3M19 15a8 8 0 0 1-13 4l-2-3"/></svg></button><button type="button" id="downloadFlysea" aria-label="Descargar o instalar FLYSEA" title="Descargar / instalar FLYSEA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button><label class="themePicker" title="Tema"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg><select id="appearance" aria-label="Tema"><option value="auto">Automático</option><option value="light">Blanco</option><option value="dark">Negro</option></select></label><a id="chatHomeAlert" href="./comunidad.html" hidden aria-label="Mensajes" title="Mensajes" aria-live="polite"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.7-3.8A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 10h9M8 14h6"/></svg><span data-chat-label class="homeToolLabel">Mensajes</span><b data-chat-count hidden></b></a><a id="homeHelp" href="./ayuda.html" aria-label="Ayuda al usuario" title="Ayuda al usuario"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.1 1.9c-1.1.8-1.6 1.2-1.6 2.6M12 16.6h.01"/></svg></a><a href="./perfil.html" aria-label="Mi perfil" title="Mi perfil"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19c1-6 13-6 14 0"/></svg></a></div>
       <p id="welcome">Tu próxima aventura comienza aquí</p><button hidden id="google" style="width:auto;background:white;color:#102a36">Continuar con Google</button>
       
@@ -727,21 +768,22 @@ html[data-sky=snow] #initialSky .home-sky-precip{background:radial-gradient(circ
  const minutes=v=>{const m=typeof v==="string"?v.match(/T([0-9]{2}):([0-9]{2})/):null;return m?+m[1]*60+ +m[2]:null};
  const now=minutes(w.time),rise=minutes(daily?.sunrise?.[0]),set=minutes(daily?.sunset?.[0]);
  let phase=night?"night":"day";
- if(!night&&now!==null&&rise!==null&&set!==null&&set>rise){const f=Math.max(0,Math.min(1,(now-rise)/(set-rise)));phase=now-rise<90?"dawn":set-now<90?"dusk":"day";root.style.setProperty("--home-sun-x",Math.round(14+72*f)+"%");root.style.setProperty("--home-sun-y",Math.round(30-22*Math.sin(Math.PI*f))+"%");}
+ if(!night&&now!==null&&rise!==null&&set!==null&&set>rise){const f=Math.max(0,Math.min(1,(now-rise)/(set-rise)));phase=now-rise<90?"dawn":set-now<90?"dusk":"day";const sunX=14+72*f;root.style.setProperty("--home-sun-x",Math.round(sunX)+"%");root.style.setProperty("--home-flare-x",Math.round(50+(sunX-50)*.68)+"%");root.style.setProperty("--home-sun-y",Math.round(30-22*Math.sin(Math.PI*f))+"%");}
  root.dataset.homePhase=phase;
  for(const key of ["--home-cloud-alpha","--home-star-alpha","--home-sun-alpha","--home-rain-alpha","--home-cirrus-alpha"])root.style.removeProperty(key);
  if(Number.isFinite(w.cloud_cover)){
    const cover=Math.max(0,Math.min(1,w.cloud_cover/100));
-   root.style.setProperty("--home-cloud-alpha",String(!night&&state==="clear"?cover*.24:state==="fog"?Math.max(.32,cover*.7):cover*(["clear","partly"].includes(state)?.44:.76)));
+   const atmosphericFloor={cloud:.34,fog:.40,rain:.28,storm:.42,snow:.28}[state]||0;
+    root.style.setProperty("--home-cloud-alpha",String(Math.max(atmosphericFloor,!night&&state==="clear"?cover*.24:state==="fog"?cover*.7:cover*(["clear","partly"].includes(state)?.44:.76))));
    root.style.setProperty("--home-cirrus-alpha",String(!night&&state==="clear"?Math.min(.35,cover*1.25):!night&&state==="partly"?Math.min(.72,Math.sqrt(cover)*.95):Math.min(.88,Math.sqrt(cover)*(["clear","partly"].includes(state)?1.72:.46))));
-   root.style.setProperty("--home-star-alpha",String(night&&["clear","partly","cloud"].includes(state)?Math.pow(1-cover,1.45):0));
+   root.style.setProperty("--home-star-alpha",String(night&&["clear","partly","cloud"].includes(state)?(state==="cloud"?Math.min(.05,Math.pow(1-cover,1.45)):Math.pow(1-cover,1.45)):0));
    root.style.setProperty("--home-sun-alpha",String(!night&&["clear","partly"].includes(state)?.9*Math.pow(1-cover,1.7):0));
  }
  const precipitation=state==="snow"?(Number.isFinite(w.snowfall)?w.snowfall:w.precipitation):w.precipitation;
  if(Number.isFinite(precipitation))root.style.setProperty("--home-rain-alpha",String(["rain","storm","snow"].includes(state)&&precipitation>0?Math.min(.54,.12+.19*Math.sqrt(precipitation)):0));
  const theme=document.querySelector('meta[name="theme-color"]');if(theme){const color=getComputedStyle(root).getPropertyValue("--home-sky-top").trim();if(color)theme.setAttribute("content",color);}
 };
-if(!navigator.geolocation){s.textContent="GPS no disponible";return}navigator.geolocation.getCurrentPosition(async pos=>{const {latitude:a,longitude:b}=pos.coords;try{const res=await fetch("https://api.open-meteo.com/v1/forecast?latitude="+a+"&longitude="+b+"&current=temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,cloud_cover,precipitation,snowfall&wind_speed_unit=kmh&hourly=uv_index&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&forecast_days=1&timezone=auto");if(!res.ok)throw Error();const d=await res.json(),w=d.current.weather_code;const uvBadge=document.getElementById("localUV");
+if(!navigator.geolocation){s.textContent="GPS no disponible";return}navigator.geolocation.getCurrentPosition(async pos=>{const {latitude:a,longitude:b}=pos.coords;let lastWeatherAttempt=0,weatherBusy=false,weatherAvailable=false;async function refreshWeather(){if(weatherBusy||document.hidden||Date.now()-lastWeatherAttempt<900000)return;weatherBusy=true;lastWeatherAttempt=Date.now();try{const res=await fetch("https://api.open-meteo.com/v1/forecast?latitude="+a+"&longitude="+b+"&current=temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,cloud_cover,precipitation,snowfall&wind_speed_unit=kmh&hourly=uv_index&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&forecast_days=1&timezone=auto",{signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(12000):undefined});if(!res.ok)throw Error();const d=await res.json(),w=d.current.weather_code;const uvBadge=document.getElementById("localUV");
 function showUV(data){
  const hour=data.current?.time?.slice(0,13)+":00";
  const index=data.hourly?.time?.indexOf(hour);
@@ -757,8 +799,8 @@ function showUV(data){
 }
 showUV(d);
 const wi=document.getElementById("homeWind"),speed=d.current.wind_speed_10m,dir=d.current.wind_direction_10m;if(Number.isFinite(speed)&&Number.isFinite(dir)){const directions=["norte","noreste","este","sureste","sur","suroeste","oeste","noroeste"];const direction=directions[Math.round(((dir%360)+360)%360/45)%8];wi.querySelector("strong").textContent=Math.round(speed)+" km/h";wi.querySelector("small").textContent=speed<1?"Calma":"Del "+direction;wi.setAttribute("aria-label","Viento "+Math.round(speed)+" kilómetros por hora, "+(speed<1?"calma":"del "+direction));wi.hidden=false;}
-window.flyseaPaintHomeSky(d.current,d.daily,true);
-t.textContent=Math.round(d.current.temperature_2m)+"°";s.textContent=w===0?"Despejado":w<=2?"Parcialmente nublado":w===3?"Nublado":w<=48?"Niebla":w>=95?"Tormenta":w>=71&&w<=77||w===85||w===86?"Nieve":"Lluvia";r.textContent="Máx. "+Math.round(d.daily.temperature_2m_max[0])+"° · Mín. "+Math.round(d.daily.temperature_2m_min[0])+"°"}catch{s.textContent="Clima no disponible"}try{const res=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+a+"&lon="+b+"&zoom=12&accept-language=es");const d=await res.json(),x=d.address||{};p.textContent=x.town||x.city||x.village||x.municipality||x.county||"Ubicación GPS"}catch{}},()=>{s.textContent="Ubicación no autorizada"},{maximumAge:300000,timeout:10000})})();</script></body>
-  <link rel="stylesheet" href="./revision.css?v=3.4.24"><script data-private="./revision.mjs?v=3.4.177"></script><script data-private="./geophysical-notice.js?v=9"></script>
+window.flyseaPaintHomeSky(d.current,d.daily,true);weatherAvailable=true;
+t.textContent=Math.round(d.current.temperature_2m)+"°";s.textContent=w===0?"Despejado":w<=2?"Parcialmente nublado":w===3?"Nublado":w<=48?"Niebla":w>=95?"Tormenta":w>=71&&w<=77||w===85||w===86?"Nieve":"Lluvia";r.textContent="Máx. "+Math.round(d.daily.temperature_2m_max[0])+"° · Mín. "+Math.round(d.daily.temperature_2m_min[0])+"°"}catch{if(!weatherAvailable)s.textContent="Clima no disponible"}finally{weatherBusy=false}}await refreshWeather();setInterval(refreshWeather,900000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshWeather()});try{const res=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+a+"&lon="+b+"&zoom=12&accept-language=es");const d=await res.json(),x=d.address||{};p.textContent=x.town||x.city||x.village||x.municipality||x.county||"Ubicación GPS"}catch{}},()=>{s.textContent="Ubicación no autorizada"},{maximumAge:300000,timeout:10000})})();</script></body>
+  <link rel="stylesheet" href="./revision.css?v=3.4.24"><script data-private="./revision.mjs?v=3.4.178"></script><script data-private="./geophysical-notice.js?v=9"></script>
 <script data-private="./sanidad.js?v=1"></script><script data-private="./visitas.js?v=34"></script><script defer src="./private.js?v=entrada151"></script></html>
 
