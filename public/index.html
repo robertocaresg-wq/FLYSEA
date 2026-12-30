@@ -2,7 +2,15 @@
 <html lang="es" class="locked">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#102a36" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="FLYSEA" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <style>
+      html.locked,html.fs-launch{background:#102a36}
+      html.locked[data-login-theme]:not(.fs-launch){background:var(--login-bg,#102a36)}
+      html.locked body.home{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)!important}
       html.fs-launch::after {
         content: "";
         position: fixed;
@@ -30,14 +38,15 @@
             }
             root.classList.remove("fs-launch");
           }
-          setTimeout(reveal, 700);
+          setTimeout(reveal, 0);
         }));
       })();
     </script>
     <link rel="preconnect" href="https://yzdqxircvlkjpdhcjimw.supabase.co" crossorigin>
     <link rel="preload" href="./config.js" as="script" fetchpriority="high">
+    <link rel="preload" href="./supabase.js" as="script" fetchpriority="high">
+    <link rel="preload" href="./private.js?v=entrada151" as="script" fetchpriority="high">
     <link rel="stylesheet" href="./private.css?v=3.4.24">
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>FLYSEA | Pesca</title>
     <style>
       * {
@@ -133,7 +142,6 @@
     </style>
     <link rel="manifest" href="manifest.webmanifest" />
     <script defer src="./distribucion.js?v=dom151"></script>
-    <meta name="theme-color" content="#102a36" />
     <link
       rel="apple-touch-icon"
       sizes="180x180"
@@ -145,8 +153,6 @@
       sizes="192x192"
       href="./flysea-icon-v8-192.png"
     />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="FLYSEA" />
     <style>
       body {
         min-height: 100vh;
