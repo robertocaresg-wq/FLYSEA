@@ -505,21 +505,39 @@ if(worker){
   window.addEventListener("pageshow",checkUpdate);
   askVersion();
 }
-if(refreshVersion)refreshVersion.onclick=async()=>{
-  refreshVersion.disabled=true;
-  refreshVersion.textContent="Comprobando…";
-  try{
-    const response=await fetch("./index.html?check=version",{cache:"no-store"});
-    if(!response.ok)throw Error();
-    const html=await response.text();
-    if(!navigator.onLine || !html.includes("revision.mjs?v="))throw Error();
-    if(!html.includes("revision.mjs?v="+buildVersion+'"'))return location.reload();
-    refreshVersion.textContent="Versión "+buildVersion+" al día";
-    await (await worker?.getRegistration())?.update();
-  }catch{
-    refreshVersion.textContent="Sin verificar · Reintentar";
-  }finally{refreshVersion.disabled=false}
-};
+if(refreshVersion){
+  const announce=document.createElement("span");
+  announce.setAttribute("role","status");announce.setAttribute("aria-live","polite");
+  announce.style.cssText="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0";
+  refreshVersion.insertAdjacentElement("afterend",announce);
+  let resetRefresh;
+  const setRefreshState=(state,message)=>{
+    clearTimeout(resetRefresh);
+    refreshVersion.dataset.refreshState=state;
+    refreshVersion.setAttribute("aria-label",message);
+    refreshVersion.title=message;
+    announce.textContent=message;
+    if(state!=="checking")resetRefresh=setTimeout(()=>{delete refreshVersion.dataset.refreshState;refreshVersion.setAttribute("aria-label","Comprobar actualización");refreshVersion.title="Comprobar actualización";},2600);
+  };
+  refreshVersion.onclick=async()=>{
+    if(refreshVersion.disabled)return;
+    refreshVersion.disabled=true;
+    refreshVersion.setAttribute("aria-busy","true");
+    setRefreshState("checking","Comprobando actualización");
+    try{
+      const response=await fetch("./index.html?check=version",{cache:"no-store"});
+      if(!response.ok)throw Error();
+      const html=await response.text();
+      if(!navigator.onLine || !html.includes("revision.mjs?v="))throw Error();
+      if(!html.includes("revision.mjs?v="+buildVersion+'"'))return location.reload();
+      await (await worker?.getRegistration())?.update();
+      setRefreshState("ok","Versión "+buildVersion+" al día");
+    }catch{
+      setRefreshState("error","Sin verificar. Reintentar actualización");
+    }finally{refreshVersion.disabled=false;refreshVersion.removeAttribute("aria-busy")}
+  };
+}
+
 
 // Consulta preventiva al inicio, solo con permiso de ubicación.
 if(el('weatherStatus')){
