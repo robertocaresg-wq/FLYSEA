@@ -618,7 +618,8 @@ html:not(.locked)[data-sky-night=no][data-home-phase=day]:is([data-sky=clear],[d
 }
 html[data-sky-night=no]:is([data-sky=clear],[data-sky=partly]) body.home #initialSky .home-sky-sun{
  background:radial-gradient(circle at var(--home-sun-x,28%) var(--home-sun-y,12%),#fff 0px,#fff 9px,#fffff8f5 18px,#fff8e1a8 30px,#f8eee45e 52px,#f4e9df2b 88px,transparent 154px),
- radial-gradient(ellipse clamp(105px,34vw,180px) clamp(105px,29vw,165px) at var(--home-sun-x,28%) var(--home-sun-y,12%),#f7f9ff42 0%,#e4f0ff20 43%,transparent 100%);
+ radial-gradient(ellipse clamp(105px,34vw,180px) clamp(105px,29vw,165px) at var(--home-sun-x,28%) var(--home-sun-y,12%),#f7f9ff42 0%,#e4f0ff20 43%,transparent 100%),
+ radial-gradient(circle at var(--home-sun-x,28%) var(--home-sun-y,12%),transparent 95px,#99d3ff0e 110px,#ffe2b50b 121px,transparent 151px);
 }
 html[data-sky-night=no]:is([data-sky=clear],[data-sky=partly]) body.home #initialSky .home-sky-sun::after{
  content:"";position:absolute;inset:0;pointer-events:none;opacity:.72;
@@ -626,16 +627,22 @@ html[data-sky-night=no]:is([data-sky=clear],[data-sky=partly]) body.home #initia
  radial-gradient(circle at calc(var(--home-flare-x,46%) + 1.8%) 42%,#a5d8ff28 0 20px,#a8dbff11 26px,transparent 33px),
  radial-gradient(circle at calc(var(--home-flare-x,46%) + 2.8%) 59%,#bce8ff20 0 24px,#c5ecff0c 31px,transparent 38px),
  radial-gradient(ellipse at var(--home-flare-x,46%) 18%,#9c9dff2e 0 2px,#c4bbff14 5px,transparent 13px);
- animation:homeSkyReflections 42s ease-in-out infinite alternate;will-change:transform
+ animation:homeSkyReflections 15s linear infinite alternate;will-change:transform
 }
 html[data-sky-night=no]:is([data-sky=clear],[data-sky=partly]) body.home #initialSky .home-sky-sun::before{
- content:"";position:absolute;inset:0;pointer-events:none;opacity:.19;filter:blur(6px);
+ content:"";position:absolute;inset:0;pointer-events:none;opacity:.19;filter:blur(6px);transform-origin:var(--home-sun-x,28%) var(--home-sun-y,12%);animation:homeSkyLightBreath 9s ease-in-out infinite alternate;will-change:transform;
  background:repeating-conic-gradient(from 12deg at var(--home-sun-x,28%) var(--home-sun-y,12%),transparent 0deg 29deg,#fff9 33deg 40deg,transparent 45deg 60deg);
  mask-image:radial-gradient(circle at var(--home-sun-x,28%) var(--home-sun-y,12%),#000 1%,#0009 44px,transparent 126px);
  -webkit-mask-image:radial-gradient(circle at var(--home-sun-x,28%) var(--home-sun-y,12%),#000 1%,#0009 44px,transparent 126px)
 }
-@keyframes homeSkyReflections{from{transform:translate3d(-1.6%,-.8%,0)}to{transform:translate3d(2.0%,1.4%,0)}}
-@media(prefers-reduced-motion:reduce){#initialSky .home-sky-sun::after{animation:none!important;will-change:auto}}
+/* Small continuous motion, visible within a short recording, without moving the sun itself. */
+@keyframes homeSkyReflections{
+ 0%{transform:translate3d(-3%,-1.8%,0) scale(.99)}
+ 50%{transform:translate3d(.4%,.3%,0) scale(1.012)}
+ 100%{transform:translate3d(3.6%,2.1%,0) scale(1.025)}
+}
+@keyframes homeSkyLightBreath{from{transform:rotate(-4deg) scale(.96);opacity:.14}to{transform:rotate(4deg) scale(1.09);opacity:.22}}
+@media(prefers-reduced-motion:reduce){#initialSky .home-sky-sun::before,#initialSky .home-sky-sun::after{animation:none!important;will-change:auto}}
 html[data-sky-night=no]:is([data-home-phase=dawn],[data-home-phase=dusk]) body.home #initialSky .home-sky-sun::after{opacity:.22}
 html[data-sky-night=no][data-sky=partly] body.home #initialSky .home-sky-sun::after{opacity:.22}
 #initialSky .home-sky-precip{opacity:var(--home-rain-alpha)}
@@ -679,7 +686,7 @@ html[data-sky-night=no][data-home-phase=dusk]:is([data-sky=clear],[data-sky=part
 </style>
     <header style="background:transparent!important;background-color:transparent!important;position:relative;z-index:2">
       <div class="intro"><h1>FLYSEA</h1>
-      <small id="fsHomeTagline">Pesca · GPS · Bitácora | 3.4.178</small><div id="fsCelebration" hidden role="status" aria-live="polite"><span class="season-mark" aria-hidden="true"></span><span id="fsCelebrationTitle"></span></div></div>
+      <small id="fsHomeTagline">Pesca · GPS · Bitácora | 3.4.179</small><div id="fsCelebration" hidden role="status" aria-live="polite"><span class="season-mark" aria-hidden="true"></span><span id="fsCelebrationTitle"></span></div></div>
       <div id="localWeather" style="display:flex;align-items:center;justify-content:center;gap:12px;text-align:left;flex:none;color:white"><svg width="42" height="42" viewBox="0 0 48 48" fill="none" stroke="#ffdfa0" stroke-width="2.5" aria-hidden="true"><circle cx="30" cy="15" r="8"/><path d="M30 2v4m0 18v4M17 15h4m18 0h5M21 6l3 3m12 12 3 3"/><path d="M10 38a8 8 0 1 1 1-16 11 11 0 0 1 21 4 6 6 0 1 1 3 12Z" fill="#c5d9ed" stroke="#fff"/></svg><strong id="localTemp" style="font-size:clamp(25px,7vw,36px)">—°</strong><div style="min-width:0"><div id="localPlace" style="font-size:17px;font-weight:700">Ubicación GPS</div><small id="localCondition" style="display:block">Consultando…</small><small id="localRange" style="display:block"></small><span id="localUV" hidden title="Índice UV estimado para esta hora"></span></div><div id="homeWind" hidden aria-label="Viento"><svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke-linecap="round" stroke-width="3"><path stroke="#6ce6f1" d="M3 14h27c8 0 8-10 1-10-3 0-5 2-5 4"/><path stroke="#fff" d="M3 23h37c6 0 6-8 1-8"/><path stroke="#6ce6f1" d="M5 32h24c7 0 7 10 0 10-3 0-5-2-5-4"/></svg><strong></strong><small></small></div></div><style>@media(orientation:landscape) and (max-height:540px){.home #localWeather{grid-column:1;grid-row:6}}</style><div class="homeTools"><button id="refreshVersion" type="button" aria-label="Comprobar actualización" title="Comprobar actualización"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5M5 9a8 8 0 0 1 13-4l2 3M19 15a8 8 0 0 1-13 4l-2-3"/></svg></button><button type="button" id="downloadFlysea" aria-label="Descargar o instalar FLYSEA" title="Descargar / instalar FLYSEA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button><label class="themePicker" title="Tema"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg><select id="appearance" aria-label="Tema"><option value="auto">Automático</option><option value="light">Blanco</option><option value="dark">Negro</option></select></label><a id="chatHomeAlert" href="./comunidad.html" hidden aria-label="Mensajes" title="Mensajes" aria-live="polite"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.7-3.8A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 10h9M8 14h6"/></svg><span data-chat-label class="homeToolLabel">Mensajes</span><b data-chat-count hidden></b></a><a id="homeHelp" href="./ayuda.html" aria-label="Ayuda al usuario" title="Ayuda al usuario"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.1 1.9c-1.1.8-1.6 1.2-1.6 2.6M12 16.6h.01"/></svg></a><a href="./perfil.html" aria-label="Mi perfil" title="Mi perfil"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19c1-6 13-6 14 0"/></svg></a></div>
       <p id="welcome">Tu próxima aventura comienza aquí</p><button hidden id="google" style="width:auto;background:white;color:#102a36">Continuar con Google</button>
       
@@ -801,6 +808,6 @@ showUV(d);
 const wi=document.getElementById("homeWind"),speed=d.current.wind_speed_10m,dir=d.current.wind_direction_10m;if(Number.isFinite(speed)&&Number.isFinite(dir)){const directions=["norte","noreste","este","sureste","sur","suroeste","oeste","noroeste"];const direction=directions[Math.round(((dir%360)+360)%360/45)%8];wi.querySelector("strong").textContent=Math.round(speed)+" km/h";wi.querySelector("small").textContent=speed<1?"Calma":"Del "+direction;wi.setAttribute("aria-label","Viento "+Math.round(speed)+" kilómetros por hora, "+(speed<1?"calma":"del "+direction));wi.hidden=false;}
 window.flyseaPaintHomeSky(d.current,d.daily,true);weatherAvailable=true;
 t.textContent=Math.round(d.current.temperature_2m)+"°";s.textContent=w===0?"Despejado":w<=2?"Parcialmente nublado":w===3?"Nublado":w<=48?"Niebla":w>=95?"Tormenta":w>=71&&w<=77||w===85||w===86?"Nieve":"Lluvia";r.textContent="Máx. "+Math.round(d.daily.temperature_2m_max[0])+"° · Mín. "+Math.round(d.daily.temperature_2m_min[0])+"°"}catch{if(!weatherAvailable)s.textContent="Clima no disponible"}finally{weatherBusy=false}}await refreshWeather();setInterval(refreshWeather,900000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshWeather()});try{const res=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+a+"&lon="+b+"&zoom=12&accept-language=es");const d=await res.json(),x=d.address||{};p.textContent=x.town||x.city||x.village||x.municipality||x.county||"Ubicación GPS"}catch{}},()=>{s.textContent="Ubicación no autorizada"},{maximumAge:300000,timeout:10000})})();</script></body>
-  <link rel="stylesheet" href="./revision.css?v=3.4.24"><script data-private="./revision.mjs?v=3.4.178"></script><script data-private="./geophysical-notice.js?v=9"></script>
+  <link rel="stylesheet" href="./revision.css?v=3.4.24"><script data-private="./revision.mjs?v=3.4.179"></script><script data-private="./geophysical-notice.js?v=9"></script>
 <script data-private="./sanidad.js?v=1"></script><script data-private="./visitas.js?v=34"></script><script defer src="./private.js?v=entrada151"></script></html>
 
