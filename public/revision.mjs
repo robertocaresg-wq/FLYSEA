@@ -529,11 +529,12 @@ if(el('weatherStatus')){
  const loadWeather=async (coords,reference=false)=>{
  try{
  const url=new URL('https://api.open-meteo.com/v1/forecast');
- url.search=new URLSearchParams({latitude:coords.latitude,longitude:coords.longitude,hourly:'weather_code,wind_speed_10m,wind_gusts_10m,rain,snowfall,temperature_2m',forecast_hours:'12',current:'weather_code,is_day',timezone:'auto'});
+ url.search=new URLSearchParams({latitude:coords.latitude,longitude:coords.longitude,hourly:'weather_code,wind_speed_10m,wind_gusts_10m,rain,snowfall,temperature_2m',forecast_hours:'12',current:'weather_code,is_day,cloud_cover,precipitation,snowfall',timezone:'auto'});
  const response=await fetch(url,{signal:(typeof AbortSignal.timeout==='function'?AbortSignal.timeout(12000):undefined)});if(!response.ok)throw Error();const {hourly:h,current}=await response.json();
  if(current&&Number.isFinite(current.weather_code)){
  const n=current.weather_code,root=document.documentElement,home=!!document.getElementById('initialSky')&&document.body.classList.contains('home');
- if(!home||root.dataset.homeSkyLive!=='yes'){
+ if(home&&typeof window.flyseaPaintHomeSky==='function'){window.flyseaPaintHomeSky(current,null,false);}
+ else if(!home||root.dataset.homeSkyLive!=='yes'){
   root.dataset.sky=n>=95?'storm':[71,73,75,77,85,86].includes(n)?'snow':n>=51?'rain':n>=45?'fog':n===3?'cloud':n>=1?'partly':'clear';
   root.dataset.skyNight=current.is_day===0?'yes':'no';
  }
