@@ -209,13 +209,13 @@ function text(a, s) {
   a.append(d);
 }
 async function share(p) {
-  let s = `FLYSEA: ${p.name}\n${p.lat}, ${p.lng}\nhttps://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=16/${p.lat}/${p.lng}`;
+  let s = p.type === "Observación" ? ["FLYSEA: "+p.name,p.date,p.site,p.species,p.notes].filter(Boolean).join("\n") : `FLYSEA: ${p.name}\n${p.lat}, ${p.lng}\nhttps://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=16/${p.lat}/${p.lng}`;
   try {
     if (navigator.share) await navigator.share({ text: s });
     else if (navigator.clipboard) {
       await navigator.clipboard.writeText(s);
-      msg("Coordenadas copiadas");
-    } else prompt("Copia las coordenadas", s);
+      msg(p.type === "Observación" ? "Observación copiada" : "Coordenadas copiadas");
+    } else prompt(p.type === "Observación" ? "Copia la observación" : "Copia las coordenadas", s);
   } catch (e) {
     msg("No se completó el envío");
   }
@@ -255,23 +255,25 @@ function render() {
       text(a, "Mosca: " + f.name);
       photo(a, f.photo);
     }
-    text(a, `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`);
-    if (layer) {
-      let m = L.circleMarker([p.lat, p.lng], {
-        radius: 7,
-        color: "#126c61",
-        fillOpacity: 0.8,
-      }).addTo(layer);
-      let n = document.createElement("span");
-      n.textContent = p.name;
-      m.bindPopup(n);
+    if (valid(p)) {
+      text(a, `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`);
+      if (layer) {
+        let m = L.circleMarker([p.lat, p.lng], {
+          radius: 7,
+          color: "#126c61",
+          fillOpacity: 0.8,
+        }).addTo(layer);
+        let n = document.createElement("span");
+        n.textContent = p.name;
+        m.bindPopup(n);
+      }
+      button(a, "Ver mapa", () => {
+        document.dispatchEvent(new Event("openmap"));
+        choose(p.lat, p.lng);
+        if (map) map.setView([p.lat, p.lng], 16);
+      });
     }
-    button(a, "Ver mapa", () => {
-      document.dispatchEvent(new Event("openmap"));
-      choose(p.lat, p.lng);
-      if (map) map.setView([p.lat, p.lng], 16);
-    });
-    if(p.species && p.chile){
+    if(p.species && p.chile && p.type !== "Observación"){
       const legal=document.createElement("details");
       legal.innerHTML="<summary>Normativa para la fecha de la captura</summary>";
       legal.ontoggle=()=>{
@@ -305,7 +307,7 @@ function render() {
     }
     button(
       a,
-      p.photoId ? "Compartir coordenadas exactas" : "Compartir punto",
+      p.type === "Observación" ? "Compartir observación" : p.photoId ? "Compartir coordenadas exactas" : "Compartir punto",
       () => {
         if (
           !p.photoId ||
@@ -408,7 +410,7 @@ $("import").onchange = async (e) => {
     if (
       !Array.isArray(d.points) ||
       !Array.isArray(d.routes) ||
-      !d.points.every((p) => valid(p) && typeof p.name === "string") ||
+      !d.points.every((p) => (valid(p) || (p?.type === "Observación" && p.lat === null && p.lng === null && !p.photoId)) && typeof p.name === "string") ||
       !d.routes.every(
         (r) =>
           Array.isArray(r.track) &&
@@ -1541,6 +1543,45 @@ function menuIcon(label){
   }
   entryNavigation();
   Capture.init();
+  const recordsGroup=groups.find(g=>g.name==="Mis registros");
+  if(recordsGroup){
+    const tools=document.createElement("div");
+    tools.id="recordActions";
+    tools.innerHTML=`<button type="button" id="newCapture">Nuevo registro de pesca</button>
+    <button type="button" id="newObservation">Registrar observación</button>
+    <form id="observationForm" hidden>
+      <p>Anota un avistamiento, información de terceros o un hecho ambiental. No necesitas GPS, fotografías ni una captura.</p>
+      <label>Título<input id="observationName" maxlength="120" placeholder="Ej. Avistamiento de peces" required></label>
+      <label>Fecha del hecho<input id="observationDate" type="date" required></label>
+      <label>Lugar (opcional)<input id="observationSite" maxlength="120" placeholder="Río, lago o sector"></label>
+      <label>Especie (si se conoce)<input id="observationSpecies" maxlength="72" placeholder="Nombre o identificación por confirmar"></label>
+      <label>Observación<textarea id="observationNotes" rows="5" maxlength="5000" required></textarea></label>
+      <button type="submit">Guardar observación</button>
+      <button type="button" id="cancelObservation">Cancelar</button>
+    </form><p id="observationStatus" role="status" aria-live="polite"></p>`;
+    $("places").before(tools);
+    recordsGroup.nodes.splice(1,0,tools);
+    const form=$("observationForm"),status=$("observationStatus");
+    $("newCapture").onclick=()=>show(groups.find(g=>g.nodes.includes($("entry"))));
+    $("newObservation").onclick=()=>{
+      form.hidden=false;
+      if(!$("observationDate").value)$("observationDate").value=today();
+      status.textContent="";
+      $("observationName").focus();
+    };
+    $("cancelObservation").onclick=()=>{form.hidden=true;};
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const name=$("observationName").value.trim(),notes=$("observationNotes").value.trim();
+      if(!name||!notes){status.textContent="Completa el título y la observación.";return;}
+      const next=points.concat({id:crypto.randomUUID(),type:"Observación",mode,name,notes,date:$("observationDate").value,site:$("observationSite").value.trim(),species:$("observationSpecies").value.trim(),lat:null,lng:null});
+      if(!persist({points:next})){status.textContent="No se pudo guardar. Tu texto sigue aquí; comprueba el almacenamiento o los cambios en otro dispositivo.";return;}
+      points=next;
+      render();
+      form.reset();form.hidden=true;
+      status.textContent="Observación guardada en Mis registros.";
+    };
+  }
   function entryNavigation() {
     const b = document.createElement("button");
     b.type = "button";
